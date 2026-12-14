@@ -1,0 +1,88 @@
+import time
+from typing import Literal
+from fastapi import APIRouter, Depends, HTTPException, Request
+from pydantic import BaseModel, ConfigDict
+from app.auth.jwt_guard import authenticate, current_session, issue
+from app.config import settings
+from app.mock_enterprise import seed, set_chaos
+from app.platform_core import action_guard
+from app.platform_core.state_store import MAX_SESSIONS, SessionState, sessions
+from app.voice.session_controller import push_context_delta
+
+router = APIRouter()
+
+
+class Login(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True)
+    customer_id: str = "cust_marcus_01"
+    workflow_id: Literal["personal_loans", "credit_cards"] = "personal_loans"
+    operator: bool = False
+
+
+async def retire(s):
+    async with s.lock:
+        if s.retired:
+            raise HTTPException(401, "Session retired")
+        s.retired = True
+        s.generation += 1
+        sessions.pop(s.session_id, None)
+        await action_guard.supersede(s, "Session closed")
+    set_chaos(s.session_id, "normal")
+    await push_context_delta(s.session_id, {"kind": "retire"})
+
+
+@router.post("/api/auth/session")
+async def login(body: Login, request: Request):
+    person = seed.CUSTOMERS.get(body.customer_id)
+    if not person or not settings.demo_mode:
+        raise HTTPException(403, "Demo persona unavailable")
+    account = person["loan_id" if body.workflow_id == "personal_loans" else "card_id"]
+    if not account:
+        raise HTTPException(403, "Product unavailable")
+    auth = request.headers.get("authorization")
+    if auth:
+        scheme, _, value = auth.partition(" ")
+        if scheme.lower() != "bearer":
+            raise HTTPException(401, "Invalid authorization")
+        await retire(authenticate(value))
+    for old in list(sessions.values()):
+        if old.expires_at <= time.time() and not old.retired:
+            await retire(old)
+    if len(sessions) >= MAX_SESSIONS:
+        raise HTTPException(503, "Demo capacity reached")
+    s = SessionState(
+        customer_id=body.customer_id,
+        workflow_id=body.workflow_id,
+        active_account_id=account,
+        operator=body.operator and settings.allow_operator,
+    )
+    sessions[s.session_id] = s
+    return dict(
+        token=issue(s),
+        session_id=s.session_id,
+        revision=s.revision,
+        workflow_id=s.workflow_id,
+        customer_id=s.customer_id,
+        active_account_id=account,
+        operator=s.operator,
+        customer=dict(name=person["name"], location=person["location"]),
+        scopes=["servicing"] + (["operator"] if s.operator else []),
+        capabilities={
+            "text": "Live" if settings.openrouter_api_key else "Guided",
+            "voice": "Live" if settings.gemini_api_key else "Unavailable",
+        },
+    )
+
+
+@router.get("/api/sessions/{session_id}")
+async def state(session_id: str, s=Depends(current_session)):
+    if session_id != s.session_id:
+        raise HTTPException(404, "Unknown session")
+    return dict(
+        session_id=s.session_id,
+        workflow_id=s.workflow_id,
+        generation=s.generation,
+        revision=s.revision,
+        last_scenario=s.last_scenario,
+        pending_action=action_guard.pending(s),
+    )

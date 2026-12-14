@@ -1,0 +1,18 @@
+services:
+  meridian:
+    build: .
+    ports:
+      - "127.0.0.1:8080:8080"
+    env_file:
+      - path: .env
+        required: false
+    volumes:
+      - meridian-data:/data
+      - ./backend/app/mock_enterprise/policies.yaml:/workspace/backend/app/mock_enterprise/policies.yaml:ro
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8080/api/health')"]
+      interval: 10s
+      timeout: 4s
+      retries: 5
+volumes:
+  meridian-data: {}

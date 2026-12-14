@@ -1,0 +1,35 @@
+@import "tailwindcss/theme.css" layer(theme);
+@import "tailwindcss/utilities.css" layer(utilities);
+@theme static {
+  --color-bg: #f7f8fa;
+  --color-surface: #ffffff;
+  --color-surface-muted: #f1f3f6;
+  --color-border: #e2e5ea;
+  --color-border-strong: #8a94a6;
+  --color-text: #0f172a;
+  --color-text-muted: #5b6475;
+  --color-brand: #0b5fff;
+  --color-brand-ink: #0a3fa8;
+  --color-brand-tint: #e8f0ff;
+  --color-success: #0f7a4a;
+  --color-success-bg: #e7f6ee;
+  --color-warning: #9a5b00;
+  --color-warning-bg: #fff4e0;
+  --color-danger: #b42318;
+  --color-danger-bg: #fdecea;
+  --color-synthetic: #6b4e00;
+  --color-synthetic-bg: #fff8db;
+  --f12: 12px;
+  --f13: 13px;
+  --f14: 14px;
+  --f16: 16px;
+  --f20: 20px;
+  --f28: 28px;
+  --space: 4px;
+  --small: 8px;
+  --radius: 12px;
+  --pill: 999px;
+  --elevation: 0 8px 24px rgb(15 23 42 / 0.12);
+  --ui: "Inter", sans-serif;
+  --code: "JetBrains Mono", monospace;
+}

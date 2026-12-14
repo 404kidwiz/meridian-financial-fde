@@ -1,0 +1,355 @@
+import { useEffect, useRef, useState, type Dispatch } from "react";
+import {
+  Mic,
+  MicOff,
+  Bell,
+  Phone,
+  PhoneOff,
+  AudioLines,
+  Square,
+  Keyboard,
+  Play,
+  LoaderCircle,
+  Route,
+} from "lucide-react";
+import { VoiceClient, type VoiceState } from "../lib/voiceClient";
+import { checking } from "../lib/format";
+import type { Session, WireEvent } from "../lib/api";
+import type { reducer } from "../state/session";
+const names: Record<VoiceState, string> = {
+  idle: "Talk to Meridian",
+  connecting: "Connecting…",
+  listening: "Listening",
+  user_speaking: "Go ahead",
+  thinking: "Preparing your answer",
+  speaking: "Speaking · talk anytime to interrupt",
+  interrupted: "Stopped",
+  muted: "Muted",
+  paused_for_verification: "Voice paused for verification",
+  reconnecting: "Reconnecting…",
+  unavailable: "Voice unavailable, keep typing",
+};
+
+export function useVoice(
+  session: Session | undefined,
+  dispatch: Dispatch<Parameters<typeof reducer>[1]>,
+) {
+  const [state, setState] = useState<VoiceState>("idle");
+  const [reason, setReason] = useState<string>();
+  const [lookup, setLookup] = useState<string>();
+  const client = useRef<VoiceClient | null>(null);
+  const levels = useRef<(value: number) => void>(() => {});
+  const start = () => {
+    if (!session) return;
+    const sessionId = session.session_id;
+    const connection = new VoiceClient({
+      sessionId,
+      token: session.token,
+      onEvent: (event) => {
+        if (client.current === connection)
+          dispatch({ type: "event", sessionId, event: event as WireEvent });
+      },
+      onState: (next, reason) => {
+        if (client.current === connection) {
+          setState(next);
+          setReason(reason);
+        }
+      },
+      onLookup: (dependency) => {
+        if (client.current === connection) setLookup(dependency);
+      },
+      onLevel: (v) => {
+        if (client.current === connection) levels.current(v);
+      },
+    });
+    client.current = connection;
+    void connection.start();
+  };
+  const end = () => {
+    client.current?.end();
+    client.current = null;
+    setState("idle");
+    setReason(undefined);
+  };
+  useEffect(
+    () => () => {
+      client.current?.end();
+      client.current = null;
+    },
+    [],
+  );
+  const available = session?.capabilities.voice === "Live";
+  return {
+    start,
+    end,
+    client,
+    levels,
+    lookup,
+    available,
+    state: available ? state : ("unavailable" as VoiceState),
+    reason: available ? reason : "Gemini Live is not configured for this demo.",
+    active: !["idle", "unavailable"].includes(state),
+  };
+}
+
+export function VoiceBar({
+  voice,
+  onStop,
+  startGuide,
+}: {
+  voice: ReturnType<typeof useVoice>;
+  onStop: () => void;
+  startGuide?: () => void;
+}) {
+  const { state, client, levels } = voice;
+  const [mute, setMute] = useState(false);
+  const [manual, setManual] = useState(false);
+  const [tone, setTone] = useState(false);
+  const [seconds, setSeconds] = useState(0);
+  const [samples, record] = useState(Array<number>(39).fill(0));
+  const [announcement, announce] = useState("");
+  const [delayed, setDelayed] = useState(false);
+  useEffect(() => {
+    setDelayed(false);
+    if (state !== "thinking" && state !== "connecting") return;
+    const timer = setTimeout(() => setDelayed(true), 7000);
+    return () => clearTimeout(timer);
+  }, [state]);
+  const connected = voice.active && state !== "connecting";
+  useEffect(() => {
+    levels.current = (v) => record((history) => [...history.slice(1), v]);
+    return () => {
+      levels.current = () => {};
+    };
+  }, [levels]);
+  useEffect(() => {
+    if (!connected) {
+      setSeconds(0);
+      setManual(false);
+      setTone(false);
+      setMute(false);
+      record(Array<number>(39).fill(0));
+      return;
+    }
+    const start = Date.now();
+    const timer = setInterval(
+      () => setSeconds(Math.floor((Date.now() - start) / 1000)),
+      1000,
+    );
+    return () => clearInterval(timer);
+  }, [connected]);
+  useEffect(() => {
+    if (
+      ["unavailable", "paused_for_verification", "reconnecting"].includes(state)
+    )
+      announce(names[state]);
+    else if (connected) announce("Call connected");
+    else if (state === "idle") announce((v) => (v ? "Call ended" : ""));
+  }, [state, connected]);
+  const lookup = state === "thinking" ? voice.lookup : undefined;
+  const hold = (v: boolean) => client.current?.hold(v);
+  const paused = state === "paused_for_verification";
+  const quiet = state === "idle" || state === "unavailable";
+  const failed = state === "unavailable" && voice.available;
+  const guidedWelcome = !voice.available && !!startGuide;
+  const recovering = state === "reconnecting" || delayed;
+  const typeInstead = () => {
+    if (voice.active) {
+      voice.end();
+      onStop();
+    }
+    document.getElementById("message-meridian")?.focus();
+  };
+  const timer = [Math.floor(seconds / 60), seconds % 60]
+    .map((n) => String(n).padStart(2, "0"))
+    .join(":");
+  return (
+    <div className={"call " + (quiet ? "quietcall" : "")} data-state={state}>
+      <span className="sr" aria-live="polite">
+        {announcement}
+      </span>
+      {quiet ? (
+        <>
+          <div className="bigmic">
+            {guidedWelcome ? (
+              <Route />
+            ) : state === "idle" ? (
+              <Mic />
+            ) : (
+              <MicOff />
+            )}
+          </div>
+          <h2>{guidedWelcome ? "Explore a loan payment" : names[state]}</h2>
+          {voice.reason && !guidedWelcome && (
+            <p className="muted" role={failed ? "alert" : undefined}>
+              {voice.reason}
+            </p>
+          )}
+          {startGuide && !failed && (
+            <p className="demo-intro">
+              Compare loan payments in a 2-minute walkthrough.
+            </p>
+          )}
+          {(voice.available || startGuide) && (
+            <div className="call-options">
+              {voice.available && (
+                <button className="btn" onClick={voice.start}>
+                  <Phone />
+                  {state === "idle" ? "Start call" : "Retry call"}
+                </button>
+              )}
+              {failed ? (
+                <button className="secondary" onClick={typeInstead}>
+                  <Keyboard /> Type instead
+                </button>
+              ) : (
+                startGuide && (
+                  <button
+                    className={voice.available ? "secondary" : "btn"}
+                    onClick={startGuide}
+                  >
+                    <Play /> Start guided demo
+                  </button>
+                )
+              )}
+            </div>
+          )}
+          {guidedWelcome && (
+            <small>
+              <MicOff /> {names.unavailable}
+            </small>
+          )}
+        </>
+      ) : (
+        <>
+          {state === "connecting" || state === "reconnecting" ? (
+            <div className="bigmic connecting">
+              <LoaderCircle />
+            </div>
+          ) : paused || mute ? (
+            <div className="bigmic">
+              <MicOff />
+            </div>
+          ) : (
+            <div className="wave" aria-hidden="true">
+              {samples.map((v, i) => (
+                <i
+                  key={i}
+                  style={{
+                    height:
+                      (["listening", "speaking", "user_speaking"].includes(
+                        state,
+                      )
+                        ? Math.round(v * 96)
+                        : 0) + 6,
+                  }}
+                />
+              ))}
+            </div>
+          )}
+          <div className="speaking">
+            <span className="pill blue">
+              {state === "speaking" ? <AudioLines /> : <Mic />}
+              <span>
+                {!lookup && names[state]}
+                <span role="status">{lookup ? checking(lookup) : ""}</span>
+              </span>
+            </span>
+            <span className="timer">{timer}</span>
+          </div>
+          <div className="controls">
+            {state === "speaking" && (
+              <button
+                className="compact"
+                onClick={() => {
+                  client.current?.interrupt();
+                  onStop();
+                }}
+              >
+                <Square />
+                Stop
+              </button>
+            )}
+            <button
+              className="compact"
+              aria-pressed={mute}
+              onClick={() => {
+                setMute(!mute);
+                client.current?.setMuted(!mute);
+              }}
+            >
+              <MicOff />
+              {mute ? "Unmute" : "Mute"}
+            </button>
+            <button
+              className="compact"
+              aria-pressed={manual}
+              onClick={() => {
+                setManual(!manual);
+                setTone(false);
+                client.current?.setPushToTalk(!manual);
+              }}
+            >
+              <Keyboard />
+              Push-to-talk: {manual ? "On" : "Off"}
+            </button>
+            <button
+              className="compact red"
+              onClick={() => {
+                voice.end();
+                onStop();
+              }}
+            >
+              <PhoneOff />
+              End
+            </button>
+            {manual && (
+              <div className="controls">
+                <button
+                  className="compact hold"
+                  disabled={mute || paused || !connected}
+                  onPointerDown={(e) => {
+                    e.currentTarget.setPointerCapture(e.pointerId);
+                    hold(true);
+                  }}
+                  onLostPointerCapture={() => hold(false)}
+                  onKeyDown={(e) => {
+                    if (!e.repeat && [" ", "Enter"].includes(e.key)) hold(true);
+                  }}
+                  onKeyUp={(e) => {
+                    if ([" ", "Enter"].includes(e.key)) hold(false);
+                  }}
+                  onBlur={() => hold(false)}
+                >
+                  Hold to talk
+                </button>
+                <button
+                  className="compact"
+                  aria-pressed={tone}
+                  title="Play a short tone during slow lookups while your mic is off"
+                  onClick={() => {
+                    setTone(!tone);
+                    client.current?.setWaitTone(!tone);
+                  }}
+                >
+                  <Bell />
+                  Wait tone: {tone ? "On" : "Off"}
+                </button>
+              </div>
+            )}
+          </div>
+          {recovering && (
+            <div className="voice-recovery" role="status">
+              {state === "reconnecting"
+                ? "Your conversation is still here."
+                : "This is taking longer than usual."}
+              <button className="link" onClick={typeInstead}>
+                End call and type
+              </button>
+            </div>
+          )}
+        </>
+      )}
+    </div>
+  );
+}

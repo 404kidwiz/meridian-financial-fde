@@ -1,0 +1,42 @@
+# Change minimum_cents and bump this rule's version. The API formats the clause.
+- policy_id: POL-PP-01
+  version: '2026-12-01'
+  product: personal_loans
+  minimum_cents: 25000
+  fee_percent: '0.00'
+  clause: 'Extra principal must be at least {minimum}. No prepayment penalty applies.'
+- policy_id: POL-PO-01
+  version: '2026-12-01'
+  product: personal_loans
+  rate_type: variable
+  minimum_payments: 6
+  fee_percent: '0.00'
+  clause: 'Variable-rate loans allow penalty-free early payoff after {minimum_payments} completed payments.'
+- policy_id: POL-PO-02
+  version: '2026-12-01'
+  product: personal_loans
+  rate_type: fixed
+  minimum_payments: 6
+  fee_percent: '3.00'
+  clause: 'Fixed-rate loans require {minimum_payments} completed payments before early payoff. A {fee_percent}% early payoff fee then applies.'
+- policy_id: POL-RATE-02
+  version: '2026-12-01'
+  product: personal_loans
+  rate_type: variable
+  increase_bps: 75
+  clause: 'The Dec 1, 2026 variable APR reset adds {increase_bps} basis points. Recalculate the next full installment over the remaining term.'
+- policy_id: POL-FEE-04
+  version: '2026-12-01'
+  product: personal_loans
+  fee_cents: 3500
+  waiver_review: true
+  clause: 'An insufficient-funds ACH return incurs a {fee} fee. Accounts in good standing may request a one-time waiver review.'
+- policy_id: POL-DIS-01
+  version: '2026-12-01'
+  product: credit_cards
+  window_days: 60
+  clause: 'A posted charge may be disputed within {window_days} days. A request starts a review.'
+- policy_id: POL-ESC-01
+  version: '2026-12-01'
+  product: all
+  clause: 'With your confirmation, a servicing agent can review a summary of your request.'

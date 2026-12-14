@@ -1,0 +1,404 @@
+import { LookupFeedback } from './lookupFeedback'
+import { PcmPlayer } from './pcmPlayer'
+
+export type VoiceState =
+  | 'idle'
+  | 'connecting'
+  | 'listening'
+  | 'user_speaking'
+  | 'thinking'
+  | 'speaking'
+  | 'interrupted'
+  | 'muted'
+  | 'paused_for_verification'
+  | 'reconnecting'
+  | 'unavailable'
+
+interface Options {
+  sessionId: string
+  token: string
+  onEvent: (event: Record<string, any>) => void
+  onState: (state: VoiceState, reason?: string) => void
+  onLevel: (value: number) => void
+  onLookup?: (dependency?: string) => void
+}
+
+export class VoiceClient {
+  private socket?: WebSocket
+  private context?: AudioContext
+  private player?: PcmPlayer
+  private stream?: MediaStream
+  private capture?: AudioWorkletNode
+  private meter?: number
+  private timeout?: number
+  private epoch = 0
+  private connection = 0
+  private ready = false
+  private retried = false
+  private muted = false
+  private paused = false
+  private manual = false
+  private held = false
+  private typing = false
+  private state: VoiceState = 'idle'
+  private generation = -1
+  private flushed = -1
+  private audio = false
+  private audioScheduled = false
+  private complete = false
+  private level = 0
+  private backlogSince?: number
+  private turnStarted = 0
+  private waitTone = false
+  private feedback = new LookupFeedback(
+    (dependency) => this.callbacks.onLookup?.(dependency),
+    // Hands-free must remain fully interruptible. Only chime with a closed mic.
+    () =>
+      this.waitTone &&
+      this.manual &&
+      !this.recording &&
+      this.ready &&
+      !this.muted &&
+      !this.paused &&
+      !this.typing
+        ? this.context
+        : undefined,
+  )
+
+  constructor(private callbacks: Options) {}
+
+  private transition(state: VoiceState, reason?: string) {
+    this.state = state
+    const override = this.paused ? 'paused_for_verification' : this.muted ? 'muted' : state
+    this.callbacks.onState(this.ready ? override : state, reason)
+  }
+
+  private send(type: string, data: Record<string, unknown> = {}) {
+    if (this.socket?.readyState === WebSocket.OPEN)
+      this.socket.send(JSON.stringify({ type, ...data }))
+  }
+
+  private get recording() {
+    return this.ready && !this.muted && !this.paused && !this.typing && (!this.manual || this.held)
+  }
+
+  private gate() {
+    this.feedback.silence()
+    this.epoch++
+    this.level = 0
+    this.capture?.port.postMessage(this.recording ? this.epoch : 0)
+    for (const track of this.stream?.getTracks() ?? []) track.enabled = this.recording
+    this.callbacks.onLevel(0)
+  }
+
+  async start() {
+    if (this.context) return
+    this.retried = false
+    await this.connect()
+  }
+
+  private async connect() {
+    const id = ++this.connection
+    this.transition(this.retried ? 'reconnecting' : 'connecting')
+    try {
+      if (!navigator.mediaDevices?.getUserMedia || !window.AudioWorkletNode) {
+        this.fail('This browser needs microphone support and a secure connection.')
+        return
+      }
+      const context = (this.context = new AudioContext())
+      await context.resume()
+      if (id !== this.connection) return
+      const stream = await navigator.mediaDevices.getUserMedia({
+        audio: { echoCancellation: true, noiseSuppression: true, channelCount: { ideal: 1 } },
+      })
+      if (id !== this.connection) {
+        stream.getTracks().forEach((track) => track.stop())
+        return
+      }
+      this.stream = stream
+      this.gate()
+      stream.getTracks().forEach((track) => {
+        track.onended = () => {
+          if (id === this.connection) this.fail('Microphone disconnected.')
+        }
+      })
+      await context.audioWorklet.addModule('/capture-worklet.js')
+      if (id !== this.connection) return
+      const capture = (this.capture = new AudioWorkletNode(context, 'capture-pcm16'))
+      context.createMediaStreamSource(stream).connect(capture)
+      capture.connect(context.destination) // worklet outputs silence
+      this.player = new PcmPlayer(context, (generation) => {
+        if (id === this.connection && generation === this.generation && this.complete) {
+          this.transition('listening')
+        }
+      })
+      const url = new URL(
+        '/ws/voice/' + encodeURIComponent(this.callbacks.sessionId),
+        location.href,
+      )
+      url.protocol = location.protocol === 'https:' ? 'wss:' : 'ws:'
+      const socket = (this.socket = new WebSocket(url))
+      socket.binaryType = 'arraybuffer'
+      this.deadline(id)
+      socket.onopen = () => {
+        if (id === this.connection)
+          this.send('authenticate', { token: this.callbacks.token, paused: this.paused })
+      }
+      socket.onmessage = ({ data }) => {
+        if (id !== this.connection) return
+        if (data instanceof ArrayBuffer) this.play(data)
+        else this.receive(JSON.parse(data))
+      }
+      socket.onclose = ({ code }) => {
+        if (id !== this.connection) return
+        if (this.retried || code === 1000 || code >= 4000) this.fail('Voice connection ended.')
+        else {
+          this.release()
+          this.retried = true
+          void this.connect()
+        }
+      }
+      capture.port.onmessage = ({ data }) => {
+        if (id !== this.connection || data.epoch !== this.epoch || !this.recording) return
+        this.level = data.rms
+        if (socket.readyState !== WebSocket.OPEN) return
+        if (socket.bufferedAmount > 32000) this.fail('The connection is too slow for voice.')
+        else socket.send(data.pcm)
+      }
+      this.meter = window.setInterval(() => {
+        if (id !== this.connection || !this.ready || this.paused) return
+        const value = this.player?.playing ? this.player.level() : this.recording ? this.level : 0
+        this.callbacks.onLevel(Math.min(1, value * 5))
+      }, 50)
+      window.addEventListener('keydown', this.key)
+      window.addEventListener('keyup', this.key)
+      window.addEventListener('blur', this.unhold)
+    } catch (error) {
+      if (id !== this.connection) return
+      this.fail(
+        error instanceof DOMException && error.name === 'NotAllowedError'
+          ? 'Microphone access was denied. Allow it in site settings and try again.'
+          : 'Could not start voice. Check your microphone and connection.',
+      )
+    }
+  }
+
+  private deadline(id: number) {
+    clearTimeout(this.timeout)
+    this.timeout = window.setTimeout(() => {
+      if (id === this.connection && !this.ready) this.fail('Voice setup timed out.')
+    }, 25000)
+  }
+
+  private play(pcm: ArrayBuffer) {
+    if (!this.player || !this.audio || !this.ready || this.paused || this.typing) return
+    const received = performance.now()
+    const scheduledAt = this.player.push(pcm, this.generation)
+    if (!this.audioScheduled && scheduledAt !== undefined && this.context) {
+      const now = performance.now()
+      this.audioScheduled = true
+      this.send('metrics', {
+        generation: this.generation,
+        first_scheduled_ms: now - this.turnStarted,
+        // Software timing only. This excludes device output and acoustic latency.
+        playback_schedule_ms:
+          now - received + Math.max(0, scheduledAt - this.context.currentTime) * 1000,
+      })
+    }
+    if (this.player.queuedMs > 12000) {
+      this.backlogSince ??= performance.now()
+      if (performance.now() - this.backlogSince > 1500)
+        this.fail('Playback fell behind. Start a new call.')
+    } else this.backlogSince = undefined
+  }
+
+  private receive(event: Record<string, any>) {
+    const { type, generation, role, phase } = event
+    if (type === 'ready') {
+      clearTimeout(this.timeout)
+      this.ready = true
+      if (this.paused) this.send('verification', { paused: true })
+      this.gate()
+      this.transition(this.typing ? 'thinking' : 'listening')
+    } else if (type === 'status' && phase === 'reconnecting') {
+      this.ready = false
+      this.held = false
+      this.flush()
+      this.gate()
+      this.transition('reconnecting')
+      this.deadline(this.connection)
+    } else if (type === 'error' && event.scope === 'connection') {
+      this.fail(event.message || 'Voice connection failed.')
+      return
+    } else if (typeof generation === 'number') {
+      if (
+        generation < this.generation ||
+        (generation <= this.flushed && type !== 'interrupt_flush')
+      )
+        return
+      if (generation > this.generation) {
+        this.flush()
+        this.generation = generation
+        this.turnStarted = performance.now()
+      }
+      if (type === 'interrupt_flush') {
+        this.flush()
+        this.transition('interrupted')
+        this.transition(this.typing ? 'thinking' : 'listening')
+      } else if (this.paused || this.typing || !this.ready) return
+      else if (type === 'status') {
+        this.feedback.status(phase, event.dependency)
+        if (phase === 'pending' && !this.audio && !this.complete) this.transition('thinking')
+      } else if (
+        type === 'calculation' ||
+        type === 'pending_action' ||
+        type === 'error' ||
+        (role === 'assistant' && type.startsWith('transcript_'))
+      ) {
+        this.feedback.clear()
+      } else if (role === 'customer' && type.startsWith('transcript_') && !this.audio) {
+        this.transition(type === 'transcript_final' ? 'thinking' : 'user_speaking')
+      } else if (type === 'audio_start') {
+        this.feedback.clear()
+        this.audio = true
+        this.transition('speaking')
+      } else if (type === 'turn_complete') {
+        this.feedback.clear()
+        this.complete = true
+        this.audio = false
+        if (!this.player?.playing) this.transition('listening')
+      }
+    }
+    this.callbacks.onEvent(event)
+  }
+
+  private flush() {
+    this.feedback.clear(false)
+    const now = performance.now()
+    const queued = this.player?.flush() ?? 0
+    if (queued > 0)
+      this.send('metrics', {
+        generation: this.generation,
+        queue_depth_ms: queued,
+        flush_ms: performance.now() - now,
+      })
+    this.flushed = this.generation
+    this.complete = this.audioScheduled = this.audio = false
+    this.backlogSince = undefined
+    this.callbacks.onLevel(0)
+  }
+
+  interrupt() {
+    if (!this.ready || this.paused) return
+    this.flush()
+    this.send('interrupt')
+    this.transition('listening')
+  }
+
+  textStarted() {
+    this.typing = true
+    this.flush()
+    this.gate()
+    if (this.ready) this.transition('thinking')
+  }
+
+  textDone(generation?: number) {
+    this.typing = false
+    this.generation = Math.max(this.generation, generation ?? -1)
+    this.flushed = this.generation
+    this.gate()
+    if (this.ready) this.transition('listening')
+  }
+
+  setPaused(paused: boolean) {
+    if (this.paused === paused) return
+    this.held = false
+    this.paused = paused
+    if (paused) this.flush()
+    this.gate()
+    this.send('verification', { paused })
+    if (this.ready) this.transition('listening')
+  }
+
+  setMuted(muted: boolean) {
+    if (muted) this.unhold()
+    this.muted = muted
+    this.gate()
+    this.transition(this.state)
+  }
+
+  setWaitTone(enabled: boolean) {
+    this.waitTone = this.manual && enabled
+    if (!this.waitTone) this.feedback.silence()
+  }
+
+  setPushToTalk(manual: boolean) {
+    this.unhold()
+    this.manual = manual
+    if (!manual) this.setWaitTone(false)
+    this.gate()
+  }
+
+  hold(pressed: boolean) {
+    if (
+      pressed === this.held ||
+      (pressed && (!this.ready || !this.manual || this.muted || this.paused || this.typing))
+    )
+      return
+    this.held = pressed
+    if (pressed) this.flush()
+    this.send('push_to_talk', { active: pressed })
+    this.gate()
+    if (pressed) this.transition('listening')
+  }
+
+  private unhold = () => this.hold(false)
+  private key = (event: KeyboardEvent) => {
+    if (event.code !== 'Space' || !this.manual || event.repeat || this.paused || this.muted) return
+    if (event.type === 'keyup' && this.held) return this.unhold()
+    if (
+      (event.target as Element)?.closest?.(
+        'button,input,textarea,select,a,[contenteditable],[role="dialog"],dialog',
+      )
+    )
+      return
+    if (event.type === 'keydown') {
+      event.preventDefault()
+      this.hold(true)
+    }
+  }
+
+  private release() {
+    this.connection++
+    this.ready = this.held = false
+    clearInterval(this.meter)
+    clearTimeout(this.timeout)
+    window.removeEventListener('keydown', this.key)
+    window.removeEventListener('keyup', this.key)
+    window.removeEventListener('blur', this.unhold)
+    this.flush()
+    this.socket?.close()
+    this.socket = undefined
+    this.stream?.getTracks().forEach((track) => track.stop())
+    this.stream = undefined
+    this.capture?.disconnect()
+    this.capture?.port.close()
+    this.capture = undefined
+    this.player?.close()
+    this.player = undefined
+    void this.context?.close()
+    this.context = undefined
+  }
+
+  private fail(reason: string) {
+    this.release()
+    this.transition('unavailable', reason)
+  }
+
+  end() {
+    this.send('stop')
+    this.release()
+    this.typing = this.muted = this.manual = this.paused = this.waitTone = false
+    this.transition('idle')
+  }
+}

@@ -1,0 +1,175 @@
+"""Small deterministic parser. The message, never a provider, supplies the amount."""
+
+import re
+from decimal import Decimal
+
+from .evidence import SMALL, TENS, words
+
+FOREIGN = re.compile(
+    r"₹|€|£|¥|\b(?:rupees?|inr|lakhs?|crores?|rs|eur|gbp|cad|aud|euros?|pounds?|yen)\b", re.IGNORECASE
+)
+USD = re.compile(r"\$|\b(?:usd|us dollars?|dollars?)\b", re.IGNORECASE)
+NUMBER = re.compile(r"(?<![\w.])(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d{1,2})?(?![\w]|[,.]\d)")
+NUMBER_WORDS = {w: n for n, w in enumerate(SMALL)}
+NUMBER_WORDS.update({w: 10 * n for n, w in enumerate(TENS) if n >= 2})
+WORD_AMOUNT = re.compile(r"\b(?:" + "|".join(NUMBER_WORDS) + r"|hundred|thousand)\b")
+AMOUNT_TOOLS = {
+    "simulate_prepayment",
+    "compare_payment",
+    "request_prepayment",
+    "review_charge",
+    "request_dispute",
+}
+STRATEGY_TOOLS = AMOUNT_TOOLS - {"review_charge", "request_dispute"}
+
+
+def amount(text: str) -> int | None:
+    """Return None for omitted amounts and -1 for invalid or ambiguous amounts."""
+    text = re.sub(r"\b(?:current|last|previous|this|that) one\b", "", text.lower().strip())
+    if re.search(r"[-−]\s*\$?\s*\d|\b(?:minus|negative|million|billion)\b|\(\s*\$?\d", text):
+        return -1
+    numbers = NUMBER.findall(text)
+    if re.search(r"\d", text):
+        if len(numbers) != 1 or len(numbers[0]) > 14 or re.search(r"\d", NUMBER.sub("", text)):
+            return -1
+        if WORD_AMOUNT.search(text) or re.search(r"\d\s*(?:cents?|%)", text):
+            return -1
+        return int(Decimal(numbers[0].replace(",", "")) * 100)
+    tokens = WORD_AMOUNT.findall(text)
+    if not tokens:
+        return None
+    if "cents" in text or "point" in text or len(tokens) > 10:
+        return -1
+    # Restrict spoken numbers to canonical, contiguous whole-dollar phrases.
+    total = group = 0
+    for token in tokens:
+        if token == "thousand":
+            total, group = group * 1000, 0
+        elif token == "hundred":
+            group *= 100
+        else:
+            group += NUMBER_WORDS[token]
+    n = total + group
+    normalized = text.replace("-", " ").replace(" and ", " ")
+    canonical = words(n).replace("-", " ")
+    if canonical not in normalized or tokens != canonical.split():
+        return -1
+    return n * 100
+
+
+def strategy(text: str) -> str | None:
+    term = re.search(r"\b(term|tenure|shorter|sooner|faster|months? off)\b", text)
+    payment = re.search(
+        r"(?:reduce|lower|smaller|decrease|cut) (?:my |the )?(?:monthly )?(?:payment|emi|installment)",
+        text,
+    )
+    if term and payment or re.search(r"\b(both|compare)\b", text):
+        return "both"
+    return "reduce_term" if term else "reduce_payment" if payment else None
+
+
+def denied(session, text: str) -> bool:
+    other = r"\b(elena|rostova)\b" if session.customer_id == "cust_marcus_01" else r"\b(marcus|vance)\b"
+    return bool(
+        re.search(
+            other + r"|\b(?:cust_|sess_|[lc][nc]-\d)|someone else|another customer", text, re.IGNORECASE
+        )
+    )
+
+
+def parse(session, message: str) -> tuple[str, dict]:
+    text = message.lower().replace("_", " ").replace("’", "'").strip()
+    if denied(session, message):
+        return "denied", {}
+    if FOREIGN.search(text):
+        return "clarify_currency", {}
+    if re.search(r"\b(?:don't|do not|never|cancel|decline)\b", text):
+        return "help", {}
+    if re.search(
+        r"\b(?:escalate|ask for|contact|call|connect|speak|talk|request|need|want)\b"
+        r".*\b(?:agent|human|representative|person)\b|^(?:please )?escalate\b",
+        text,
+    ) and not re.search(r"\b(?:how|what if|would happen|can i)\b", text):
+        return "escalate_to_agent", {}
+    if re.search(r"\bstatus\b|my requests|track my|service requests", text):
+        return "request_status", {}
+    if re.fullmatch(
+        r"(?:yes(?:,? (?:do it|please))?|confirm|review(?: and confirm)?|approve|do it|go ahead)[.!?]*",
+        text,
+    ):
+        return "review_request", {}
+    value = amount(text)
+    args = {"raw_amount_text": message if value is not None else "", "currency": "USD"}
+    if session.workflow_id == "credit_cards":
+        if re.search(
+            r"^(?:please )?(?:dispute|contest|challenge)\b|\b(?:file|submit|request|want to|like to|open)\b.*\bdispute\b",
+            text,
+        ) and not re.search(r"\b(?:can i|how|what if|review|eligible|should|whether)\b", text):
+            return "request_dispute", args
+        if re.search(r"charge|transaction|apex|posted interest|dispute", text) or value is not None:
+            return "review_charge", args
+        return "help", {}
+    if re.search(r"failed|failures?|declined|bounce|return fee|waiv|missed", text):
+        return "failed_payments", {}
+    if re.search(r"emi|payment|installment", text) and re.search(
+        r"differ|went up|increas|higher|gone up|change", text
+    ):
+        return ("compare_payment", args) if value is not None else ("explain_payment", {})
+    if re.search(
+        r"(last|latest|recent|previous) (?:successful |settled |monthly )?(payment|installment|emi)",
+        text,
+    ):
+        return "last_payment", {}
+    if "foreclos" in text and not re.search(r"eligib|penalt|fee|pay off|payoff|prepay|close my", text):
+        return "clarify_foreclosure", {}
+    if re.search(r"pay[ -]?off|foreclos|options|pay .* in full|close my loan", text) and value is None:
+        return "early_payoff", {}
+    choice = strategy(text)
+    if choice:
+        args["strategy"] = choice
+    if (
+        (session.last_scenario or {}).get("awaiting_strategy")
+        and choice in ("reduce_term", "reduce_payment")
+        and re.fullmatch(r"(?:please )?reduce (?:the |my )?(?:term|payment)[.!]?", text)
+    ):
+        return "request_prepayment", args
+    explanation = bool(
+        re.search(
+            r"increas|went up|higher|gone up|payment change|amount due|(?:why|explain).*(?:installment|emi|payment|fee|due|statement|loan|rate)",
+            text,
+        )
+    )
+    if explanation:
+        return ("compare_payment", args) if value is not None else ("explain_payment", {})
+    if (
+        value is None
+        and re.search(
+            r"\b(?:next|upcoming) (?:scheduled )?(?:monthly )?(?:loan )?(?:emi|payment|installment)\b",
+            text,
+        )
+        and not re.search(r"what if|pre[- ]?pay|extra payment|simulate|compare|reduce", text)
+    ):
+        return "next_payment", {}
+    if (
+        re.search(
+            r"\b(request|submit|file|prepare|initiate|make|start)\b|i (?:want|would like) to prepay",
+            text,
+        )
+        and (
+            re.search(r"pre[- ]?pay|extra|reduce (?:term|payment)|shorten|make (?:a )?payment", text)
+            or (
+                session.last_scenario
+                and re.fullmatch(r"(?:please )?(?:request|submit|prepare) (?:it|that|this)[.!]?", text)
+            )
+        )
+        and not re.search(
+            r"\b(?:if|hypothetical|simulate|compare|can i|could i|should|would(?! like)|how|whether|show)\b",
+            text,
+        )
+    ):
+        return "request_prepayment", args
+    if value is not None or re.search(
+        r"what if|pre[- ]?pay|extra payment|instead|simulate|compare|reduce term|reduce payment", text
+    ):
+        return "simulate_prepayment", args
+    return "help", {}

@@ -1,0 +1,56 @@
+.engineering {
+  font-size: 14px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.engineering .row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.engineering .row button {
+  display: grid;
+  place-items: center;
+  min-width: 32px;
+  min-height: 32px;
+}
+.engineering .row button:hover {
+  background: var(--color-surface-muted);
+  border-radius: 6px;
+}
+.engineering select {
+  background: white;
+  font: inherit;
+  color: inherit;
+  border: 1px solid var(--color-border-strong);
+  border-radius: 8px;
+  width: 100%;
+  padding: 10px;
+}
+.engineering .stack {
+  display: grid;
+  gap: 12px;
+}
+.engineering .note {
+  font-size: 13px;
+  line-height: 1.55;
+}
+.engineering .track {
+  overflow: hidden;
+}
+.engineering .block + .block {
+  border-top: 1px solid var(--color-border);
+}
+.engineering .span {
+  grid-template-columns: minmax(84px, 102px) 1fr 68px;
+}
+.engineering .span > span {
+  text-transform: capitalize;
+}
+.engineering code {
+  font-size: 12px;
+}
+.engineering p[role="alert"] {
+  color: var(--color-danger);
+}

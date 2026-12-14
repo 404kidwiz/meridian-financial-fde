@@ -1,0 +1,83 @@
+workflow_id: personal_loans
+name: Personal loans
+journeys:
+  - id: payment_change
+    handler: explain_payment
+    aliases: [Explain my payment, "Why did my EMI increase?"]
+    description: Explain the changed installment and separately identify any carried fee.
+    dependencies: [loans, payments, policies]
+    policies: [POL-RATE-02, POL-FEE-04]
+    presentation: payment_change
+  - id: explain_and_compare
+    handler: compare_payment
+    aliases: [Explain and compare]
+    description: Use for a compound payment increase question with an extra payment scenario.
+    dependencies: [loans, payments, policies]
+    policies: [POL-RATE-02, POL-FEE-04, POL-PP-01]
+    calculator: simulate_prepayment
+    presentation: scenario_comparison
+  - id: prepayment
+    handler: simulate_prepayment
+    aliases: [What if, Compare prepayment options, Extra payment]
+    description: Project a partial extra payment or change a previous simulation. Preserve both choices by default.
+    dependencies: [loans, policies]
+    policies: [POL-PP-01]
+    calculator: simulate_prepayment
+    action: request_prepayment
+    confirmation: required
+    step_up_policy: financial_action
+    presentation: scenario_comparison
+  - id: upcoming_payment
+    handler: next_payment
+    aliases: [Next payment, Next EMI, Upcoming installment]
+    description: Read the next scheduled monthly payment (EMI) and total due. The exact due date is unavailable.
+    dependencies: [loans]
+    presentation: result
+  - id: latest_payment
+    handler: last_payment
+    aliases: [Last payment, Latest payment]
+    description: Find the most recent settled payment.
+    dependencies: [payments]
+    presentation: result
+  - id: failures
+    handler: failed_payments
+    aliases: [Failed payments, Payment failures]
+    description: Check six months of payment failures, recovery and waiver eligibility.
+    dependencies: [loans, payments, policies]
+    policies: [POL-FEE-04]
+    presentation: failed_payments
+  - id: eligibility
+    handler: early_payoff
+    aliases: [Early payoff, "What are my options?"]
+    description: Explain early payoff eligibility now and after seasoning. Do not quote a payoff amount.
+    dependencies: [loans, policies]
+    policies: [POL-PO-01, POL-PO-02, POL-PP-01]
+    presentation: eligibility
+  - id: status
+    handler: request_status
+    aliases: [Check my request status, Check my dispute status]
+    description: Check submitted service requests for the current account.
+    dependencies: [servicing]
+    presentation: result
+  - id: escalation
+    handler: escalate_to_agent
+    aliases: [Escalate to an agent, Speak to a person]
+    description: Prepare a callback request only when explicitly asked to contact a human.
+    dependencies: [crm]
+    policies: [POL-ESC-01]
+    action: escalate_to_agent
+    confirmation: required
+    step_up_policy: none
+    presentation: result
+  - id: review
+    handler: review_request
+    aliases: ["Yes", Review and confirm]
+    description: Open an existing proposal for on-screen review. Never approve or submit.
+    dependencies: []
+    presentation: result
+  - id: currency
+    handler: clarify_currency
+    aliases: [Rupees]
+    description: Ask for the intended USD amount if currency is unclear or not USD.
+    dependencies: []
+    presentation: result

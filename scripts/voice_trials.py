@@ -1,0 +1,365 @@
+"""Opt-in hosted Gemini trials through the local gateway. These can incur charges.
+
+Run 'make dev' with GEMINI_API_KEY configured. From backend on macOS, run
+'uv run python ../scripts/voice_trials.py --live --count 10' with say and ffmpeg
+installed. Use --dry-run to check synthesis without a server or provider.
+No microphone, playback, approvals, stored audio, transcripts or credentials.
+Times measure synthetic file end to first received PCM, not audible latency.
+"""
+
+import argparse
+import asyncio
+import json
+import math
+import statistics
+import subprocess
+import sys
+import tempfile
+import time
+from pathlib import Path
+
+import httpx
+from websockets.asyncio.client import connect
+
+# Synthetic US servicing prompts only. The sixth trial interrupts a slow lookup.
+QUESTIONS = [
+    ("explain", "Why did my monthly payment go up?", "payment_change"),
+    (
+        "compare",
+        "What if I pay five thousand dollars extra? Compare both choices.",
+        "scenario_comparison",
+    ),
+    ("change", "What if two thousand dollars instead?", "scenario_comparison"),
+    ("latest", "What was my last payment?", "result"),
+    ("history", "Show failed payments in the last six months.", "failed_payments"),
+    ("interrupt", "Actually, am I eligible for early payoff?", "eligibility"),
+    ("payoff", "Is there a penalty if I pay off my loan now?", "eligibility"),
+    ("shorter", "What if I pay one thousand dollars extra to reduce my term?", "scenario_comparison"),
+    ("fees", "Explain the fee on my payment.", "payment_change"),
+    ("currency", "Twenty thousand rupees extra. Would that reduce my tenure?", None),
+]
+
+
+def synthesize(prompt: str) -> bytes:
+    with tempfile.TemporaryDirectory() as temp:
+        path = Path(temp) / "sample.aiff"
+        try:
+            subprocess.run(["say", "-v", "Samantha", "-o", str(path), prompt], check=True, timeout=8)
+        except (subprocess.CalledProcessError, subprocess.TimeoutExpired):
+            subprocess.run(["say", "-v", "Fred", "-o", str(path), prompt], check=True, timeout=8)
+        pcm = subprocess.check_output(
+            [
+                "ffmpeg",
+                "-v",
+                "error",
+                "-i",
+                str(path),
+                "-ac",
+                "1",
+                "-ar",
+                "16000",
+                "-af",
+                "areverse,silenceremove=start_periods=1:start_threshold=-45dB,areverse",
+                "-f",
+                "s16le",
+                "pipe:1",
+            ]
+        )
+    if not pcm:
+        raise ValueError("Empty speech fixture")
+    return pcm + bytes(-len(pcm) % 640)
+
+
+async def speak(ws, pcm):
+    start = time.monotonic()
+    for i in range(0, len(pcm), 640):
+        await ws.send(pcm[i : i + 640])
+        await asyncio.sleep(max(0, start + (i + 640) / 32000 - time.monotonic()))
+    return time.monotonic()
+
+
+async def trial(ws, name, expected, audio):
+    async with asyncio.TaskGroup() as tasks:
+        return await collect(ws, name, expected, audio, tasks)
+
+
+async def collect(ws, name, expected, audio, tasks):
+    replacement = None
+    replacement_start = None
+    switching = name == "interrupt"
+    result = {"trial": name, "cards": [], "card_generations": [], "pcm_bytes": 0, "interrupted": False}
+    end = await speak(ws, audio["history" if switching else name])
+    # Feed real-time silence to the server-side speech detector.
+    next_silence = end
+    audio_generation = None
+    retired = -1
+    while time.monotonic() < end + 30:
+        if replacement is not None and replacement.done():
+            end = next_silence = replacement.result()
+            replacement = None
+        if replacement is None and time.monotonic() >= next_silence:
+            await ws.send(bytes(640))
+            next_silence = max(next_silence + 0.02, time.monotonic() - 0.02)
+        try:
+            timeout = 0.02 if replacement else max(0.001, next_silence - time.monotonic())
+            raw = await asyncio.wait_for(ws.recv(), timeout)
+        except TimeoutError:
+            continue
+        if replacement is not None and replacement.done():
+            end = next_silence = replacement.result()
+            replacement = None
+        if isinstance(raw, bytes):
+            if audio_generation is None or audio_generation <= retired:
+                continue
+            if replacement is not None and result["interrupted"]:
+                return result | {"pass": False, "error": "replacement_overlap"}
+            if (
+                expected
+                and "evidence_ms" not in result
+                and (name != "interrupt" or result["interrupted"])
+            ):
+                result["before_evidence"] = True
+            result.setdefault("first_pcm_ms", round(1000 * (time.monotonic() - end)))
+            result["pcm_bytes"] += len(raw)
+            continue
+        event = json.loads(raw)
+        kind = event["type"]
+        generation = event.get("generation")
+        if generation is not None and generation <= retired:
+            continue
+        if (
+            replacement is not None
+            and result["interrupted"]
+            and kind in {"calculation", "turn_complete"}
+        ):
+            return result | {"pass": False, "error": "replacement_overlap"}
+        if kind == "audio_start":
+            audio_generation = generation
+        elif switching and kind == "status" and event.get("phase") == "pending":
+            switching = False
+            result["replacement_sent"] = True
+            # Keep receiving during the new question. Waiting for speak() here
+            # would count the full question as interruption latency.
+            replacement_start = time.monotonic()
+            replacement = tasks.create_task(speak(ws, audio[name]))
+            await asyncio.sleep(0)  # Start sending before draining buffered socket events.
+        elif kind == "interrupt_flush":
+            result["source"] = event.get("source", "unknown")
+            if name != "interrupt" or switching or result["interrupted"]:
+                return result | {"pass": False, "error": "unexpected_interrupt"}
+            result["interrupted"] = True
+            result["replacement_to_flush_ms"] = round(1000 * (time.monotonic() - replacement_start))
+            retired = generation
+            audio_generation = None
+            result["pcm_bytes"] = 0
+            result["cards"].clear()
+            result["card_generations"].clear()
+            result.pop("first_pcm_ms", None)
+            result.pop("evidence_ms", None)
+        elif kind == "calculation":
+            result["cards"].append(event["kind"])
+            result["card_generations"].append(generation)
+            if event["kind"] == expected:
+                result.setdefault("evidence_ms", round(1000 * (time.monotonic() - end)))
+            if name in ("compare", "shorter") and event["kind"] == "scenario_comparison":
+                if name == "shorter":
+                    result["correct_strategy"] = event.get("strategy") == "reduce_term"
+                result["correct_amount"] = event.get("amount_cents") == (
+                    500000 if name == "compare" else 100000
+                )
+            if event.get("amount_cents") and name == "change":
+                result["correct_followup"] = event["amount_cents"] == 200000
+        elif kind == "transcript_final" and event["role"] == "assistant" and name == "currency":
+            result["asked_usd"] = any(
+                word in event["text"].lower() for word in ("dollar", "usd", "u.s.d")
+            )
+        elif kind == "turn_complete":
+            result["grounding_warning"] = event["grounding_warning"]
+            result["voice_ms"] = event.get("voice_ms", {})
+            result["refreshed"] = event.get("refreshed", False)
+            result["generation"] = generation
+            result["audio_generation"] = audio_generation
+            result["pass"] = verified_turn(result, expected)
+            return result
+        elif kind in ("pending_action", "error") or event.get("phase") == "reconnecting":
+            return result | {"pass": False, "error": kind}
+    return result | {"pass": False, "error": "timeout"}
+
+
+def verified_turn(row, expected):
+    """Recheck the evidence. An extra card can belong to the abandoned intent."""
+    name = row["trial"]
+    cards = [expected] if expected else []
+    generation = row.get("generation")
+    return bool(
+        not row.get("error")
+        and row.get("pass", True) is True
+        and row.get("cards") == cards
+        and row.get("grounding_warning") is False
+        and not row.get("before_evidence")
+        and row.get("pcm_bytes", 0) > 0
+        and row.get("first_pcm_ms", -1) >= 0
+        and (not expected or 0 <= row.get("evidence_ms", -1) <= row["first_pcm_ms"])
+        and (expected or (row.get("asked_usd") is True and "evidence_ms" not in row))
+        and (name != "shorter" or row.get("correct_strategy") is True)
+        and (name not in ("compare", "shorter") or row.get("correct_amount") is True)
+        and (name != "change" or row.get("correct_followup") is True)
+        and row.get("interrupted") is (name == "interrupt")
+        and (name != "interrupt" or row.get("replacement_sent") is True)
+        and (
+            generation is None
+            or (
+                row.get("audio_generation") == generation
+                and row.get("card_generations") == [generation] * len(cards)
+            )
+        )
+    )
+
+
+async def offline_boundaries(audio):
+    """Run the production detector against the fixtures, with a silent local sink."""
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "backend"))
+    try:
+        from app.voice.gemini_live import GeminiLive
+    finally:
+        sys.path.pop(0)
+
+    class Sink:
+        async def send_realtime_input(self, **frame):
+            if "activity_end" in frame:
+                ends.append((offset + 640 - len(pcm)) // 32)
+
+    provider = GeminiLive(Sink())
+    # Verify a natural mid-amount pause in addition to the ten fluent fixtures.
+    paused = (
+        synthesize("What if I pay two thousand") + bytes(320 * 32) + synthesize("dollars extra instead?")
+    )
+    for name, pcm in {**audio, "amount_pause": paused}.items():
+        ends = []
+        framed = pcm + bytes(65 * 640)
+        for offset in range(0, len(framed), 640):
+            await provider.audio(framed[offset : offset + 640])
+        print(json.dumps({"fixture": name, "frames": len(pcm) // 640, "endpoint_ms": ends}))
+        if len(ends) != 1 or ends[0] < 0 or provider.active:
+            raise SystemExit(f"Speech detector split, clipped or missed {name}.")
+
+
+def report(records):
+    """Grade the complete five-call sample offline, with no discarded outliers."""
+    rows = [r for r in records if "trial" in r]
+    expected = [item for call in range(1, 6) for item in [call, *(q[0] for q in QUESTIONS)]]
+    observed = [r.get("call", r.get("trial")) for r in records if "call" in r or "trial" in r]
+
+    def measured(row, key):
+        value = row.get(key)
+        return type(value) in (int, float) and math.isfinite(value) and value >= 0
+
+    def values(key):
+        return sorted(r[key] for r in rows if measured(r, key))
+
+    audio = values("first_pcm_ms")
+    cards = values("evidence_ms")
+    flush = values("replacement_to_flush_ms")
+    median = statistics.median(audio) if audio else None
+    p95 = audio[math.ceil(0.95 * len(audio)) - 1] if audio else None
+    expected_cards = {name: card for name, _, card in QUESTIONS}
+    verified = sum(
+        r["trial"] in expected_cards and verified_turn(r, expected_cards[r["trial"]]) for r in rows
+    )
+    return {
+        "turns": len(rows),
+        "verified": verified,
+        "audio_median_ms": median,
+        "audio_p95_ms": p95,
+        "audio_within_target": sum(t <= 1200 for t in audio),
+        "card_max_ms": max(cards, default=None),
+        "flush_max_ms": max(flush, default=None),
+        "gates": {
+            "functional": observed == expected and verified == 50,
+            "audio_median": len(audio) == 50 and median <= 1200,
+            "audio_p95": len(audio) == 50 and p95 <= 2000,
+            "evidence": len(cards) == 45
+            and max(cards) <= 3000
+            and all(measured(r, "evidence_ms") == (r["trial"] != "currency") for r in rows),
+            "interrupt": len(flush) == 5
+            and max(flush) <= 300
+            and all(measured(r, "replacement_to_flush_ms") == (r["trial"] == "interrupt") for r in rows),
+        },
+    }
+
+
+async def run(args):
+    if args.report:
+        records = [json.loads(line) for line in args.report.read_text().splitlines() if line.strip()]
+        summary = report(records)
+        print(json.dumps(summary, indent=2))
+        if not all(summary["gates"].values()):
+            raise SystemExit("Voice acceptance incomplete. See individual gates above.")
+        return
+    questions = QUESTIONS[: args.count]
+    audio = {name: synthesize(prompt) for name, prompt, _ in questions}
+    if args.dry_run:
+        await offline_boundaries(audio)
+        return
+    for index in range(args.runs):
+        print(json.dumps({"call": index + 1}), flush=True)
+        await conversation(args.port, questions, audio)
+
+
+async def conversation(port, questions, audio):
+    async with httpx.AsyncClient(base_url=f"http://127.0.0.1:{port}", trust_env=False) as client:
+        login = (
+            (await client.post("/api/auth/session", json={"operator": True})).raise_for_status().json()
+        )
+        if login["capabilities"]["voice"] != "Live":
+            raise SystemExit("Voice unavailable on local server. No trials started.")
+        client.headers["Authorization"] = "Bearer " + login["token"]
+
+        async def preset(name):
+            (await client.post("/api/chaos/config", json={"preset": name})).raise_for_status()
+
+        start = time.monotonic()
+        async with connect(
+            f"ws://127.0.0.1:{port}/ws/voice/{login['session_id']}",
+            origin="http://localhost:5173",
+            proxy=None,
+        ) as ws:
+            await ws.send(json.dumps({"type": "authenticate", "token": login["token"]}))
+            if json.loads(await asyncio.wait_for(ws.recv(), 25))["type"] != "ready":
+                raise SystemExit("Voice setup failed. No audio sent.")
+            print(json.dumps({"setup_ms": round(1000 * (time.monotonic() - start))}), flush=True)
+            passed = 0
+            for index, (name, _, expected) in enumerate(questions):
+                if index:
+                    # Preserve continuous room silence between ordinary questions.
+                    # The interruption still starts immediately on the pending event.
+                    await speak(ws, bytes(65 * 640))
+                if name == "interrupt":
+                    await preset("slow_payments")
+                try:
+                    result = await asyncio.wait_for(trial(ws, name, expected, audio), 40)
+                finally:
+                    if name == "interrupt":
+                        await preset("normal")
+                print(json.dumps(result), flush=True)
+                passed += int(result["pass"])
+                if "error" in result:
+                    break
+            await ws.send(json.dumps({"type": "stop"}))
+            if passed != len(questions):
+                raise SystemExit(f"{passed}/{len(questions)} voice trials passed.")
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--port", type=int, default=8000)
+    parser.add_argument("--count", type=int, choices=range(1, 11), default=10)
+    parser.add_argument("--runs", type=int, choices=range(1, 6), default=1)
+    mode = parser.add_mutually_exclusive_group(required=True)
+    mode.add_argument("--live", action="store_true")
+    mode.add_argument("--dry-run", action="store_true")
+    mode.add_argument("--report", type=Path, help="Grade a five-call JSONL log offline")
+    try:
+        asyncio.run(run(parser.parse_args()))
+    except Exception as exc:
+        raise SystemExit(f"Trial failed ({type(exc).__name__}). No provider response logged.") from None

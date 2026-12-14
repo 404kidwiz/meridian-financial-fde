@@ -1,0 +1,41 @@
+workflow_id: credit_cards
+name: Credit cards
+journeys:
+  - id: dispute_charge
+    handler: review_charge
+    aliases: [Review the charge, Find a transaction]
+    description: Locate a posted transaction for review without filing a dispute.
+    dependencies: [cards, policies]
+    policies: [POL-DIS-01]
+    action: request_dispute
+    confirmation: required
+    step_up_policy: financial_action
+    presentation: transaction_review
+  - id: status
+    handler: request_status
+    aliases: [Check my request status, Check my dispute status]
+    description: Check submitted service requests for the current account.
+    dependencies: [servicing]
+    presentation: result
+  - id: escalation
+    handler: escalate_to_agent
+    aliases: [Escalate to an agent, Speak to a person]
+    description: Prepare a callback request only when explicitly asked to contact a human.
+    dependencies: [crm]
+    policies: [POL-ESC-01]
+    action: escalate_to_agent
+    confirmation: required
+    step_up_policy: none
+    presentation: result
+  - id: review
+    handler: review_request
+    aliases: ["Yes", Review and confirm]
+    description: Open an existing proposal for on-screen review. Never approve or submit.
+    dependencies: []
+    presentation: result
+  - id: currency
+    handler: clarify_currency
+    aliases: [Rupees]
+    description: Ask for the intended USD amount if currency is unclear or not USD.
+    dependencies: []
+    presentation: result

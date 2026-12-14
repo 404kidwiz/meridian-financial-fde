@@ -1,0 +1,765 @@
+{
+  "date": "2026-12-14",
+  "method": "Local gateway, hosted providers, synthetic input only. Nearest-rank p95. Voice times from end of synthetic question or replacement. First PCM is receipt at test client. Currency asks for clarification and has no expected card.",
+  "openrouter": {
+    "model": "openai/gpt-4.1-mini",
+    "passed": 20,
+    "first_ms": {
+      "n": 20,
+      "min": 1155.9,
+      "median": 1479.9,
+      "p95": 1891.0,
+      "max": 1980.5
+    },
+    "total_ms": {
+      "n": 20,
+      "min": 1157.3,
+      "median": 1480.3,
+      "p95": 1891.6,
+      "max": 1981.2
+    },
+    "turns": [
+      {
+        "expected": [
+          "payment_change",
+          "scenario_comparison"
+        ],
+        "received": [
+          "payment_change",
+          "scenario_comparison"
+        ],
+        "first_ms": 1980.5,
+        "total_ms": 1981.2,
+        "mode": "Live",
+        "ok": true
+      },
+      {
+        "expected": [
+          "scenario_comparison"
+        ],
+        "received": [
+          "scenario_comparison"
+        ],
+        "first_ms": 1350.9,
+        "total_ms": 1351.5,
+        "mode": "Live",
+        "ok": true
+      },
+      {
+        "expected": [
+          "failed_payments"
+        ],
+        "received": [
+          "failed_payments"
+        ],
+        "first_ms": 1891.0,
+        "total_ms": 1891.6,
+        "mode": "Live",
+        "ok": true
+      },
+      {
+        "expected": [
+          "eligibility"
+        ],
+        "received": [
+          "eligibility"
+        ],
+        "first_ms": 1344.0,
+        "total_ms": 1344.4,
+        "mode": "Live",
+        "ok": true
+      },
+      {
+        "expected": [
+          "result"
+        ],
+        "received": [
+          "result"
+        ],
+        "first_ms": 1473.3,
+        "total_ms": 1473.7,
+        "mode": "Live",
+        "ok": true
+      },
+      {
+        "expected": [
+          "payment_change"
+        ],
+        "received": [
+          "payment_change"
+        ],
+        "first_ms": 1767.3,
+        "total_ms": 1767.9,
+        "mode": "Live",
+        "ok": true
+      },
+      {
+        "expected": [
+          "eligibility"
+        ],
+        "received": [
+          "eligibility"
+        ],
+        "first_ms": 1558.8,
+        "total_ms": 1559.7,
+        "mode": "Live",
+        "ok": true
+      },
+      {
+        "expected": [
+          "scenario_comparison"
+        ],
+        "received": [
+          "scenario_comparison"
+        ],
+        "first_ms": 1595.3,
+        "total_ms": 1595.7,
+        "mode": "Live",
+        "ok": true
+      },
+      {
+        "expected": [
+          "transaction_review"
+        ],
+        "received": [
+          "transaction_review"
+        ],
+        "first_ms": 1406.2,
+        "total_ms": 1406.6,
+        "mode": "Live",
+        "ok": true
+      },
+      {
+        "expected": [
+          "transaction_review"
+        ],
+        "received": [
+          "transaction_review"
+        ],
+        "first_ms": 1438.7,
+        "total_ms": 1439.1,
+        "mode": "Live",
+        "ok": true
+      },
+      {
+        "expected": [
+          "payment_change",
+          "scenario_comparison"
+        ],
+        "received": [
+          "payment_change",
+          "scenario_comparison"
+        ],
+        "first_ms": 1515.7,
+        "total_ms": 1516.0,
+        "mode": "Live",
+        "ok": true
+      },
+      {
+        "expected": [
+          "scenario_comparison"
+        ],
+        "received": [
+          "scenario_comparison"
+        ],
+        "first_ms": 1498.7,
+        "total_ms": 1499.9,
+        "mode": "Live",
+        "ok": true
+      },
+      {
+        "expected": [
+          "failed_payments"
+        ],
+        "received": [
+          "failed_payments"
+        ],
+        "first_ms": 1573.7,
+        "total_ms": 1574.3,
+        "mode": "Live",
+        "ok": true
+      },
+      {
+        "expected": [
+          "eligibility"
+        ],
+        "received": [
+          "eligibility"
+        ],
+        "first_ms": 1552.7,
+        "total_ms": 1553.3,
+        "mode": "Live",
+        "ok": true
+      },
+      {
+        "expected": [
+          "result"
+        ],
+        "received": [
+          "result"
+        ],
+        "first_ms": 1387.5,
+        "total_ms": 1387.8,
+        "mode": "Live",
+        "ok": true
+      },
+      {
+        "expected": [
+          "payment_change"
+        ],
+        "received": [
+          "payment_change"
+        ],
+        "first_ms": 1477.7,
+        "total_ms": 1478.2,
+        "mode": "Live",
+        "ok": true
+      },
+      {
+        "expected": [
+          "eligibility"
+        ],
+        "received": [
+          "eligibility"
+        ],
+        "first_ms": 1482.1,
+        "total_ms": 1482.4,
+        "mode": "Live",
+        "ok": true
+      },
+      {
+        "expected": [
+          "scenario_comparison"
+        ],
+        "received": [
+          "scenario_comparison"
+        ],
+        "first_ms": 1224.4,
+        "total_ms": 1224.6,
+        "mode": "Live",
+        "ok": true
+      },
+      {
+        "expected": [
+          "transaction_review"
+        ],
+        "received": [
+          "transaction_review"
+        ],
+        "first_ms": 1155.9,
+        "total_ms": 1157.3,
+        "mode": "Live",
+        "ok": true
+      },
+      {
+        "expected": [
+          "transaction_review"
+        ],
+        "received": [
+          "transaction_review"
+        ],
+        "first_ms": 1321.1,
+        "total_ms": 1321.8,
+        "mode": "Live",
+        "ok": true
+      }
+    ]
+  },
+  "gemini": {
+    "model": "gemini-3.8-live",
+    "passed": 30,
+    "first_pcm_ms": {
+      "n": 30,
+      "min": 1510,
+      "median": 2128.0,
+      "p95": 4108,
+      "max": 4322
+    },
+    "evidence_ms": {
+      "n": 27,
+      "min": 1095,
+      "median": 1550,
+      "p95": 2395,
+      "max": 2694
+    },
+    "pcm_within_1200_ms": 0,
+    "evidence_within_3000_ms": 27,
+    "calls": [
+      {
+        "call": 1,
+        "turns": [
+          {
+            "trial": "explain",
+            "cards": [
+              "payment_change"
+            ],
+            "pcm_bytes": 313440,
+            "interrupted": false,
+            "evidence_ms": 1257,
+            "first_pcm_ms": 3039,
+            "grounding_warning": false,
+            "pass": true
+          },
+          {
+            "trial": "compare",
+            "cards": [
+              "payment_change",
+              "scenario_comparison"
+            ],
+            "pcm_bytes": 334560,
+            "interrupted": false,
+            "evidence_ms": 2344,
+            "correct_amount": true,
+            "first_pcm_ms": 3815,
+            "grounding_warning": false,
+            "pass": true
+          },
+          {
+            "trial": "change",
+            "cards": [
+              "scenario_comparison"
+            ],
+            "pcm_bytes": 297600,
+            "interrupted": false,
+            "evidence_ms": 2001,
+            "correct_followup": true,
+            "first_pcm_ms": 4108,
+            "grounding_warning": false,
+            "pass": true
+          },
+          {
+            "trial": "latest",
+            "cards": [
+              "result"
+            ],
+            "pcm_bytes": 336002,
+            "interrupted": false,
+            "evidence_ms": 1416,
+            "first_pcm_ms": 1980,
+            "grounding_warning": false,
+            "pass": true
+          },
+          {
+            "trial": "history",
+            "cards": [
+              "failed_payments"
+            ],
+            "pcm_bytes": 220802,
+            "interrupted": false,
+            "evidence_ms": 1732,
+            "first_pcm_ms": 2265,
+            "grounding_warning": false,
+            "pass": true
+          },
+          {
+            "trial": "interrupt",
+            "cards": [
+              "eligibility"
+            ],
+            "pcm_bytes": 213122,
+            "interrupted": true,
+            "replacement_sent": true,
+            "source": "provider",
+            "evidence_ms": 1253,
+            "first_pcm_ms": 1671,
+            "grounding_warning": false,
+            "pass": true
+          },
+          {
+            "trial": "payoff",
+            "cards": [
+              "eligibility"
+            ],
+            "pcm_bytes": 132482,
+            "interrupted": false,
+            "evidence_ms": 1282,
+            "first_pcm_ms": 1807,
+            "grounding_warning": false,
+            "pass": true
+          },
+          {
+            "trial": "shorter",
+            "cards": [
+              "scenario_comparison"
+            ],
+            "pcm_bytes": 178562,
+            "interrupted": false,
+            "evidence_ms": 2188,
+            "correct_strategy": true,
+            "correct_amount": true,
+            "first_pcm_ms": 2560,
+            "grounding_warning": false,
+            "pass": true
+          },
+          {
+            "trial": "fees",
+            "cards": [
+              "payment_change"
+            ],
+            "pcm_bytes": 214560,
+            "interrupted": false,
+            "evidence_ms": 1312,
+            "first_pcm_ms": 1785,
+            "grounding_warning": false,
+            "pass": true
+          },
+          {
+            "trial": "currency",
+            "cards": [],
+            "pcm_bytes": 199682,
+            "interrupted": false,
+            "first_pcm_ms": 1588,
+            "asked_usd": true,
+            "grounding_warning": false,
+            "pass": true
+          }
+        ],
+        "setup_ms": 469,
+        "first_pcm_ms": {
+          "n": 10,
+          "min": 1588,
+          "median": 2122.5,
+          "p95": 4108,
+          "max": 4108
+        },
+        "evidence_ms": {
+          "n": 9,
+          "min": 1253,
+          "median": 1416,
+          "p95": 2344,
+          "max": 2344
+        }
+      },
+      {
+        "call": 2,
+        "turns": [
+          {
+            "trial": "explain",
+            "cards": [
+              "payment_change"
+            ],
+            "pcm_bytes": 393600,
+            "interrupted": false,
+            "evidence_ms": 1453,
+            "first_pcm_ms": 2026,
+            "grounding_warning": false,
+            "pass": true
+          },
+          {
+            "trial": "compare",
+            "cards": [
+              "payment_change",
+              "scenario_comparison"
+            ],
+            "pcm_bytes": 392640,
+            "interrupted": false,
+            "evidence_ms": 2694,
+            "correct_amount": true,
+            "first_pcm_ms": 3362,
+            "grounding_warning": false,
+            "pass": true
+          },
+          {
+            "trial": "change",
+            "cards": [
+              "scenario_comparison"
+            ],
+            "pcm_bytes": 384960,
+            "interrupted": false,
+            "evidence_ms": 2145,
+            "correct_followup": true,
+            "first_pcm_ms": 2895,
+            "grounding_warning": false,
+            "pass": true
+          },
+          {
+            "trial": "latest",
+            "cards": [
+              "result"
+            ],
+            "pcm_bytes": 329760,
+            "interrupted": false,
+            "evidence_ms": 1265,
+            "first_pcm_ms": 1988,
+            "grounding_warning": false,
+            "pass": true
+          },
+          {
+            "trial": "history",
+            "cards": [
+              "failed_payments"
+            ],
+            "pcm_bytes": 203042,
+            "interrupted": false,
+            "evidence_ms": 1550,
+            "first_pcm_ms": 2191,
+            "grounding_warning": false,
+            "pass": true
+          },
+          {
+            "trial": "interrupt",
+            "cards": [
+              "eligibility"
+            ],
+            "pcm_bytes": 188162,
+            "interrupted": true,
+            "replacement_sent": true,
+            "source": "provider",
+            "evidence_ms": 1248,
+            "first_pcm_ms": 1653,
+            "grounding_warning": false,
+            "pass": true
+          },
+          {
+            "trial": "payoff",
+            "cards": [
+              "eligibility"
+            ],
+            "pcm_bytes": 197762,
+            "interrupted": false,
+            "evidence_ms": 1250,
+            "first_pcm_ms": 1730,
+            "grounding_warning": false,
+            "pass": true
+          },
+          {
+            "trial": "shorter",
+            "cards": [
+              "scenario_comparison"
+            ],
+            "pcm_bytes": 193922,
+            "interrupted": false,
+            "evidence_ms": 2160,
+            "correct_strategy": true,
+            "correct_amount": true,
+            "first_pcm_ms": 2579,
+            "grounding_warning": false,
+            "pass": true
+          },
+          {
+            "trial": "fees",
+            "cards": [
+              "payment_change"
+            ],
+            "pcm_bytes": 264480,
+            "interrupted": false,
+            "evidence_ms": 1448,
+            "first_pcm_ms": 1989,
+            "grounding_warning": false,
+            "pass": true
+          },
+          {
+            "trial": "currency",
+            "cards": [],
+            "pcm_bytes": 199680,
+            "interrupted": false,
+            "first_pcm_ms": 1645,
+            "asked_usd": true,
+            "grounding_warning": false,
+            "pass": true
+          }
+        ],
+        "setup_ms": 838,
+        "first_pcm_ms": {
+          "n": 10,
+          "min": 1645,
+          "median": 2007.5,
+          "p95": 3362,
+          "max": 3362
+        },
+        "evidence_ms": {
+          "n": 9,
+          "min": 1248,
+          "median": 1453,
+          "p95": 2694,
+          "max": 2694
+        }
+      },
+      {
+        "call": 3,
+        "turns": [
+          {
+            "trial": "explain",
+            "cards": [
+              "payment_change"
+            ],
+            "pcm_bytes": 293280,
+            "interrupted": false,
+            "evidence_ms": 2365,
+            "first_pcm_ms": 3850,
+            "grounding_warning": false,
+            "pass": true
+          },
+          {
+            "trial": "compare",
+            "cards": [
+              "payment_change",
+              "scenario_comparison"
+            ],
+            "pcm_bytes": 358560,
+            "interrupted": false,
+            "evidence_ms": 2395,
+            "correct_amount": true,
+            "first_pcm_ms": 4322,
+            "grounding_warning": false,
+            "pass": true
+          },
+          {
+            "trial": "change",
+            "cards": [
+              "scenario_comparison"
+            ],
+            "pcm_bytes": 351360,
+            "interrupted": false,
+            "evidence_ms": 2113,
+            "correct_followup": true,
+            "first_pcm_ms": 2688,
+            "grounding_warning": false,
+            "pass": true
+          },
+          {
+            "trial": "latest",
+            "cards": [
+              "result"
+            ],
+            "pcm_bytes": 262080,
+            "interrupted": false,
+            "evidence_ms": 1735,
+            "first_pcm_ms": 2750,
+            "grounding_warning": false,
+            "pass": true
+          },
+          {
+            "trial": "history",
+            "cards": [
+              "failed_payments"
+            ],
+            "pcm_bytes": 233280,
+            "interrupted": false,
+            "evidence_ms": 1636,
+            "first_pcm_ms": 2336,
+            "grounding_warning": false,
+            "pass": true
+          },
+          {
+            "trial": "interrupt",
+            "cards": [
+              "eligibility"
+            ],
+            "pcm_bytes": 228002,
+            "interrupted": true,
+            "replacement_sent": true,
+            "source": "provider",
+            "evidence_ms": 1411,
+            "first_pcm_ms": 1793,
+            "grounding_warning": false,
+            "pass": true
+          },
+          {
+            "trial": "payoff",
+            "cards": [
+              "eligibility"
+            ],
+            "pcm_bytes": 149762,
+            "interrupted": false,
+            "evidence_ms": 1095,
+            "first_pcm_ms": 1762,
+            "grounding_warning": false,
+            "pass": true
+          },
+          {
+            "trial": "shorter",
+            "cards": [
+              "scenario_comparison"
+            ],
+            "pcm_bytes": 180480,
+            "interrupted": false,
+            "evidence_ms": 2111,
+            "correct_strategy": true,
+            "correct_amount": true,
+            "first_pcm_ms": 2662,
+            "grounding_warning": false,
+            "pass": true
+          },
+          {
+            "trial": "fees",
+            "cards": [
+              "payment_change"
+            ],
+            "pcm_bytes": 319680,
+            "interrupted": false,
+            "evidence_ms": 1402,
+            "first_pcm_ms": 2065,
+            "grounding_warning": false,
+            "pass": true
+          },
+          {
+            "trial": "currency",
+            "cards": [],
+            "pcm_bytes": 205440,
+            "interrupted": false,
+            "first_pcm_ms": 1510,
+            "asked_usd": true,
+            "grounding_warning": false,
+            "pass": true
+          }
+        ],
+        "setup_ms": 339,
+        "first_pcm_ms": {
+          "n": 10,
+          "min": 1510,
+          "median": 2499.0,
+          "p95": 4322,
+          "max": 4322
+        },
+        "evidence_ms": {
+          "n": 9,
+          "min": 1095,
+          "median": 1735,
+          "p95": 2395,
+          "max": 2395
+        }
+      }
+    ]
+  },
+  "browser_handoff": {
+    "input": "Chrome synthetic microphone, muted output, typed $5,000 followed by spoken $2,000",
+    "modes": [
+      "hands-free",
+      "push-to-talk"
+    ],
+    "old_controls_removed": true,
+    "playback_state_observed": true,
+    "end_returned_idle": true,
+    "page_errors": 0
+  },
+  "before_explicit_activity_boundaries": [
+    {
+      "call": 1
+    },
+    {
+      "setup_ms": 441
+    },
+    {
+      "trial": "explain",
+      "cards": [
+        "payment_change"
+      ],
+      "pcm_bytes": 296160,
+      "interrupted": false,
+      "evidence_ms": 1248,
+      "first_pcm_ms": 2973,
+      "grounding_warning": false,
+      "pass": true
+    },
+    {
+      "trial": "compare",
+      "cards": [],
+      "pcm_bytes": 0,
+      "interrupted": false,
+      "source": "provider",
+      "pass": false,
+      "error": "unexpected_interrupt"
+    }
+  ]
+}

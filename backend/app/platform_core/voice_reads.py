@@ -1,0 +1,126 @@
+"""Overlap immutable snapshot GETs with one voice turn. Never cache actions or policy."""
+
+import asyncio
+import time
+from contextlib import contextmanager
+from contextvars import ContextVar
+
+from app.mock_enterprise.chaos import preset
+from app.platform_core import connector_runtime, telemetry
+from app.platform_core.state_store import SessionState, TurnContext
+
+# Only these mock sources are immutable. A mutable upstream needs version validation.
+IMMUTABLE = {"loans", "payments", "cards"}
+MAX_AGE = 2.5
+_bound: ContextVar["VoiceReads | None"] = ContextVar("voice_reads", default=None)
+
+
+def _scope(s):
+    return (s.tenant_id, s.principal_id, s.session_id, s.customer_id, s.workflow_id, s.active_account_id)
+
+
+class VoiceReads:
+    def __init__(self, session: SessionState, turn: TurnContext):
+        self.session = session
+        self.turn = turn
+        self.scope = _scope(session)
+        self.revision = session.revision
+        self.tasks: dict[str, asyncio.Task] = {}
+        self.closed = False
+
+    def _current(self):
+        return not self.closed and self.session.current(self.turn) and self.scope == _scope(self.session)
+
+    def _eligible(self):
+        return self.session.revision == self.revision and preset(self.session.session_id) == "normal"
+
+    def start(self, tool: str | None = None):
+        """Warm at most two dependencies, selected from the authenticated product's pack."""
+        from app.platform_core.tool_registry import ACTIONS, PACKS
+
+        if not self._current() or not self._eligible() or tool in ACTIONS:
+            return
+        pack = PACKS.get(self.session.workflow_id)
+        if not pack:
+            return
+        for journey in pack.journeys:
+            if tool is not None and journey.handler != tool:
+                continue
+            for dep in journey.dependencies:
+                if dep in IMMUTABLE and dep not in self.tasks:
+                    self.tasks[dep] = asyncio.create_task(self._read(dep))
+
+    async def _read(self, dep):
+        # No status or trace may escape before a verified tool actually needs the read.
+        telemetry.active.set(None)
+        started = time.monotonic()
+        data = None
+        if self._current() and self._eligible():
+            try:
+                data = await connector_runtime.fetch(self.session, dep)
+            except Exception:
+                # Speculation is optional. The normal runtime handles failed reads on demand.
+                pass
+        return data, started, time.monotonic()
+
+    @contextmanager
+    def bind(self):
+        token = _bound.set(self)
+        try:
+            yield
+        finally:
+            _bound.reset(token)
+
+    def close(self):
+        self.closed = True
+        for task in self.tasks.values():
+            task.cancel()
+        self.tasks.clear()
+
+    async def consume(self, dep, task):
+        started = time.monotonic()
+        pending = False
+
+        def status(phase):
+            nonlocal pending
+            if self._current():
+                pending = True
+                self.turn.events.put_nowait(self.turn.event("status", dependency=dep, phase=phase))
+
+        # Start the user-facing patience timer only once the lookup is actually needed.
+        timer = asyncio.get_running_loop().call_later(0.35, status, "pending")
+        try:
+            data, sent, finished = await task
+        finally:
+            timer.cancel()
+            if pending:
+                status("complete")
+        if not self._current():
+            return None
+        if not data or not self._eligible() or time.monotonic() - finished > MAX_AGE:
+            return await connector_runtime.fetch(self.session, dep)
+        trace = telemetry.active.get()
+        if trace and trace.turn is self.turn:
+            trace.data["spans"].append(
+                dict(
+                    name=dep,
+                    attempt=1,
+                    status="ok",
+                    offset_ms=round((sent - trace.start) * 1000, 2),
+                    duration_ms=round((finished - sent) * 1000, 2),
+                )
+            )
+            trace.data["metrics"][f"{dep}_prefetch_wait_ms"] = round(
+                max(0, finished - started) * 1000, 2
+            )
+        return data
+
+
+async def fetch(session: SessionState, dep: str):
+    reads = _bound.get()
+    if reads and reads.session is session:
+        if not reads._current():
+            return None
+        if dep in reads.tasks and reads._eligible():
+            return await reads.consume(dep, reads.tasks[dep])
+    return await connector_runtime.fetch(session, dep)

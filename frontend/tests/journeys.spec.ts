@@ -1,0 +1,283 @@
+import { test, expect, type Page } from "@playwright/test";
+import AxeBuilder from "@axe-core/playwright";
+const screenshot = async (page: Page, name: string) => {
+  await page.evaluate(async () => {
+    await document.fonts.ready;
+    window.scrollTo(0, 0);
+  });
+  if (process.env.CAPTURE === "1")
+    await page.screenshot({
+      path:
+        (process.env.CAPTURE_DIR || "../docs/screenshots") +
+        "/" +
+        name +
+        ".png",
+    });
+  const { violations } = await new AxeBuilder({ page }).analyze();
+  expect
+    .soft(
+      violations
+        .filter((v) => ["serious", "critical"].includes(v.impact ?? ""))
+        .map((v) => [v.id, v.nodes.map((n) => n.target)]),
+    )
+    .toEqual([]);
+  expect(
+    await page.evaluate(
+      () => document.documentElement.scrollWidth <= window.innerWidth,
+    ),
+  ).toBe(true);
+};
+async function reset(page: Page) {
+  await page.getByRole("button", { name: "Reset demo" }).click();
+  await Promise.all([
+    page.waitForResponse(
+      (r) => r.url().includes("/api/account/snapshot") && r.ok(),
+    ),
+    page.getByRole("button", { name: "Confirm reset" }).click(),
+  ]);
+  await expect(page.getByText("No open requests")).toBeVisible();
+  await expect(
+    page.getByRole("heading", { name: "Choose a question" }),
+  ).toBeVisible();
+}
+test.beforeEach(async ({ page }) => {
+  page.on("pageerror", (e) => {
+    throw e;
+  });
+  await page.goto("/");
+  await expect(page.getByText("Recent ACH activity")).toBeVisible();
+  await reset(page);
+});
+test("a first-time reviewer can complete the loan guide without typing a prompt", async ({
+  page,
+}) => {
+  const button = (name: string) =>
+    page.getByRole("button", { name, exact: true });
+  const guide = page.getByRole("region", { name: "Loan walkthrough" });
+  const start = button("Start guided demo");
+  await expect(start).toBeInViewport();
+  await start.press("Enter");
+  await expect(guide).toContainText("Step 1 of 3", { timeout: 15000 });
+  await expect(guide).toBeFocused();
+  await expect(page.locator(".scenario")).toContainText("$908.90");
+  await screenshot(page, "guide-comparison");
+  await page.keyboard.press("Tab");
+  await expect(button("Compare $2,000")).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(guide).toContainText("Step 2 of 3");
+  await expect(guide).toContainText("$404.40");
+  await expect(page.getByText(/Superseded by/)).toBeVisible();
+  await button("Prepare request").press("Enter");
+  await expect(guide).toContainText("Step 3 of 3");
+  await expect(page.locator(".proposal")).toContainText("$2,000.00");
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await expect(page.locator(".ticket")).toHaveCount(0);
+  await button("Review and confirm").press("Enter");
+  await button("Confirm request").press("Enter");
+  const code = await page.locator(".inbox code").innerText();
+  await page.getByLabel("Digit 1").pressSequentially(code);
+  await button("Verify and submit").press("Enter");
+  await expect(guide).toContainText("Guide complete");
+  await expect(page.locator(".account .posted")).toHaveCount(1);
+  await expect(page.locator(".account .amount")).toHaveText("$18,023.23");
+  await button("Done").press("Enter");
+  await expect(guide).toHaveCount(0);
+  await expect(page.getByLabel("Message Meridian")).toBeFocused();
+});
+
+test("the guide is optional and never follows a customer switch", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1024, height: 720 });
+  const start = page.getByRole("button", { name: "Start guided demo" });
+  await start.click();
+  await page.getByRole("button", { name: "Exit guide" }).click();
+  await expect(page.locator(".scenario")).toContainText("$908.90");
+  await expect(
+    page.getByRole("region", { name: "Loan walkthrough" }),
+  ).toHaveCount(0);
+  await reset(page);
+  await start.click();
+  await expect(page.getByText("Step 1 of 3")).toBeVisible();
+  await page
+    .getByLabel("Customer", { exact: true })
+    .selectOption({ label: "Elena Rostova" });
+  await expect(page.getByText("•••1094")).toBeVisible();
+  await expect(start).toHaveCount(0);
+  await expect(
+    page.getByRole("region", { name: "Loan walkthrough" }),
+  ).toHaveCount(0);
+});
+test("guided comparison, changed amount, keyboard review, OTP and verified ticket", async ({
+  page,
+}) => {
+  await screenshot(page, "01-welcome");
+  await page.getByText("Explain my payment").click();
+  await expect(page.locator(".scenario")).toContainText("$908.90");
+  await screenshot(page, "02-comparison");
+  const sources = page.getByRole("button", { name: "Sources" }).first();
+  await sources.click();
+  await expect(
+    page.getByText("$789.19 + $6.20 + $35.00 = $830.39"),
+  ).toBeVisible();
+  await sources.click();
+  await page.getByText("What if $2,000 instead?").click();
+  await expect(page.getByText(/Superseded by/)).toBeVisible();
+  await screenshot(page, "03-follow-up");
+  await expect(
+    page.getByRole("button", { name: /Request \$5,000/ }),
+  ).toHaveCount(0);
+  await page
+    .getByRole("button", { name: /Request .*Reduce term/ })
+    .press("Enter");
+  await expect(page.locator(".proposal")).toContainText("$2,000.00");
+  await page.getByText("Review and confirm").press("Enter");
+  await expect(page.getByRole("dialog")).toContainText("Reduce term");
+  const dialog = page.getByRole("dialog");
+  await dialog.getByRole("button", { name: "Sources" }).press("Enter");
+  await expect(dialog.getByText(/Proposal revision/)).toBeVisible();
+  await expect(page.locator(".inbox")).toHaveCount(0);
+  await page.getByRole("button", { name: "Confirm request" }).press("Enter");
+  await expect(page.locator(".inbox")).toBeVisible();
+  await screenshot(page, "04-verification");
+  await page.keyboard.press("Escape");
+  await page.getByText("Continue verification").press("Enter");
+  const code = await page.locator(".inbox code").innerText();
+  await page
+    .getByLabel("Digit 1")
+    .pressSequentially(code === "000000" ? "111111" : "000000");
+  await page.getByText("Verify and submit").press("Enter");
+  await expect(page.getByRole("alert")).toContainText("Incorrect code");
+  await page.getByLabel("Digit 1").pressSequentially(code);
+  await page.getByText("Verify and submit").press("Enter");
+  await expect(page.locator(".ticket")).toBeVisible();
+  await expect(page.locator(".account .posted")).toHaveCount(1);
+  await expect(page.locator(".account .posted")).toContainText(
+    await page.locator(".ticket").innerText(),
+  );
+  await expect(page.locator(".account .amount")).toHaveText("$18,023.23");
+  await screenshot(page, "05-receipt");
+  await page.getByText("Check request status").click();
+  await expect(page.getByText("Request status refreshed.")).toBeVisible();
+});
+test("interrupt, verify partial results, recover and change customers", async ({
+  page,
+}) => {
+  await page.getByRole("button", { name: "Engineering", exact: true }).click();
+  await page.getByText("Failures", { exact: true }).click();
+  const slow = page.getByRole("button", { name: /Slow payments/ });
+  await slow.click();
+  await expect(slow).toHaveAttribute("aria-pressed", "true");
+  await page.getByRole("button", { name: "Close engineering" }).click();
+  await page.getByText("Check failed payments").click();
+  await expect(
+    page.getByRole("status").filter({ hasText: /Checking/ }),
+  ).toBeVisible();
+  const input = page.getByLabel("Message Meridian");
+  await input.fill("Check my last payment");
+  await input.press("Enter");
+  await expect(page.getByText("Stopped")).toBeVisible();
+  await expect(
+    page.locator(".card .title").filter({ hasText: /Last payment/ }),
+  ).toBeVisible();
+  await screenshot(page, "06-interrupted");
+  await page.getByRole("button", { name: "Engineering", exact: true }).click();
+  await page.getByText("Failures", { exact: true }).click();
+  const unavailable = page.getByRole("button", {
+    name: "Payments unavailable",
+  });
+  await unavailable.click();
+  await expect(unavailable).toHaveAttribute("aria-pressed", "true");
+  await page.getByRole("button", { name: "Close engineering" }).click();
+  await page.getByText("Check failed payments").click();
+  await expect(page.getByText("Partial answer")).toBeVisible();
+  await page.getByRole("button", { name: "Engineering", exact: true }).click();
+  await expect(page.locator(".chart")).toBeVisible();
+  await screenshot(page, "09-engineering");
+  await page.getByText("Failures", { exact: true }).click();
+  await page.getByText("Reset faults").click();
+  await expect(page.getByRole("button", { name: "Normal" })).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
+  await page.getByRole("button", { name: "Close engineering" }).click();
+  await page.getByRole("button", { name: "Retry", exact: true }).click();
+  await expect(page.getByText(/Fee waiver/)).toBeVisible();
+  await page.getByText("Check early payoff").click();
+  await expect(page.getByText("Eligible", { exact: true })).toBeVisible();
+  await page
+    .getByLabel("Customer", { exact: true })
+    .selectOption({ label: "Elena Rostova" });
+  await expect(page.getByText("Explain my payment")).toHaveCount(0);
+  await expect(page.getByText("•••1094")).toBeVisible();
+  await page.getByText("Check early payoff").click();
+  await expect(page.getByText("Restricted")).toBeVisible();
+  await screenshot(page, "08-eligibility");
+});
+test("card dispute confirmation, no OTP, status refresh and workflow change", async ({
+  page,
+}) => {
+  await page.getByText("Dispute a charge").click();
+  await page.getByText("Dispute this charge").click();
+  await expect(page.locator(".proposal")).toContainText("$489.00");
+  await screenshot(page, "07-dispute");
+  await page.getByText("Review and confirm").click();
+  await page.getByRole("button", { name: "Confirm request" }).click();
+  await expect(page.locator(".ticket")).toBeVisible();
+  await page.getByText("Check request status").click();
+  await expect(page.getByText("Request status refreshed.")).toBeVisible();
+  await page.getByRole("button", { name: "Loans", exact: true }).click();
+  await expect(page.getByText(/Switched to Personal loan/)).toBeVisible();
+});
+test("shared screen path and compact inspector", async ({ page }) => {
+  for (const width of [1280, 1024]) {
+    await page.setViewportSize({ width, height: 720 });
+    await page.getByText("Explain my payment").click();
+    await expect(page.locator(".scenario")).toBeVisible();
+    await screenshot(page, "compact-" + width);
+    await page
+      .getByRole("button", { name: "Engineering", exact: true })
+      .click();
+    await expect(page.locator(".drawer")).toBeVisible();
+    await screenshot(page, "drawer-" + width);
+    await page.getByRole("button", { name: "Close engineering" }).click();
+    await reset(page);
+  }
+});
+
+test("at the OTP boundary a lost response recovers an existing ticket", async ({
+  page,
+}) => {
+  await page.getByRole("button", { name: "Engineering", exact: true }).click();
+  await page.getByRole("button", { name: "Failures" }).click();
+  const fault = page.getByRole("button", { name: "Lose one receipt response" });
+  await fault.click();
+  await expect(fault).toHaveAttribute("aria-pressed", "true");
+  await page.getByRole("button", { name: "Close engineering" }).click();
+  const input = page.getByLabel("Message Meridian");
+  await input.fill("Request a $1,000 prepayment to reduce payment");
+  await input.press("Enter");
+  await page.getByText("Review and confirm").click();
+  await expect(page.getByRole("dialog")).toContainText("Reduce payment");
+  await page.getByText("Confirm request", { exact: true }).click();
+  await expect(page.locator(".ticket")).toBeVisible();
+  await expect(page.locator(".account .posted")).toHaveCount(1);
+  await expect(page.locator(".inbox")).toHaveCount(0);
+});
+test("a changed amount retires the old review and cancel declines the new one", async ({
+  page,
+}) => {
+  const input = page.getByLabel("Message Meridian");
+  await input.fill("Request a $5,000 prepayment to reduce term");
+  await input.press("Enter");
+  await expect(page.getByText("Review and confirm")).toBeVisible();
+  await input.fill("What if $2,000 instead?");
+  await input.press("Enter");
+  await expect(page.locator(".scenario")).toContainText("$2,000.00");
+  await expect(page.getByText("Review and confirm")).toHaveCount(0);
+  await page.getByRole("button", { name: /Request .*Reduce payment/ }).click();
+  await page.getByText("Review and confirm").click();
+  await page.getByText("Cancel", { exact: true }).click();
+  await expect(page.getByText("You declined this request")).toBeVisible();
+  await expect(page.getByText("No open requests")).toBeVisible();
+});

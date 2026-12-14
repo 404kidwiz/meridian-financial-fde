@@ -1,0 +1,185 @@
+"""Customer-facing HTTP through the real ASGI app, including the internal connectors."""
+
+import asyncio
+import json
+from uuid import uuid4
+
+import pytest
+
+from app.mock_enterprise import chaos, seed
+
+
+@pytest.fixture(autouse=True)
+def fast_mocks(monkeypatch):
+    monkeypatch.setattr(chaos, "PROFILES", dict.fromkeys(chaos.PROFILES, (0, 0, 0)))
+
+
+class Journey:
+    def __init__(self, client):
+        self.client = client
+        self.headers = {}
+
+    async def login(self, customer=seed.MARCUS, workflow="personal_loans", operator=True):
+        response = await self.client.post(
+            "/api/auth/session",
+            headers=self.headers,
+            json={"customer_id": customer, "workflow_id": workflow, "operator": operator},
+        )
+        self.session = response.raise_for_status().json()
+        self.headers = {"Authorization": "Bearer " + self.session["token"]}
+        assert self.session["capabilities"] == {"text": "Guided", "voice": "Unavailable"}
+        return self
+
+    async def send(self, message):
+        body = {
+            "session_id": self.session["session_id"],
+            "workflow_id": self.session["workflow_id"],
+            "client_turn_id": uuid4().hex,
+            "message": message,
+        }
+        response = await self.client.post("/api/chat/turn", json=body, headers=self.headers)
+        return [
+            json.loads(row[5:])
+            for row in response.raise_for_status().text.splitlines()
+            if row.startswith("data:")
+        ]
+
+    async def turn(self, message):
+        events = await self.send(message)
+        assert events[-1]["type"] == "done" and events[-1]["trace_id"]
+        assert [event["seq"] for event in events] == list(range(1, len(events) + 1))
+        assert all(e["turn_id"] == events[-1]["turn_id"] and e["type"] != "error" for e in events)
+        return {e.get("kind", e["type"]): e for e in events}
+
+    async def approve(self, action):
+        return await self.client.post(
+            f"/api/actions/{action['action_id']}/confirm",
+            headers=self.headers,
+            json={
+                "session_id": self.session["session_id"],
+                "expected_revision": action["revision"],
+                "approved": True,
+            },
+        )
+
+    async def snapshot(self):
+        result = await self.client.get(
+            "/api/account/snapshot",
+            headers=self.headers,
+            params={"workflow_id": self.session["workflow_id"]},
+        )
+        return result.raise_for_status().json()
+
+
+async def test_explain_compare_and_submit_once(client):
+    flow = await Journey(client).login()
+    comparison = await flow.turn("Why did my EMI increase and what if I pay $5,000?")
+    assert "pending_action" not in comparison
+    change = comparison["payment_change"]
+    assert [change[k] for k in ("rate_change_cents", "fee_cents", "total_due_cents")] == [
+        620,
+        3500,
+        83039,
+    ]
+    assert "PAY-9118" in str(change["sources"])
+    assert comparison["scenario_comparison"]["reduce_term"]["interest_saved_cents"] == 90890
+    updated = await flow.turn("What if $2,000 instead?")
+    assert updated["scenario_comparison"]["amount_cents"] == 200000
+    assert updated["scenario_comparison"]["reduce_payment"]["regular_payment_cents"] == 70713
+    assert (await flow.snapshot())["servicing"]["requests"] == []
+    proposal = (await flow.turn("Request a $2,000 prepayment to reduce term"))["pending_action"]
+    assert proposal["strategy"] == "reduce_term" and proposal["requires_otp"]
+    inbox = (await flow.approve(proposal)).raise_for_status().json()
+    assert inbox["state"] == "awaiting_otp"
+    verified = await client.post(
+        f"/api/actions/{proposal['action_id']}/verify",
+        headers=flow.headers,
+        json={
+            "session_id": flow.session["session_id"],
+            "expected_revision": proposal["revision"],
+            "challenge_id": inbox["challenge_id"],
+            "otp_code": inbox["demo_code"],
+        },
+    )
+    receipt = verified.raise_for_status().json()
+    assert receipt["state"] == "requested"
+    snapshot = await flow.snapshot()
+    assert snapshot["account"]["principal_cents"] == 1802323
+    assert [r["ticket_id"] for r in snapshot["servicing"]["requests"]] == [receipt["ticket_id"]]
+
+
+async def test_interrupt_then_investigate_payments(client, monkeypatch):
+    flow = await Journey(client).login()
+    started, release = asyncio.Event(), asyncio.Event()
+
+    async def hold_first(session, system, attempt):
+        if system == "payments" and not started.is_set():
+            started.set()
+            await release.wait()
+
+    monkeypatch.setattr(chaos, "delay", hold_first)
+    first = asyncio.create_task(flow.send("Why did my payment increase?"))
+    try:
+        await asyncio.wait_for(started.wait(), 2)
+        last = (await flow.turn("Actually, check my last payment first."))["result"]
+    finally:
+        release.set()
+    assert all(e["type"] == "status" for e in await first)
+    assert (last["date"], last["amount_cents"]) == ("2026-11-01", 78919)
+    failures = (await flow.turn("Show failed payments in the last six months."))["failed_payments"]
+    assert failures["waiver_eligible"] is True
+    assert {p["payment_id"]: (p["recovered_on"], p["fee_cents"]) for p in failures["payments"]} == {
+        "PAY-9118": ("2026-10-08", 3500),
+        "PAY-9041": ("2026-08-07", 0),
+    }
+
+
+async def test_payoff_both_customers(client):
+    flow = await Journey(client).login()
+    marcus = (await flow.turn("Am I eligible for foreclosure without a penalty?"))["eligibility"]
+    assert marcus["eligible"] and marcus["policies"][0]["policy_id"] == "POL-PO-01"
+    await flow.login(seed.ELENA)
+    for prompt in ("Am I eligible for early payoff?", "What are my options?"):
+        elena = (await flow.turn(prompt))["eligibility"]
+        assert not elena["eligible"] and elena["policies"][0]["policy_id"] == "POL-PO-02"
+        assert (elena["completed_payments"], elena["required_payments"], elena["fee_percent"]) == (
+            4,
+            6,
+            "3.00",
+        )
+        assert "3.00%" in elena["after"] and "3.00%" not in elena["today"]
+
+
+async def test_card_switch_review_dispute_status(client):
+    flow = await Journey(client).login()
+    await flow.login(workflow="credit_cards")
+    review = (await flow.turn("Review the $489 Apex Cloud Digital charge"))["transaction_review"]
+    assert review["transaction_id"] == "TXN-CC-7721" and review["eligible"]
+    action = (await flow.turn("Dispute this charge"))["pending_action"]
+    assert action["amount_cents"] == 48900 and not action["requires_otp"]
+    receipt = (await flow.approve(action)).raise_for_status().json()
+    assert receipt["state"] == "requested"
+    status = (await flow.turn("Check my request status"))["result"]
+    assert status["rows"] == [{"label": receipt["ticket_id"], "value": "Requested"}]
+    await flow.login()
+    assert not (await flow.snapshot())["servicing"]["requests"]
+    await flow.login(workflow="credit_cards")
+    stored = await client.get(f"/api/actions/{action['action_id']}", headers=flow.headers)
+    assert stored.raise_for_status().json()["ticket_id"] == receipt["ticket_id"]
+
+
+@pytest.mark.parametrize("workflow", ["personal_loans", "credit_cards"])
+async def test_policy_outage_escalation_has_one_crm_entry(client, workflow):
+    flow = await Journey(client).login(workflow=workflow)
+    (
+        await client.post(
+            "/api/chaos/config", headers=flow.headers, json={"preset": "policy_unavailable"}
+        )
+    ).raise_for_status()
+    action = (await flow.turn("Ask for an agent"))["pending_action"]
+    assert "amount_cents" not in action and "currency" not in action
+    receipt = (await flow.approve(action)).raise_for_status().json()
+    assert (await flow.approve(action)).json()["replayed"]
+    history = (await flow.snapshot())["crm"]["interaction_history"]
+    assert len(history) == 1 and history[0]["ticket_id"] == receipt["ticket_id"]
+    assert history[0]["summary"] == action["summary"]

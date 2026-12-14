@@ -1,0 +1,20 @@
+FROM node:22-bookworm-slim AS ui
+WORKDIR /workspace/frontend
+RUN npm install -g pnpm@10.32.1
+COPY frontend/package.json frontend/pnpm-lock.yaml ./
+RUN pnpm install --frozen-lockfile
+COPY frontend/ ./
+RUN pnpm build
+
+FROM python:3.13-slim
+WORKDIR /workspace/backend
+RUN pip install --no-cache-dir uv==0.12.18 && useradd --system --create-home meridian && mkdir /data && chown meridian /data
+COPY backend/pyproject.toml backend/uv.lock ./
+RUN uv sync --frozen --no-dev --no-install-project
+COPY workflows/ /workspace/workflows/
+COPY backend/app/ ./app/
+COPY --from=ui /workspace/frontend/dist/ /workspace/frontend/dist/
+ENV PATH="/workspace/backend/.venv/bin:$PATH" PYTHONDONTWRITEBYTECODE=1 DB_PATH=/data/meridian.sqlite PORT=8080
+USER meridian
+EXPOSE 8080
+CMD ["sh","-c","export INTERNAL_BASE_URL=http://127.0.0.1:$PORT; exec uvicorn app.main:app --host 0.0.0.0 --port $PORT --workers 1 --no-access-log"]

@@ -1,0 +1,366 @@
+{
+  "date": "2026-12-14",
+  "release_application_sha256": "186d253b77db12a933d57fff36498a266fcdfeb4c972160180159a5aff093d8d",
+  "note": "These separate diagnostics are excluded from the release acceptance sample. Nearest-rank p95. Synthetic cases only.",
+  "earlier_hosted_runs": [
+    {
+      "note": "Earlier release control, same day, default Gemini 3.8 Live. Separate session and conditions.",
+      "attempted": 10,
+      "passed": 10,
+      "failed_cases": [],
+      "first_pcm_ms": {
+        "n": 10,
+        "median": 2631.0,
+        "p95": 9457,
+        "max": 9457,
+        "min": 2183
+      },
+      "evidence_ms": {
+        "n": 9,
+        "median": 1856,
+        "p95": 2856,
+        "max": 2856,
+        "min": 1523
+      },
+      "interrupt_ms": {
+        "n": 1,
+        "median": 166,
+        "p95": 166,
+        "max": 166,
+        "min": 166
+      }
+    },
+    {
+      "note": "Initial 3.8 Live pilot. Missing payoff evidence on repeated intent.",
+      "attempted": 10,
+      "passed": 9,
+      "failed_cases": [
+        "payoff"
+      ],
+      "first_pcm_ms": {
+        "n": 10,
+        "median": 1607.5,
+        "p95": 4076,
+        "max": 4076,
+        "min": 952
+      },
+      "evidence_ms": {
+        "n": 8,
+        "median": 1248.5,
+        "p95": 1844,
+        "max": 1844,
+        "min": 842
+      },
+      "interrupt_ms": {
+        "n": 1,
+        "median": 82,
+        "p95": 82,
+        "max": 82,
+        "min": 82
+      }
+    },
+    {
+      "note": "Alternative 4 Live pilot. No triggered interruption after a repeated payment-history request. Model rejected.",
+      "attempted": 10,
+      "passed": 9,
+      "failed_cases": [
+        "interrupt"
+      ],
+      "first_pcm_ms": {
+        "n": 10,
+        "median": 1660.0,
+        "p95": 2100,
+        "max": 2100,
+        "min": 802
+      },
+      "evidence_ms": {
+        "n": 8,
+        "median": 1323.0,
+        "p95": 1637,
+        "max": 1637,
+        "min": 730
+      },
+      "interrupt_ms": null
+    },
+    {
+      "note": "Intermediate readback build. Stopped for a split mid-amount utterance in an offline VAD test.",
+      "attempted": 12,
+      "passed": 12,
+      "failed_cases": [],
+      "first_pcm_ms": {
+        "n": 12,
+        "median": 2100.5,
+        "p95": 3713,
+        "max": 3713,
+        "min": 1613
+      },
+      "evidence_ms": {
+        "n": 11,
+        "median": 1501,
+        "p95": 1928,
+        "max": 1928,
+        "min": 808
+      },
+      "interrupt_ms": {
+        "n": 1,
+        "median": 184,
+        "p95": 184,
+        "max": 184,
+        "min": 184
+      }
+    },
+    {
+      "note": "Push-to-talk on the earlier 50-turn build. Immediate release after synthetic audio, no room silence, one diagnostic call.",
+      "attempted": 10,
+      "passed": 10,
+      "failed_cases": [],
+      "first_pcm_ms": {
+        "n": 10,
+        "median": 2138.5,
+        "p95": 3347,
+        "max": 3347,
+        "min": 1610
+      },
+      "evidence_ms": {
+        "n": 9,
+        "median": 1209,
+        "p95": 1742,
+        "max": 1742,
+        "min": 1112
+      },
+      "interrupt_ms": {
+        "n": 1,
+        "median": 1,
+        "p95": 1,
+        "max": 1,
+        "min": 1
+      }
+    },
+    {
+      "note": "Stopped after five completed trials to cover an unfinished replacement transcript. Excluded from release sample.",
+      "attempted": 5,
+      "passed": 5,
+      "failed_cases": [],
+      "first_pcm_ms": {
+        "n": 5,
+        "median": 2372,
+        "p95": 2768,
+        "max": 2768,
+        "min": 1515
+      },
+      "evidence_ms": {
+        "n": 5,
+        "median": 1315,
+        "p95": 1917,
+        "max": 1917,
+        "min": 1023
+      },
+      "interrupt_ms": null
+    },
+    {
+      "note": "Subsequent candidate. Stopped for hardening of unexpected tool requests during readback.",
+      "attempted": 16,
+      "passed": 16,
+      "failed_cases": [],
+      "first_pcm_ms": {
+        "n": 16,
+        "median": 2320.0,
+        "p95": 6170,
+        "max": 6170,
+        "min": 1600
+      },
+      "evidence_ms": {
+        "n": 15,
+        "median": 1483,
+        "p95": 1917,
+        "max": 1917,
+        "min": 1063
+      },
+      "interrupt_ms": {
+        "n": 2,
+        "median": 166.5,
+        "p95": 235,
+        "max": 235,
+        "min": 98
+      }
+    }
+  ],
+  "local_experiment": {
+    "measurement": "Initial unflagged transcript to tool response queued in an isolated ASGI transport. Synthetic tool call at 500 ms. Loan 250 ms, payment 600 ms, fresh policy 40 ms. Five fresh sessions per case per version. No audio or provider.",
+    "cases": {
+      "last_payment": {
+        "verified_answers_equal": true,
+        "old_ms": [
+          1128.47,
+          1104.28,
+          1106.53,
+          1109.45,
+          1107.87
+        ],
+        "new_ms": [
+          619.36,
+          604.49,
+          612.13,
+          603.69,
+          603.38
+        ]
+      },
+      "failed_payments": {
+        "verified_answers_equal": true,
+        "old_ms": [
+          1107.62,
+          1103.76,
+          1105.31,
+          1105.88,
+          1105.43
+        ],
+        "new_ms": [
+          603.94,
+          602.69,
+          609.85,
+          607.07,
+          604.24
+        ]
+      },
+      "simulate_prepayment": {
+        "verified_answers_equal": true,
+        "old_ms": [
+          1567.36,
+          1559.25,
+          1555.25,
+          1560.87,
+          1557.63
+        ],
+        "new_ms": [
+          847.06,
+          846.19,
+          845.9,
+          845.61,
+          844.68
+        ]
+      }
+    }
+  },
+  "hosted_text": {
+    "note": "Text path unchanged by final voice-only safety guard.",
+    "passed": 20,
+    "total_ms": {
+      "n": 20,
+      "median": 1744.1,
+      "p95": 2710.0,
+      "max": 3171.2,
+      "min": 1231.1
+    },
+    "first_ms": {
+      "n": 20,
+      "median": 1743.65,
+      "p95": 2709.6,
+      "max": 3170.6,
+      "min": 1230.6
+    }
+  },
+  "chrome_hosted_handoff": {
+    "note": "Synthetic mic with muted speakers. Schedule measures local PCM receipt to scheduling.",
+    "scenarios": [
+      {
+        "mode": "hands free",
+        "errors": 0,
+        "comparison": true,
+        "schedule_ms": 0.3,
+        "changed": true,
+        "playback": true,
+        "ended": true,
+        "pass": true
+      },
+      {
+        "mode": "push to talk",
+        "errors": 0,
+        "comparison": true,
+        "schedule_ms": 0.3,
+        "changed": true,
+        "playback": true,
+        "ended": true,
+        "pass": true
+      }
+    ]
+  },
+  "offline_detector": [
+    {
+      "fixture": "explain",
+      "frames": 95,
+      "endpoint_ms": [
+        420
+      ]
+    },
+    {
+      "fixture": "compare",
+      "frames": 195,
+      "endpoint_ms": [
+        420
+      ]
+    },
+    {
+      "fixture": "change",
+      "frames": 96,
+      "endpoint_ms": [
+        440
+      ]
+    },
+    {
+      "fixture": "latest",
+      "frames": 64,
+      "endpoint_ms": [
+        420
+      ]
+    },
+    {
+      "fixture": "history",
+      "frames": 121,
+      "endpoint_ms": [
+        420
+      ]
+    },
+    {
+      "fixture": "interrupt",
+      "frames": 130,
+      "endpoint_ms": [
+        440
+      ]
+    },
+    {
+      "fixture": "payoff",
+      "frames": 124,
+      "endpoint_ms": [
+        420
+      ]
+    },
+    {
+      "fixture": "shorter",
+      "frames": 169,
+      "endpoint_ms": [
+        420
+      ]
+    },
+    {
+      "fixture": "fees",
+      "frames": 82,
+      "endpoint_ms": [
+        420
+      ]
+    },
+    {
+      "fixture": "currency",
+      "frames": 168,
+      "endpoint_ms": [
+        440
+      ]
+    },
+    {
+      "fixture": "amount_pause",
+      "frames": 157,
+      "endpoint_ms": [
+        420
+      ]
+    }
+  ]
+}
