@@ -28,7 +28,7 @@ def scheduled_payment(principal_cents: int, apr: str, periods: int) -> int:
         raise ValueError("Invalid principal or term")
     r = _monthly(apr)
     if r == 0:
-        return _round(Decimal(principal_cents) / periods)
+        return max(1, _round(Decimal(principal_cents) / periods))
     return _round(principal_cents * r / (1 - (1 + r) ** -periods))
 
 

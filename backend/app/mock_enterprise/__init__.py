@@ -32,7 +32,7 @@ async def shutdown() -> None:
 
 
 async def reset(session) -> None:
-    await db.reset(session.tenant_id, session.customer_id)
+    await db.reset_tenant(session.tenant_id)
     set_chaos(session.session_id, "normal")
     policy_api.restore()
 

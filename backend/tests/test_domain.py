@@ -292,6 +292,34 @@ async def test_inquiry_never_promoted_by_model(mock_reads):
     assert (await ask(s, "Yes, do it."))["review"] is True
 
 
+async def test_negated_reads_idiomatic_word_amounts_and_zero_apr_floor(mock_reads):
+    from app.domains.guided import amount
+    from app.domains.loans.calculators import scheduled_payment
+
+    assert amount("What if I pay a thousand dollars extra?") == 100000
+    assert amount("What if I pay twenty five hundred dollars extra?") == 250000
+    assert amount("fifteen hundred") == 150000
+    assert amount("two thousand five thousand") == -1
+    assert scheduled_payment(5, "0.00", 12) == 1
+
+    loan_session = SessionState()
+    assert (await ask(loan_session, "I don't understand why my EMI went up"))["calculation"][
+        "kind"
+    ] == "payment_change"
+    assert (await ask(loan_session, "Never mind, check my last payment"))["calculation"][
+        "kind"
+    ] == "result"
+    assert "proposal" not in await ask(loan_session, "Don't submit a prepayment")
+
+    card_session = SessionState(workflow_id="credit_cards", active_account_id="CC-4519")
+    for phrase in (
+        "I don't recognize the $489 Apex Cloud Digital charge",
+        "I never authorized the $489 charge",
+    ):
+        res = await ask(card_session, phrase)
+        assert res["calculation"]["kind"] == "transaction_review" and "proposal" not in res
+
+
 async def test_partial_ledger_and_rule_outages(mock_reads):
     s = SessionState()
     mock_reads.add("policies")

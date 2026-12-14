@@ -19,9 +19,11 @@ class Login(BaseModel):
     operator: bool = False
 
 
-async def retire(s):
+async def retire(s, *, ignore_retired: bool = False):
     async with s.lock:
         if s.retired:
+            if ignore_retired:
+                return
             raise HTTPException(401, "Session retired")
         s.retired = True
         s.generation += 1
@@ -47,7 +49,7 @@ async def login(body: Login, request: Request):
         await retire(authenticate(value))
     for old in list(sessions.values()):
         if old.expires_at <= time.time() and not old.retired:
-            await retire(old)
+            await retire(old, ignore_retired=True)
     if len(sessions) >= MAX_SESSIONS:
         raise HTTPException(503, "Demo capacity reached")
     s = SessionState(

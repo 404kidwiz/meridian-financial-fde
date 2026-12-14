@@ -69,7 +69,7 @@ async def plan(s, message):
                     if delta.function:
                         name += delta.function.name or ""
                         args += delta.function.arguments or ""
-        payload = json.loads(args)
+        payload = json.loads(args or "{}")
         if name == "unsupported_request" and payload == {}:
             return "help", {}
         if not isinstance(payload, dict) or not registry.valid_call(s.workflow_id, name, payload):

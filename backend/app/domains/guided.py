@@ -35,24 +35,41 @@ def amount(text: str) -> int | None:
         if WORD_AMOUNT.search(text) or re.search(r"\d\s*(?:cents?|%)", text):
             return -1
         return int(Decimal(numbers[0].replace(",", "")) * 100)
-    tokens = WORD_AMOUNT.findall(text)
+    normalized = re.sub(r"\ba\s+(hundred|thousand)\b", r"one \1", text.replace("-", " "))
+    tokens = WORD_AMOUNT.findall(normalized)
     if not tokens:
         return None
-    if "cents" in text or "point" in text or len(tokens) > 10:
+    if "cents" in normalized or "point" in normalized or len(tokens) > 10:
         return -1
-    # Restrict spoken numbers to canonical, contiguous whole-dollar phrases.
+    # Restrict spoken numbers to contiguous whole-dollar phrases, including "twenty five hundred".
     total = group = 0
+    seen_thousand = seen_hundred = False
     for token in tokens:
         if token == "thousand":
-            total, group = group * 1000, 0
+            if seen_thousand or group <= 0 or group >= 1000:
+                return -1
+            total, group, seen_thousand, seen_hundred = group * 1000, 0, True, False
         elif token == "hundred":
+            if seen_hundred or group <= 0 or group >= 100 or (seen_thousand and group >= 10):
+                return -1
             group *= 100
+            seen_hundred = True
         else:
-            group += NUMBER_WORDS[token]
+            val = NUMBER_WORDS[token]
+            if group % 100 >= 20 and val >= 10:
+                return -1
+            group += val
     n = total + group
-    normalized = text.replace("-", " ").replace(" and ", " ")
+    clean = normalized.replace(" and ", " ")
     canonical = words(n).replace("-", " ")
-    if canonical not in normalized or tokens != canonical.split():
+    variants = {canonical}
+    if 1100 <= n <= 9999 and n % 100 == 0 and n % 1000 != 0:
+        variants.add(f"{words(n // 100).replace('-', ' ')} hundred")
+    elif 1101 <= n <= 9999 and n % 1000 >= 100:
+        variants.add(
+            f"{words(n // 100).replace('-', ' ')} hundred {words(n % 100).replace('-', ' ')}"
+        )
+    if not any(variant in clean and tokens == variant.split() for variant in variants):
         return -1
     return n * 100
 
@@ -83,13 +100,28 @@ def parse(session, message: str) -> tuple[str, dict]:
         return "denied", {}
     if FOREIGN.search(text):
         return "clarify_currency", {}
-    if re.search(r"\b(?:don't|do not|never|cancel|decline)\b", text):
-        return "help", {}
-    if re.search(
-        r"\b(?:escalate|ask for|contact|call|connect|speak|talk|request|need|want)\b"
-        r".*\b(?:agent|human|representative|person)\b|^(?:please )?escalate\b",
+    negated = bool(
+        re.search(
+            r"\b(?:don't|do not|never)\s+(?:submit|request|file|prepare|initiate|confirm|approve|dispute|prepay|escalate|do it|go ahead)\b"
+            r"|\b(?:cancel|decline)\b(?!\s+(?:the\s+)?charge)"
+            r"|^(?:never\s*mind|no(?:,\s*thanks?)?)[.!?]*$",
+            text,
+        )
+    )
+    if negated and not re.search(
+        r"\b(?:check|show|explain|what|why|when|how|last|latest|failed|early|payoff|options|status)\b",
         text,
-    ) and not re.search(r"\b(?:how|what if|would happen|can i)\b", text):
+    ):
+        return "help", {}
+    if (
+        not negated
+        and re.search(
+            r"\b(?:escalate|ask for|contact|call|connect|speak|talk|request|need|want)\b"
+            r".*\b(?:agent|human|representative|person)\b|^(?:please )?escalate\b",
+            text,
+        )
+        and not re.search(r"\b(?:how|what if|would happen|can i)\b", text)
+    ):
         return "escalate_to_agent", {}
     if re.search(r"\bstatus\b|my requests|track my|service requests", text):
         return "request_status", {}
@@ -101,10 +133,14 @@ def parse(session, message: str) -> tuple[str, dict]:
     value = amount(text)
     args = {"raw_amount_text": message if value is not None else "", "currency": "USD"}
     if session.workflow_id == "credit_cards":
-        if re.search(
-            r"^(?:please )?(?:dispute|contest|challenge)\b|\b(?:file|submit|request|want to|like to|open)\b.*\bdispute\b",
-            text,
-        ) and not re.search(r"\b(?:can i|how|what if|review|eligible|should|whether)\b", text):
+        if (
+            not negated
+            and re.search(
+                r"^(?:please )?(?:dispute|contest|challenge)\b|\b(?:file|submit|request|want to|like to|open)\b.*\bdispute\b",
+                text,
+            )
+            and not re.search(r"\b(?:can i|how|what if|review|eligible|should|whether)\b", text)
+        ):
             return "request_dispute", args
         if re.search(r"charge|transaction|apex|posted interest|dispute", text) or value is not None:
             return "review_charge", args
@@ -151,7 +187,8 @@ def parse(session, message: str) -> tuple[str, dict]:
     ):
         return "next_payment", {}
     if (
-        re.search(
+        not negated
+        and re.search(
             r"\b(request|submit|file|prepare|initiate|make|start)\b|i (?:want|would like) to prepay",
             text,
         )

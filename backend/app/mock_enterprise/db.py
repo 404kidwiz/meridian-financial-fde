@@ -92,6 +92,12 @@ async def reset(tenant_id: str, customer_id: str) -> None:
             )
 
 
+async def reset_tenant(tenant_id: str) -> None:
+    async with _transaction() as conn:
+        for table in ("requests", "actions", "audit"):
+            await conn.execute(f"DELETE FROM {table} WHERE tenant_id=?", (tenant_id,))
+
+
 async def save_action(data: dict) -> None:
     async with _transaction() as conn:
         cursor = await conn.execute(

@@ -248,3 +248,41 @@ async def test_openrouter_sdk_stream_over_http_transport(client, monkeypatch):
         assert received[0]["parallel_tool_calls"] is False
         assert "789.19" in str(events) and events[-1]["text_mode"] == "Live"
         assert not any(e["type"] == "pending_action" for e in events)
+
+
+async def test_concurrent_login_expired_sweep_and_full_tenant_demo_reset(client):
+    from app.mock_enterprise import db
+
+    old, _ = await login(client)
+    sessions[old["session_id"]].expires_at = 1
+    results = await asyncio.gather(login(client, operator=True), login(client, customer_id=seed.ELENA))
+    assert len(results) == 2
+
+    marcus, mh = await login(client, operator=True)
+    events = await ask(client, marcus, mh, "Request a $500 prepayment to reduce term")
+    proposal = next(e for e in events if e["type"] == "pending_action")
+    await client.post(
+        f"/api/actions/{proposal['action_id']}/confirm",
+        headers=mh,
+        json={
+            "session_id": marcus["session_id"],
+            "approved": True,
+            "expected_revision": proposal["revision"],
+        },
+    )
+    assert await db.audits(seed.TENANT, seed.MARCUS)
+    _, eh = await login(client, customer_id=seed.ELENA, operator=True)
+    assert (await client.post("/api/demo/reset", headers=eh)).status_code == 200
+    assert await db.audits(seed.TENANT, seed.MARCUS) == []
+
+
+async def test_openrouter_empty_tool_args_defaults_to_empty_object(client, monkeypatch):
+    monkeypatch.setattr(settings, "openrouter_api_key", "test")
+    stub = SimpleNamespace(
+        chat=SimpleNamespace(completions=SimpleNamespace(create=lambda **kw: asyncio.sleep(0, Stream("last_payment", ""))))
+    )
+    monkeypatch.setattr(llm_client, "client", stub)
+    s, h = await login(client)
+    events = await ask(client, s, h, "Which installment cleared most recently?")
+    assert events[-1]["text_mode"] == "Live" and "789.19" in str(events)
+    monkeypatch.setattr(llm_client, "client", None)

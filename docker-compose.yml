@@ -8,7 +8,7 @@ services:
         required: false
     volumes:
       - meridian-data:/data
-      - ./backend/app/mock_enterprise/policies.yaml:/workspace/backend/app/mock_enterprise/policies.yaml:ro
+      - ./backend/app/mock_enterprise:/workspace/backend/app/mock_enterprise:ro
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8080/api/health')"]
       interval: 10s

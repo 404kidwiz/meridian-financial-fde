@@ -37,28 +37,34 @@ async def fetch(session, system: str) -> dict | None:
 
     timer = asyncio.get_running_loop().call_later(0.35, emit, "pending")
     phase = "complete"
+    active_span = None
     try:
         async with asyncio.timeout_at(
             asyncio.get_running_loop().time() + max(0, deadline - time.monotonic())
         ):
             for attempt in (1, 2):
                 with telemetry.span(system, attempt) as item:
+                    active_span = item
                     try:
                         res = await client.get(
                             f"/mock/{system}/snapshot", headers=headers(session, attempt)
                         )
                         if res.is_success:
+                            active_span = None
                             return res.json()
                         item["status"] = str(res.status_code)
+                        active_span = None
                         if res.status_code not in (429, 502, 503, 504):
                             return None
                     except httpx.TransportError:
                         item["status"] = "network"
+                        active_span = None
                 if attempt == 1:
                     await asyncio.sleep(random.uniform(0.025, 0.075))
     except TimeoutError:
         phase = "deadline"
-        item["status"] = "deadline"
+        if active_span is not None:
+            active_span["status"] = "deadline"
     finally:
         if timer.when() <= asyncio.get_running_loop().time():
             emit(phase)
