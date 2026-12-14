@@ -1,6 +1,16 @@
 # Live provider acceptance
 
-## December 14, 2026 · voice latency release
+## December 14, 2026 · post-audit voice latency & silent-turn fixes (pending host-shell rerun)
+
+Three targeted fixes were implemented and unit-tested (`207/207` backend + fake-mic Chrome tests, `20/20` frontend tests) directly addressing the two hosted acceptance defects recorded below:
+
+1. **Minimal provider thinking & bounded speech output (`backend/app/voice/gemini_live.py`):** Explicitly configures `ThinkingConfig(thinking_level=ThinkingLevel.MINIMAL)` (env-overridable via `GEMINI_THINKING_LEVEL`), `temperature=0.2`, and `max_output_tokens=256` on `gemini-3.8-live` / `gemini-4-live` to curb the 2–5.4 s default reasoning spikes seen on `endpoint_to_tool` and `result_to_pcm`.
+2. **In-session recovery for silent post-tool turns (`backend/app/voice/session_controller.py`):** When Gemini sends `turn_complete` with zero PCM bytes after receiving a verified tool response, the controller now issues one fail-closed readback on the same open Live connection (rejecting any unexpected tool call) instead of terminating the call. Only a second consecutive silent turn falls back to verified text and `unavailable`.
+3. **Settled read-only transcript stability guard (`backend/app/voice/session_controller.py`):** Shortens `transcript_wait` from `800 ms` to `150 ms` once speech has ended (`420 ms` post-speech VAD) *only* for grammatically complete read-only projections with explicit USD markers and read-only replacement turns matching the called tool. Financial actions and bare-digit/ambiguous transcripts keep the full `800 ms` guard.
+
+> **Verification status:** Outbound `wss://` was rejected (`HTTP 403`) by the local sandbox proxy, so these three fixes are verified in automated unit and fake-microphone browser tests but **have not yet been re-measured against hosted Gemini Live**. Run the [hosted checks](#hosted-checks) from your host terminal to capture updated 5-call measurements before submission. The pre-fix hosted numbers below remain the latest measured hosted evidence.
+
+## December 14, 2026 · voice latency release (pre-fix baseline)
 
 **Hosted acceptance failed.** The [five-call test](voice-latency.jsonl) stopped on question two of call three. Meridian returned the correct $5,000 card at 1,954 ms, but no reply audio arrived before the connection closed. The verified text fallback is covered by a [dedicated test](../backend/tests/test_voice_controller.py). The trace does not distinguish a silent provider response from a stall. No approval, OTP or payment was attempted.
 

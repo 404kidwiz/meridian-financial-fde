@@ -47,7 +47,7 @@ On a slow account lookup, a [progress message](docs/screenshots/voice-checking.p
 
 ## Inspect and change the system
 
-Open **Engineering** for per-turn timings and audit records. In **Failures**, choose **Slow payments** and interrupt a history lookup. Choose **Payments unavailable** to force a 503 followed by a deadline. Ask why the payment changed. The verified rate change remains while the fee cause is unavailable. **Reset faults** restores normal behavior without deleting records. **Reset demo** clears simulated requests for the selected customer, resets the in-memory policy to the startup version and returns to Marcus. Docker data lives in a named volume. The host uses `backend/meridian.sqlite`.
+Open **Engineering** for per-turn timings and audit records. In **Failures**, choose **Slow payments** and interrupt a history lookup. Choose **Payments unavailable** to force a 503 followed by a deadline. Ask why the payment changed. The verified rate change remains while the fee cause is unavailable. **Reset faults** restores normal behavior without deleting records. **Reset demo** clears simulated requests across the demo tenant, resets the in-memory policy to the startup version and returns to Marcus. Docker data lives in a named volume. The host uses `backend/meridian.sqlite`.
 
 ### Interview exercise · increase the minimum to $500
 

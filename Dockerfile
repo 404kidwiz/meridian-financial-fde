@@ -17,4 +17,4 @@ COPY --from=ui /workspace/frontend/dist/ /workspace/frontend/dist/
 ENV PATH="/workspace/backend/.venv/bin:$PATH" PYTHONDONTWRITEBYTECODE=1 DB_PATH=/data/meridian.sqlite PORT=8080
 USER meridian
 EXPOSE 8080
-CMD ["sh","-c","export INTERNAL_BASE_URL=http://127.0.0.1:$PORT; exec uvicorn app.main:app --host 0.0.0.0 --port $PORT --workers 1 --no-access-log"]
+CMD ["sh","-c","export INTERNAL_BASE_URL=http://127.0.0.1:$PORT; exec uvicorn app.main:app --host 0.0.0.0 --port $PORT --workers 1 --proxy-headers --forwarded-allow-ips='*' --no-access-log"]

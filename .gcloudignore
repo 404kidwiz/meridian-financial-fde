@@ -1,0 +1,31 @@
+# Exclude VCS, local secrets, local databases, caches, tests, and build artifacts from Cloud Build uploads.
+.git/
+.gitignore
+.DS_Store
+.env
+.env.*
+.agent-tools/
+docker-compose.yml
+*.md
+*.pdf
+*.zip
+*.sqlite*
+*.db*
+
+# Local test, docs, and helper directories not needed by Dockerfile
+docs/
+scripts/
+mockups/
+backend/tests/
+frontend/e2e/
+frontend/playwright-report/
+frontend/test-results/
+
+# Caches, virtualenvs, and build outputs rebuilt inside Dockerfile
+**/__pycache__/
+**/*.pyc
+**/.pytest_cache/
+**/.ruff_cache/
+**/node_modules/
+**/.venv/
+**/dist/

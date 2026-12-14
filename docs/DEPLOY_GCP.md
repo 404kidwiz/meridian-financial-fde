@@ -1,6 +1,6 @@
 # Cloud Run handoff
 
-The root Dockerfile builds the Vite bundle and serves it with FastAPI in one container. The process listens on 0.0.0.0 at the supplied PORT, defaults to 8080 and uses loopback at that port for internal HTTP. Docker Compose binds to localhost. This handoff covers configuration only. No cloud resource was created or tested.
+The root Dockerfile builds the Vite bundle and serves it with FastAPI in one container. The process listens on 0.0.0.0 at the supplied PORT, defaults to 8080, enables `--proxy-headers --forwarded-allow-ips='*'` so Cloud Run's `X-Forwarded-Proto: https` header maps WebSocket upgrades to `wss` behind TLS termination, and uses loopback at that port for internal HTTP. The root `.gcloudignore` excludes `.env`, `.git`, local SQLite files, virtualenvs, `node_modules`, and test outputs from Cloud Build source uploads. Docker Compose binds to localhost. This handoff covers configuration only; verify the deployed revision and retire it after the review.
 
 ## Private demo configuration
 
@@ -43,6 +43,8 @@ spec:
               value: '["https://demo.example.invalid"]'
             - name: ALLOW_OPERATOR
               value: 'false'
+            - name: GEMINI_THINKING_LEVEL
+              value: MINIMAL
             - name: JWT_SECRET
               valueFrom:
                 secretKeyRef: {name: meridian-jwt, key: '1'}
@@ -55,4 +57,12 @@ spec:
             - name: GEMINI_API_KEY
               valueFrom:
                 secretKeyRef: {name: meridian-voice, key: '1'}
+```
+
+## Teardown after review
+
+Delete the Cloud Run service (and optional demo secrets) once the interview walkthrough is complete so no public endpoint or live-key quota remains exposed:
+
+```bash
+gcloud run services delete meridian-demo --project=PROJECT_ID --region=REGION --quiet
 ```

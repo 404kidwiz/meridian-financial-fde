@@ -8,6 +8,7 @@ import pytest
 from fastapi.testclient import TestClient
 from google.genai import types
 from starlette.websockets import WebSocketDisconnect
+from uvicorn.middleware.proxy_headers import ProxyHeadersMiddleware
 
 from app.config import settings
 from app.main import app
@@ -153,3 +154,23 @@ def test_text_followup_on_voice_with_real_handlers_and_account(monkeypatch):
             assert state["pending_action"] is None
         finally:
             client.portal.call(local.aclose)
+
+
+def test_forwarded_https_proxy_allows_remote_wss_origin(monkeypatch):
+    remote_origin = "https://meridian-demo.us-west1.run.app"
+    monkeypatch.setattr(settings, "origins", [*settings.origins, remote_origin])
+    proxied_app = ProxyHeadersMiddleware(app, trusted_hosts="*")
+    with TestClient(proxied_app) as client:
+        session = client.post("/api/auth/session", headers={"origin": remote_origin}, json={}).json()
+        path = "/ws/voice/" + session["session_id"]
+        with (
+            pytest.raises(WebSocketDisconnect) as exc,
+            client.websocket_connect(path, headers={"origin": remote_origin}),
+        ):
+            pass
+        assert exc.value.code == 4403
+        with client.websocket_connect(
+            path, headers={"origin": remote_origin, "x-forwarded-proto": "https"}
+        ) as ws:
+            ws.send_json({"type": "authenticate", "token": session["token"]})
+            assert ws.receive_json()["scope"] == "connection"

@@ -1,8 +1,18 @@
 # Guided servicing performance
 
-**The latest run passed 260 of 260 Guided turns** on Dec 14, 2026. At 50 sessions, total p95 was 951 ms against a 1,500 ms local target. The first two runs missed deadlines. [Earlier load failures](#earlier-load-failures) describes the connection pool adjustment and links to those results.
+**The latest run passed 260 of 260 Guided turns** on Dec 14, 2026 ([docs/benchmark.json](benchmark.json)). At 50 sessions, total p95 was **972.29 ms** (p99 **1,002.07 ms**) against a 1,500 ms local target, with zero errors, zero SQLite lock warnings, and all fault-recovery and action-race checks green. Prior runs (`951.44 ms` p95 in `benchmark-voice.json` and earlier load failures before the pool fix) remain archived below.
 
-## Release measurements
+## Latest post-audit measurements (`docs/benchmark.json`)
+
+| Concurrent sessions | Passed | Errors | First useful p50 / p95 (ms) | Total p50 / p95 (ms) | Total p99 (ms) |
+| ---: | ---: | ---: | ---: | ---: | ---: |
+| 1 | 20 / 20 | 0 | 343.17 / 826.24 | 343.47 / 826.57 | — |
+| 10 | 40 / 40 | 0 | 371.01 / 785.14 | 371.52 / 787.38 | — |
+| 50 | 200 / 200 | 0 | 472.26 / 970.92 | 472.61 / 972.29 | 1,002.07 |
+
+Calculator spans at 50 sessions (`n = 100`): p50 `0.02 ms`, p95 `0.18 ms`, p99 `0.22 ms`. Fault recovery: `normal` (`730.38 ms`), `slow_payments` (`1,509.71 ms`), `payments_unavailable` (`2,508.36 ms` partial verified answer), recovery `normal` (`581.35 ms`). Action races: concurrent approval (`431.34 ms`, 1 ticket, 1 audit), OTP (`762.35 ms`, 1 ticket), lost receipt recovery (`610.58 ms`, 1 ticket).
+
+## Prior release measurements (`docs/benchmark-voice.json`)
 
 The [release report](benchmark-voice.json) includes a SHA-256 digest of the shipped application Python and workflow and policy YAML. The benchmark ran on its own local service and database while other tests were running on the same Mac. All three fault and recovery checks and all three approval cases passed. Each approval case produced one ticket and one creation audit record. SQLite lock, destroyed-task, traceback and server error counters were zero.
 
