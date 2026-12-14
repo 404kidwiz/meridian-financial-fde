@@ -12,6 +12,7 @@ class Settings(BaseSettings):
     openrouter_model: str = "openai/gpt-4.1-mini"
     gemini_api_key: str = ""
     gemini_model: str = "gemini-3.8-live"
+    gemini_thinking_level: str = "MINIMAL"
     jwt_secret: str = Field(default_factory=lambda: secrets.token_urlsafe(48), min_length=32)
     internal_secret: str = Field(default_factory=lambda: secrets.token_urlsafe(48), min_length=32)
     internal_base_url: str = "http://127.0.0.1:8000"

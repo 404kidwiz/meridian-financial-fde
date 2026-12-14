@@ -44,8 +44,18 @@ def config(workflow_id: str, handle: str | None):
                 else None,
             )
         )
+    level = settings.gemini_thinking_level.strip().upper()
+    valid_levels = {item.value for item in types.ThinkingLevel}
+    thinking = (
+        types.ThinkingConfig(thinking_level=types.ThinkingLevel(level))
+        if level in valid_levels and settings.gemini_model in ("gemini-3.8-live", "gemini-4-live")
+        else None
+    )
     return types.LiveConnectConfig(
         response_modalities=["AUDIO"],
+        temperature=0.2,
+        max_output_tokens=256,
+        thinking_config=thinking,
         input_audio_transcription=types.AudioTranscriptionConfig(language_codes=["en-US"]),
         realtime_input_config=types.RealtimeInputConfig(
             automatic_activity_detection=types.AutomaticActivityDetection(disabled=True)

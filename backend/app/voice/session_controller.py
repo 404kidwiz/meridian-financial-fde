@@ -10,7 +10,7 @@ from dataclasses import dataclass, field
 
 from google.genai.types import FunctionCall, LiveServerMessage
 
-from app.domains.guided import AMOUNT_TOOLS
+from app.domains.guided import AMOUNT_TOOLS, FOREIGN, USD, amount
 from app.platform_core import orchestrator, telemetry, tool_registry
 from app.platform_core.state_store import SessionState, TurnContext
 from app.platform_core.voice_reads import VoiceReads
@@ -21,6 +21,7 @@ from app.voice.transport import Browser, Command, Provider
 SETUP_TIMEOUT = 10
 ANSWER_TIMEOUT = 8
 TRANSCRIPT_TIMEOUT = 0.8
+SETTLED_TRANSCRIPT_TIMEOUT = 0.15
 ACCOUNT_READS = frozenset(
     {"early_payoff", "last_payment", "failed_payments", "explain_payment", "next_payment"}
 )
@@ -73,6 +74,7 @@ class Reply:
     transcription_finished: bool | None = None
     final_input: asyncio.Event = field(default_factory=asyncio.Event)
     audio: bool = False
+    silent_retried: bool = False
     evidence: list = field(default_factory=list)
     verified_text: str = ""
     selected_call_id: str | None = None
@@ -82,6 +84,28 @@ class Reply:
 
 def elapsed_ms(start: float) -> float:
     return round((time.monotonic() - start) * 1000, 2)
+
+
+def _settled_read_only(session: SessionState, reply: Reply, name: str) -> bool:
+    """Shorten stability wait only when an unflagged read-only transcript is clearly complete."""
+    if name not in ACCOUNT_READS | {"simulate_prepayment", "compare_payment"}:
+        return False
+    text = reply.customer.strip()
+    if not text or not text.endswith((".", "?")):
+        return False
+    if name in {"simulate_prepayment", "compare_payment"}:
+        # Keep the full stability window when currency is missing/foreign or a bare number trails.
+        if FOREIGN.search(text) or not USD.search(text) or re.search(r"\d[.?!]*$", text):
+            return False
+        parsed = amount(text)
+        if parsed is None or parsed <= 0:
+            return False
+    if reply.replacement:
+        intent = tool_registry.parse(session, text)[0]
+        narrower = intent == "simulate_prepayment" and name == "compare_payment"
+        if intent != name and not narrower:
+            return False
+    return True
 
 
 class Call:
@@ -255,6 +279,7 @@ class Call:
         started = time.monotonic()
         while not reply.final_input.is_set():
             boundary = started
+            window = TRANSCRIPT_TIMEOUT
             if (
                 name in ACCOUNT_READS | {"simulate_prepayment", "compare_payment"}
                 and self.endpoint
@@ -262,7 +287,9 @@ class Call:
                 and reply.transcription_finished is None
             ):
                 boundary = max(self.endpoint, reply.last_transcript)
-            delay = boundary + TRANSCRIPT_TIMEOUT - time.monotonic()
+                if _settled_read_only(self.session, reply, name):
+                    window = min(TRANSCRIPT_TIMEOUT, SETTLED_TRANSCRIPT_TIMEOUT)
+            delay = boundary + window - time.monotonic()
             if delay <= 0:
                 if reply.transcription_finished is None and reply.customer.strip():
                     reply.final_input.set()
@@ -494,7 +521,7 @@ class Call:
             for call in calls:
                 if not call.id or call.id in reply.calls or call.id in reply.canceled:
                     continue
-                if reply.discarded_turn:
+                if reply.discarded_turn or reply.silent_retried:
                     # A readback must never acknowledge a new tool or action.
                     # Stop this provider stream and retain the verified text.
                     self.recover("stalled")
@@ -567,6 +594,32 @@ class Call:
             if reply.audio:
                 self.finish(reply)
                 await self.readback()
+            elif (
+                reply.verified_text
+                and not reply.silent_retried
+                and not reply.discarded_turn
+                and self.ready
+            ):
+                # Recover a silent post-tool turn once on the same live stream.
+                reply.silent_retried = True
+                reply.assistant = ""
+                telemetry.annotate(reply.turn.trace_id, {"silent_audio_retried": True})
+                text = telemetry.redact(reply.verified_text) or "I couldn't verify this answer."
+                try:
+                    self.command(
+                        "readback",
+                        [
+                            content(
+                                "user",
+                                "Speak this verified answer now in one short sentence without calling a tool: "
+                                + text,
+                            )
+                        ],
+                        reply.turn.generation,
+                    )
+                    self.timer_for(reply)
+                except asyncio.QueueFull:
+                    self.recover("backlog")
             else:
                 self.recover("silent")
 

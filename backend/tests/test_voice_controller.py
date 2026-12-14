@@ -79,6 +79,8 @@ async def test_sdk_audio_tool_id_and_silent_delta():
         cfg = gemini_live.config(workflow, None)
         assert cfg.input_audio_transcription.language_codes == ["en-US"]
         assert cfg.realtime_input_config.automatic_activity_detection.disabled
+        assert cfg.thinking_config.thinking_level == types.ThinkingLevel.MINIMAL
+        assert cfg.temperature == 0.2 and cfg.max_output_tokens == 256
         assert name in {f.name for f in cfg.tools[0].function_declarations}
         assert cfg.session_resumption and cfg.context_window_compression
 
@@ -250,6 +252,10 @@ async def test_stalled_tool_result_returns_verified_text_then_unavailable(call, 
         assert (await asyncio.wait_for(provider.sent.get(), 1)).kind == "context"
         assert (await asyncio.wait_for(provider.sent.get(), 1)).kind == "result"
         await provider.frames.put(message(server_content={"turn_complete": True}))
+        readback = await asyncio.wait_for(provider.sent.get(), 1)
+        assert readback.kind == "readback" and "Verified answer" in str(readback.data)
+        # If the in-session readback is also silent, fail closed with verified text.
+        await provider.frames.put(message(server_content={"turn_complete": True}))
         sent = [await next_event(call) for _ in range(5)]
         assert sent[-3]["text"] == "Verified answer"
         assert sent[-2]["type"] == "turn_complete" and sent[-1]["type"] == "error"
@@ -257,6 +263,82 @@ async def test_stalled_tool_result_returns_verified_text_then_unavailable(call, 
         task.cancel()
         await asyncio.gather(task, return_exceptions=True)
         await call.close()
+
+
+async def test_silent_post_tool_turn_recovers_in_session_with_audio(call, monkeypatch):
+    async def execute(session, turn, *args, **kwargs):
+        return [turn.event("delta", text="Verified answer")]
+
+    monkeypatch.setattr(orchestrator, "execute", execute)
+    provider = FakeLive()
+
+    @asynccontextmanager
+    async def connect(*args):
+        yield provider
+
+    monkeypatch.setattr(gemini_live, "connect", connect)
+    task = asyncio.create_task(call.run())
+    try:
+        assert (await next_event(call))["type"] == "ready"
+        await provider.frames.put(spoken("Payment?"))
+        await provider.frames.put(tool())
+        assert (await asyncio.wait_for(provider.sent.get(), 1)).kind == "context"
+        assert (await asyncio.wait_for(provider.sent.get(), 1)).kind == "result"
+        await provider.frames.put(message(server_content={"turn_complete": True}))
+        readback = await asyncio.wait_for(provider.sent.get(), 1)
+        assert readback.kind == "readback" and "Verified answer" in str(readback.data)
+        await provider.frames.put(answer("Verified answer"))
+        received = []
+        while len(received) < 10:
+            ev = await next_event(call)
+            received.append(ev)
+            if isinstance(ev, dict) and ev["type"] == "turn_complete":
+                break
+        assert any(isinstance(ev, bytes) for ev in received)
+        assert received[-1]["type"] == "turn_complete" and call.ready
+    finally:
+        task.cancel()
+        await asyncio.gather(task, return_exceptions=True)
+        await call.close()
+
+
+async def test_silent_retry_rejects_unexpected_tool_call(call, monkeypatch):
+    async def execute(session, turn, *args, **kwargs):
+        return [turn.event("delta", text="Verified answer")]
+
+    monkeypatch.setattr(orchestrator, "execute", execute)
+    await call.message(spoken("Payment?"))
+    await call.message(tool())
+    assert (await asyncio.wait_for(call.queue.get(), 1)).kind == "result"
+    await call.message(message(server_content={"turn_complete": True}))
+    assert (await asyncio.wait_for(call.queue.get(), 1)).kind == "readback"
+    await call.message(tool(cid="bad", name="request_prepayment", currency="USD", raw_amount_text="$2,000"))
+    assert not call.ready and call.rotate.is_set()
+    assert call.queue.empty() and not call.session.pending_action_id
+    await call.close()
+
+
+async def test_settled_read_only_projection_uses_short_stability_window(call, client, monkeypatch):
+    import time
+
+    monkeypatch.setattr("app.voice.session_controller.TRANSCRIPT_TIMEOUT", 0.5)
+    monkeypatch.setattr("app.voice.session_controller.SETTLED_TRANSCRIPT_TIMEOUT", 0.04)
+    await call.message(
+        message(
+            server_content={
+                "input_transcription": {"text": "What if I pay five thousand dollars extra?"}
+            }
+        )
+    )
+    call.endpoint = time.monotonic()
+    call.reply.last_transcript = call.endpoint
+    started = time.monotonic()
+    await call.message(tool(name="simulate_prepayment", currency="USD", raw_amount_text="$5,000"))
+    cmd = await asyncio.wait_for(call.queue.get(), 1)
+    elapsed = time.monotonic() - started
+    assert cmd.data["response"]["calculations"][0]["amount_cents"] == 500000
+    assert elapsed < 0.35
+    await call.close()
 
 
 @pytest.mark.parametrize("mode", ["late", "missing", "rupees", "mismatch"])
