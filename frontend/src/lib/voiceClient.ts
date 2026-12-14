@@ -21,6 +21,7 @@ interface Options {
   onState: (state: VoiceState, reason?: string) => void
   onLevel: (value: number) => void
   onLookup?: (dependency?: string) => void
+  onHold?: (held: boolean) => void
 }
 
 export class VoiceClient {
@@ -28,9 +29,12 @@ export class VoiceClient {
   private context?: AudioContext
   private player?: PcmPlayer
   private stream?: MediaStream
+  private sourceNode?: MediaStreamAudioSourceNode
   private capture?: AudioWorkletNode
   private meter?: number
   private timeout?: number
+  private interruptTimer?: number
+  private workletLoaded = false
   private epoch = 0
   private connection = 0
   private ready = false
@@ -47,6 +51,7 @@ export class VoiceClient {
   private audioScheduled = false
   private complete = false
   private level = 0
+  private lastLevel = -1
   private backlogSince?: number
   private turnStarted = 0
   private waitTone = false
@@ -67,7 +72,28 @@ export class VoiceClient {
 
   constructor(private callbacks: Options) {}
 
+  private clearInterruptTimer() {
+    if (this.interruptTimer !== undefined) {
+      clearTimeout(this.interruptTimer)
+      this.interruptTimer = undefined
+    }
+  }
+
+  private setHeld(next: boolean) {
+    if (this.held === next) return
+    this.held = next
+    this.callbacks.onHold?.(next)
+  }
+
+  private emitLevel(value: number) {
+    const clamped = Math.min(1, Math.max(0, value))
+    if (clamped === this.lastLevel) return
+    this.lastLevel = clamped
+    this.callbacks.onLevel(clamped)
+  }
+
   private transition(state: VoiceState, reason?: string) {
+    if (state !== 'interrupted') this.clearInterruptTimer()
     this.state = state
     const override = this.paused ? 'paused_for_verification' : this.muted ? 'muted' : state
     this.callbacks.onState(this.ready ? override : state, reason)
@@ -88,7 +114,7 @@ export class VoiceClient {
     this.level = 0
     this.capture?.port.postMessage(this.recording ? this.epoch : 0)
     for (const track of this.stream?.getTracks() ?? []) track.enabled = this.recording
-    this.callbacks.onLevel(0)
+    this.emitLevel(0)
   }
 
   async start() {
@@ -105,11 +131,19 @@ export class VoiceClient {
         this.fail('This browser needs microphone support and a secure connection.')
         return
       }
-      const context = (this.context = new AudioContext())
+      const context =
+        this.context && this.context.state !== 'closed'
+          ? this.context
+          : (this.context = new AudioContext())
       await context.resume()
       if (id !== this.connection) return
       const stream = await navigator.mediaDevices.getUserMedia({
-        audio: { echoCancellation: true, noiseSuppression: true, channelCount: { ideal: 1 } },
+        audio: {
+          echoCancellation: true,
+          noiseSuppression: true,
+          autoGainControl: true,
+          channelCount: { ideal: 1 },
+        },
       })
       if (id !== this.connection) {
         stream.getTracks().forEach((track) => track.stop())
@@ -122,16 +156,26 @@ export class VoiceClient {
           if (id === this.connection) this.fail('Microphone disconnected.')
         }
       })
-      await context.audioWorklet.addModule('/capture-worklet.js')
-      if (id !== this.connection) return
+      if (!this.workletLoaded) {
+        await context.audioWorklet.addModule('/capture-worklet.js')
+        if (id !== this.connection) return
+        this.workletLoaded = true
+      }
       const capture = (this.capture = new AudioWorkletNode(context, 'capture-pcm16'))
-      context.createMediaStreamSource(stream).connect(capture)
+      this.sourceNode = context.createMediaStreamSource(stream)
+      this.sourceNode.connect(capture)
       capture.connect(context.destination) // worklet outputs silence
-      this.player = new PcmPlayer(context, (generation) => {
-        if (id === this.connection && generation === this.generation && this.complete) {
-          this.transition('listening')
-        }
-      })
+      this.player = new PcmPlayer(
+        context,
+        (generation) => {
+          if (id === this.connection && generation === this.generation && this.complete) {
+            this.transition('listening')
+          }
+        },
+        () => {
+          this.backlogSince = undefined
+        },
+      )
       const url = new URL(
         '/ws/voice/' + encodeURIComponent(this.callbacks.sessionId),
         location.href,
@@ -153,7 +197,7 @@ export class VoiceClient {
         if (id !== this.connection) return
         if (this.retried || code === 1000 || code >= 4000) this.fail('Voice connection ended.')
         else {
-          this.release()
+          this.release({ keepContext: true })
           this.retried = true
           void this.connect()
         }
@@ -168,7 +212,7 @@ export class VoiceClient {
       this.meter = window.setInterval(() => {
         if (id !== this.connection || !this.ready || this.paused) return
         const value = this.player?.playing ? this.player.level() : this.recording ? this.level : 0
-        this.callbacks.onLevel(Math.min(1, value * 5))
+        this.emitLevel(value * 5)
       }, 50)
       window.addEventListener('keydown', this.key)
       window.addEventListener('keyup', this.key)
@@ -205,7 +249,9 @@ export class VoiceClient {
           now - received + Math.max(0, scheduledAt - this.context.currentTime) * 1000,
       })
     }
-    if (this.player.queuedMs > 12000) {
+    if (this.player.suspended) {
+      this.backlogSince = undefined
+    } else if (this.player.queuedMs > 12000) {
       this.backlogSince ??= performance.now()
       if (performance.now() - this.backlogSince > 1500)
         this.fail('Playback fell behind. Start a new call.')
@@ -222,7 +268,7 @@ export class VoiceClient {
       this.transition(this.typing ? 'thinking' : 'listening')
     } else if (type === 'status' && phase === 'reconnecting') {
       this.ready = false
-      this.held = false
+      this.setHeld(false)
       this.flush()
       this.gate()
       this.transition('reconnecting')
@@ -242,9 +288,15 @@ export class VoiceClient {
         this.turnStarted = performance.now()
       }
       if (type === 'interrupt_flush') {
+        const id = this.connection
         this.flush()
         this.transition('interrupted')
-        this.transition(this.typing ? 'thinking' : 'listening')
+        this.interruptTimer = window.setTimeout(() => {
+          this.interruptTimer = undefined
+          if (id === this.connection && this.state === 'interrupted') {
+            this.transition(this.typing ? 'thinking' : 'listening')
+          }
+        }, 120)
       } else if (this.paused || this.typing || !this.ready) return
       else if (type === 'status') {
         this.feedback.status(phase, event.dependency)
@@ -273,6 +325,7 @@ export class VoiceClient {
   }
 
   private flush() {
+    this.clearInterruptTimer()
     this.feedback.clear(false)
     const now = performance.now()
     const queued = this.player?.flush() ?? 0
@@ -285,7 +338,7 @@ export class VoiceClient {
     this.flushed = this.generation
     this.complete = this.audioScheduled = this.audio = false
     this.backlogSince = undefined
-    this.callbacks.onLevel(0)
+    this.emitLevel(0)
   }
 
   interrupt() {
@@ -312,7 +365,7 @@ export class VoiceClient {
 
   setPaused(paused: boolean) {
     if (this.paused === paused) return
-    this.held = false
+    this.setHeld(false)
     this.paused = paused
     if (paused) this.flush()
     this.gate()
@@ -345,7 +398,7 @@ export class VoiceClient {
       (pressed && (!this.ready || !this.manual || this.muted || this.paused || this.typing))
     )
       return
-    this.held = pressed
+    this.setHeld(pressed)
     if (pressed) this.flush()
     this.send('push_to_talk', { active: pressed })
     this.gate()
@@ -368,11 +421,14 @@ export class VoiceClient {
     }
   }
 
-  private release() {
+  private release({ keepContext = false }: { keepContext?: boolean } = {}) {
     this.connection++
-    this.ready = this.held = false
+    this.ready = false
+    this.setHeld(false)
+    this.lastLevel = -1
     clearInterval(this.meter)
     clearTimeout(this.timeout)
+    this.clearInterruptTimer()
     window.removeEventListener('keydown', this.key)
     window.removeEventListener('keyup', this.key)
     window.removeEventListener('blur', this.unhold)
@@ -381,13 +437,18 @@ export class VoiceClient {
     this.socket = undefined
     this.stream?.getTracks().forEach((track) => track.stop())
     this.stream = undefined
+    this.sourceNode?.disconnect?.()
+    this.sourceNode = undefined
     this.capture?.disconnect()
     this.capture?.port.close()
     this.capture = undefined
     this.player?.close()
     this.player = undefined
-    void this.context?.close()
-    this.context = undefined
+    if (!keepContext) {
+      this.workletLoaded = false
+      void this.context?.close()
+      this.context = undefined
+    }
   }
 
   private fail(reason: string) {

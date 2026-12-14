@@ -249,7 +249,7 @@ test("at the OTP boundary a lost response recovers an existing ticket", async ({
   page,
 }) => {
   await page.getByRole("button", { name: "Engineering", exact: true }).click();
-  await page.getByRole("button", { name: "Failures" }).click();
+  await page.getByRole("tab", { name: "Failures" }).click();
   const fault = page.getByRole("button", { name: "Lose one receipt response" });
   await fault.click();
   await expect(fault).toHaveAttribute("aria-pressed", "true");

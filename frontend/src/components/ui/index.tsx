@@ -1,12 +1,13 @@
 import {
+  useEffect,
   useLayoutEffect,
   useRef,
   useId,
+  useState,
   type ReactNode,
   type ComponentProps,
 } from "react";
 import { ChevronDown, ChevronUp, BookOpen } from "lucide-react";
-import { useState } from "react";
 export function Mark() {
   return (
     <svg className="mark" viewBox="0 0 36 36" aria-hidden="true">
@@ -43,8 +44,44 @@ export function Tooltip({
   children: ReactNode;
 }) {
   const id = useId();
+  const [dismissed, setDismissed] = useState(false);
+  const [active, setActive] = useState(false);
+  useEffect(() => {
+    if (!active || dismissed) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setDismissed(true);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [active, dismissed]);
   return (
-    <span tabIndex={0} aria-describedby={id} className="tip">
+    <span
+      tabIndex={0}
+      aria-describedby={dismissed ? undefined : id}
+      className={"tip" + (dismissed ? " dismissed" : "")}
+      onMouseEnter={() => {
+        setActive(true);
+        setDismissed(false);
+      }}
+      onMouseLeave={() => {
+        setActive(false);
+        setDismissed(false);
+      }}
+      onFocus={() => {
+        setActive(true);
+        setDismissed(false);
+      }}
+      onBlur={() => {
+        setActive(false);
+        setDismissed(false);
+      }}
+      onKeyDown={(e) => {
+        if (e.key === "Escape") {
+          e.stopPropagation();
+          setDismissed(true);
+        }
+      }}
+    >
       {children}
       <span id={id} role="tooltip">
         {text}
@@ -86,9 +123,16 @@ export function Dialog({
 }) {
   const ref = useRef<HTMLDialogElement>(null);
   useLayoutEffect(() => {
+    const previous =
+      document.activeElement instanceof HTMLElement
+        ? document.activeElement
+        : null;
     const el = ref.current!;
     el.showModal();
-    return () => el.close();
+    return () => {
+      el.close();
+      if (previous?.isConnected) previous.focus();
+    };
   }, []);
   return (
     <dialog

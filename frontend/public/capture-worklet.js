@@ -4,6 +4,11 @@ class CaptureProcessor extends AudioWorkletProcessor {
   constructor() {
     super()
     this.port.onmessage = ({ data }) => {
+      if (data === 0 && this.epoch && this.index > 0) {
+        for (let j = this.index; j < 320; j++) this.frame.setInt16(2 * j, 0, true)
+        const pcm = this.frame.buffer
+        this.port.postMessage({ epoch: this.epoch, pcm, rms: Math.sqrt(this.power / 320) }, [pcm])
+      }
       this.epoch = data
       this.remaining = sampleRate
       this.sum = this.index = this.power = 0

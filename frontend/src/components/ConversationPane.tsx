@@ -229,7 +229,6 @@ export function ConversationPane({
           role="log"
           aria-label="Conversation history"
           tabIndex={0}
-          aria-live="polite"
           aria-busy={!!turns.length && !turns.at(-1)?.final}
           className="log"
           onScroll={(e) => {

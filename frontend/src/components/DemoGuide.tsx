@@ -33,10 +33,13 @@ function cue(turn: Turn, action?: Action) {
       };
   }
   const scenario = turn.cards.find((c) => c.kind === "scenario_comparison");
+  const activeAction =
+    action &&
+    !["declined", "superseded", "expired", "failed"].includes(action.state);
   if (
     turn.stopped ||
     turn.error ||
-    action ||
+    activeAction ||
     !scenario?.reduce_term ||
     turn.cards.some((c) => c.missing_fields?.length)
   )

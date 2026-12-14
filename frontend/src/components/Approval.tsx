@@ -441,6 +441,7 @@ export function ActionProposalCard({
               <button
                 className="secondary"
                 type="button"
+                title="Decline this request"
                 disabled={working}
                 onClick={() => void decide(false)}
               >
@@ -468,9 +469,13 @@ export function ActionProposalCard({
 export function ReceiptCard({
   action: a,
   refresh,
+  onBack,
+  backLabel = "Back to conversation",
 }: {
   action: Action;
   refresh: () => void;
+  onBack?: () => void;
+  backLabel?: string;
 }) {
   const [copy, set] = useState("");
   const ticket = a.receipt?.ticket_id ?? a.ticket_id;
@@ -534,6 +539,7 @@ export function ReceiptCard({
       </Card>
       <div className="actions">
         <Chip onClick={refresh}>Check request status</Chip>
+        {onBack && <Chip onClick={onBack}>{backLabel}</Chip>}
       </div>
     </div>
   );

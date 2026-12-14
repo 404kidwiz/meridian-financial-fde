@@ -33,22 +33,38 @@ function fixture() {
     onended: () => {},
   }
   const connect = vi.fn()
+  const contexts: FakeAudio[] = []
   class FakeAudio {
     state = 'running'
     createOscillator = () => tone
     createGain = () => ({
-      gain: { setValueAtTime: vi.fn(), linearRampToValueAtTime: vi.fn() },
+      gain: {
+        value: 1,
+        cancelScheduledValues: vi.fn(),
+        setValueAtTime: vi.fn(),
+        linearRampToValueAtTime: vi.fn(),
+      },
       connect: vi.fn(),
       disconnect: vi.fn(),
     })
     resume = vi.fn()
     close = vi.fn()
     audioWorklet = { addModule: vi.fn() }
-    createMediaStreamSource = () => ({ connect })
-    createAnalyser = () => ({ connect, disconnect: vi.fn() })
+    createMediaStreamSource = () => ({ connect, disconnect: vi.fn() })
+    createAnalyser = () => ({
+      connect,
+      disconnect: vi.fn(),
+      getFloatTimeDomainData: vi.fn(),
+    })
     createBufferSource = () => source
-    createBuffer = () => ({ getChannelData: () => new Float32Array(2), duration: 2 / 24000 })
+    createBuffer = (_c: number, n = 2, hz = 24000) => ({
+      getChannelData: () => new Float32Array(n),
+      duration: n / hz,
+    })
     currentTime = 1
+    constructor() {
+      contexts.push(this)
+    }
   }
   class FakeSocket {
     static OPEN = 1
@@ -57,6 +73,7 @@ function fixture() {
     send = vi.fn()
     close = vi.fn()
     onopen = () => {}
+    onclose = (_ev: { code: number }) => {}
     onmessage = (_data: unknown) => {}
     constructor(public url: URL) {
       sockets.push(this)
@@ -64,6 +81,8 @@ function fixture() {
   }
   const sockets: FakeSocket[] = []
   const getUserMedia = vi.fn().mockResolvedValue({ getTracks: () => [track] })
+  const onLevel = vi.fn()
+  const onHold = vi.fn()
   vi.stubGlobal('WebSocket', FakeSocket)
   vi.stubGlobal('navigator', { mediaDevices: { getUserMedia } })
   vi.stubGlobal('location', { href: 'http://localhost:5173/' })
@@ -83,12 +102,27 @@ function fixture() {
   const client = new VoiceClient({
     sessionId: 'demo',
     token: 'secret',
-    onLevel: vi.fn(),
+    onLevel,
+    onHold,
     onState: (s) => states.push(s),
     onEvent: events,
     onLookup: lookup,
   })
-  return { client, states, events, sockets, track, source, capture, getUserMedia, lookup, tone }
+  return {
+    client,
+    states,
+    events,
+    sockets,
+    contexts,
+    track,
+    source,
+    capture,
+    getUserMedia,
+    lookup,
+    tone,
+    onLevel,
+    onHold,
+  }
 }
 
 test('authenticate before capture, flush all playback and reject stale audio and state changes', async () => {
@@ -244,5 +278,72 @@ test('no cue on an open mic or without opt-in, and barge-in disconnects before c
   expect(tone.disconnect).toHaveBeenCalledOnce()
   expect(track.enabled).toBe(true)
   expect(lookup).toHaveBeenLastCalledWith(undefined)
+  client.end()
+})
+
+test('interrupt_flush holds interrupted state for 120 ms before returning to listening', async () => {
+  const { client, send, states } = await connected()
+  send({ type: 'audio_start', generation: 1 })
+  expect(states.at(-1)).toBe('speaking')
+  send({ type: 'interrupt_flush', generation: 1 })
+  expect(states.at(-1)).toBe('interrupted')
+  vi.advanceTimersByTime(119)
+  expect(states.at(-1)).toBe('interrupted')
+  vi.advanceTimersByTime(1)
+  expect(states.at(-1)).toBe('listening')
+  client.end()
+})
+
+test('automatic reconnect reuses unlocked AudioContext and only closes on end', async () => {
+  const { client, sockets, contexts, getUserMedia, states } = await connected()
+  expect(getUserMedia).toHaveBeenCalledWith({
+    audio: {
+      echoCancellation: true,
+      noiseSuppression: true,
+      autoGainControl: true,
+      channelCount: { ideal: 1 },
+    },
+  })
+  expect(contexts).toHaveLength(1)
+  const ctx = contexts[0]
+  expect(ctx.audioWorklet.addModule).toHaveBeenCalledOnce()
+
+  // Simulate unexpected socket drop (abnormal close 1006)
+  sockets[0].onclose({ code: 1006 })
+  await vi.waitFor(() => expect(sockets).toHaveLength(2))
+  expect(states).toContain('reconnecting')
+  expect(contexts).toHaveLength(1)
+  expect(ctx.close).not.toHaveBeenCalled()
+  expect(ctx.audioWorklet.addModule).toHaveBeenCalledOnce()
+
+  sockets[1].onmessage({ data: JSON.stringify({ type: 'ready' }) })
+  expect(states.at(-1)).toBe('listening')
+
+  client.end()
+  expect(ctx.close).toHaveBeenCalledOnce()
+})
+
+test('suspended AudioContext does not trigger 12s backlog disconnect and idle meter skips duplicate 0s', async () => {
+  const { client, send, ws, contexts, states, onLevel, onHold } = await connected()
+  // Idle meter should not spam onLevel(0) at 20 fps
+  const levelCalls = onLevel.mock.calls.length
+  vi.advanceTimersByTime(1000)
+  expect(onLevel).toHaveBeenCalledTimes(levelCalls)
+
+  // PTT hold emits onHold
+  client.setPushToTalk(true)
+  client.hold(true)
+  expect(onHold).toHaveBeenLastCalledWith(true)
+  client.hold(false)
+  expect(onHold).toHaveBeenLastCalledWith(false)
+
+  // Large backlog while OS has suspended AudioContext must not fail the call
+  contexts[0].state = 'suspended'
+  send({ type: 'audio_start', generation: 1 })
+  // Push >12s of 24kHz PCM16 (24000 * 2 * 13 = 624000 bytes)
+  ws.onmessage({ data: new ArrayBuffer(624000) })
+  vi.advanceTimersByTime(2000)
+  ws.onmessage({ data: new ArrayBuffer(4800) })
+  expect(states.at(-1)).not.toBe('unavailable')
   client.end()
 })

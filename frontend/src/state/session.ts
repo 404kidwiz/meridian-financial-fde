@@ -59,9 +59,9 @@ export function reducer(state: Store, update: Update): Store {
             : "Personal loan ") +
           mask(session.active_account_id),
       };
-      const history = update.preserve
-        ? [...state.history, ...state.turns.map(stop), divider]
-        : [];
+      const prior = [...state.history, ...state.turns.map(stop)];
+      const history =
+        update.preserve && prior.length > 0 ? [...prior, divider] : [];
       return { ...initial, session, history };
     }
     case "send":
@@ -163,6 +163,8 @@ export function reducer(state: Store, update: Update): Store {
     case "error":
       turn.error =
         e.message ?? "The service could not answer. Please try again.";
+      turn.final = true;
+      turn.provisional = false;
       turn.status = undefined;
       break;
     case "turn_complete":

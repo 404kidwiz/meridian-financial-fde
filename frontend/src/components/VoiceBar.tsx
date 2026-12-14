@@ -37,11 +37,22 @@ export function useVoice(
   const [state, setState] = useState<VoiceState>("idle");
   const [reason, setReason] = useState<string>();
   const [lookup, setLookup] = useState<string>();
+  const [held, setHeld] = useState(false);
   const client = useRef<VoiceClient | null>(null);
+  const stateRef = useRef<VoiceState>("idle");
   const levels = useRef<(value: number) => void>(() => {});
   const start = () => {
     if (!session) return;
+    if (client.current) {
+      if (!["idle", "unavailable"].includes(stateRef.current)) return;
+      client.current.end();
+      client.current = null;
+    }
     const sessionId = session.session_id;
+    stateRef.current = "connecting";
+    setReason(undefined);
+    setLookup(undefined);
+    setHeld(false);
     const connection = new VoiceClient({
       sessionId,
       token: session.token,
@@ -51,12 +62,16 @@ export function useVoice(
       },
       onState: (next, reason) => {
         if (client.current === connection) {
+          stateRef.current = next;
           setState(next);
           setReason(reason);
         }
       },
       onLookup: (dependency) => {
         if (client.current === connection) setLookup(dependency);
+      },
+      onHold: (pressed) => {
+        if (client.current === connection) setHeld(pressed);
       },
       onLevel: (v) => {
         if (client.current === connection) levels.current(v);
@@ -68,8 +83,11 @@ export function useVoice(
   const end = () => {
     client.current?.end();
     client.current = null;
+    stateRef.current = "idle";
     setState("idle");
     setReason(undefined);
+    setLookup(undefined);
+    setHeld(false);
   };
   useEffect(
     () => () => {
@@ -85,6 +103,7 @@ export function useVoice(
     client,
     levels,
     lookup,
+    held,
     available,
     state: available ? state : ("unavailable" as VoiceState),
     reason: available ? reason : "Gemini Live is not configured for this demo.",
@@ -249,7 +268,13 @@ export function VoiceBar({
           )}
           <div className="speaking">
             <span className="pill blue">
-              {state === "speaking" ? <AudioLines /> : <Mic />}
+              {state === "speaking" ? (
+                <AudioLines />
+              ) : state === "muted" || state === "paused_for_verification" ? (
+                <MicOff />
+              ) : (
+                <Mic />
+              )}
               <span>
                 {!lookup && names[state]}
                 <span role="status">{lookup ? checking(lookup) : ""}</span>
@@ -307,6 +332,8 @@ export function VoiceBar({
               <div className="controls">
                 <button
                   className="compact hold"
+                  aria-pressed={voice.held}
+                  data-held={voice.held ? "true" : undefined}
                   disabled={mute || paused || !connected}
                   onPointerDown={(e) => {
                     e.currentTarget.setPointerCapture(e.pointerId);
@@ -314,10 +341,16 @@ export function VoiceBar({
                   }}
                   onLostPointerCapture={() => hold(false)}
                   onKeyDown={(e) => {
-                    if (!e.repeat && [" ", "Enter"].includes(e.key)) hold(true);
+                    if ([" ", "Enter"].includes(e.key)) {
+                      e.preventDefault();
+                      if (!e.repeat) hold(true);
+                    }
                   }}
                   onKeyUp={(e) => {
-                    if ([" ", "Enter"].includes(e.key)) hold(false);
+                    if ([" ", "Enter"].includes(e.key)) {
+                      e.preventDefault();
+                      hold(false);
+                    }
                   }}
                   onBlur={() => hold(false)}
                 >

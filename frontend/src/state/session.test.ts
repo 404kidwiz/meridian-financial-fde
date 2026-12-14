@@ -75,4 +75,35 @@ describe("shared session ordering", () => {
       assistant: "Answer",
     });
   });
+  it("finalizes a turn on error so aria-busy clears and network fallback cannot overwrite it", () => {
+    const sent = reducer(start, {
+      type: "send",
+      id: "local",
+      message: "Check payments",
+    });
+    const errored = reducer(sent, {
+      ...event({ type: "error", message: "Payments service timed out." }),
+      clientId: "local",
+    });
+    expect(errored.turns[0]).toMatchObject({
+      final: true,
+      provisional: false,
+      error: "Payments service timed out.",
+    });
+    const afterNetwork = reducer(errored, {
+      type: "network",
+      id: "t1",
+      message: "The lookup ended before we could verify the result.",
+    });
+    expect(afterNetwork.turns[0].error).toBe("Payments service timed out.");
+  });
+  it("does not prepend a SessionDivider when switching workflows from an empty Welcome state", () => {
+    const switched = reducer(start, {
+      type: "session",
+      session: { ...session, session_id: "c1", workflow_id: "credit_cards" },
+      preserve: true,
+    });
+    expect(switched.history).toEqual([]);
+    expect(switched.turns).toEqual([]);
+  });
 });

@@ -919,6 +919,7 @@ caption,
 .stage .call {
   width: 100%;
   height: 100%;
+  border: 2px solid transparent;
   border-radius: var(--radius) 0 0 var(--radius);
   background: var(--color-brand-tint);
   box-shadow: none;
@@ -926,6 +927,9 @@ caption,
   justify-content: center;
   gap: 16px;
   padding: 24px 16px;
+}
+.stage .call[data-state="interrupted"] {
+  border-color: var(--color-warning);
 }
 .stage .wave {
   display: flex;
@@ -1742,6 +1746,11 @@ svg.lucide {
 .tip:hover [role="tooltip"],
 .tip:focus [role="tooltip"] {
   display: block;
+}
+.tip.dismissed:hover [role="tooltip"],
+.tip.dismissed:focus [role="tooltip"],
+.tip.dismissed [role="tooltip"] {
+  display: none;
 }
 .confirmation {
   justify-content: center;

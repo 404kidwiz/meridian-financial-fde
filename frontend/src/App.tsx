@@ -97,7 +97,8 @@ function App() {
       await streamTurn(session, message, controller.signal, (event) => {
         id = event.turn_id ?? id;
         generation = event.generation ?? generation;
-        done = event.type === "done";
+        if (event.type === "done" || (event.type === "error" && event.turn_id))
+          done = true;
         dispatch({
           type: "event",
           event,
@@ -193,6 +194,13 @@ function App() {
     if (action?.state === "requested" && s) void load(s);
   }, [action?.ticket_id]);
   useEffect(() => {
+    if (latest?.voice && (latest.cards.length > 0 || latest.final))
+      setSelected(undefined);
+  }, [latest?.id, latest?.voice, latest?.cards.length, latest?.final]);
+  useEffect(() => {
+    if (action) setSelected(undefined);
+  }, [action]);
+  useEffect(() => {
     if (voice.state === "unavailable" && latest?.voice && !latest.final)
       dispatch({ type: "stop" });
   }, [voice.state]);
@@ -253,7 +261,13 @@ function App() {
     drawer && s.operator ? (
       <EngineeringDrawer
         token={s.token}
-        traceId={[latest?.trace, action?.ticket_id].join("-")}
+        traceId={[
+          latest?.id,
+          latest?.trace,
+          latest?.stopped ? "stopped" : "",
+          latest?.final ? "final" : "",
+          action?.ticket_id,
+        ].join("-")}
         onClose={closeDrawer}
         onReload={(version) => {
           if (
@@ -291,12 +305,15 @@ function App() {
       action.state === "checking_status" ||
       (state.actionTurn === turns.length &&
         !(action.state === "superseded" && latest?.cards.length)));
-  const receipt =
-    (review ? undefined : selected) ??
-    (action?.state === "requested" &&
+  const currentReceipt =
+    action?.state === "requested" &&
     (state.actionTurn === turns.length || (latest?.voice && !latest?.customer))
       ? action
-      : undefined);
+      : undefined;
+  const receipt = (review ? undefined : selected) ?? currentReceipt;
+  const viewingSelected =
+    !!selected &&
+    (!currentReceipt || selected.action_id !== currentReceipt.action_id);
   const idle = !current.length && !proposal && !receipt;
   const transaction =
     action?.operation === "request_dispute"
@@ -461,6 +478,14 @@ function App() {
                 <ReceiptCard
                   action={receipt}
                   refresh={() => void showRequest(receipt.action_id)}
+                  onBack={
+                    viewingSelected ? () => setSelected(undefined) : undefined
+                  }
+                  backLabel={
+                    pending(action)
+                      ? "Return to pending request"
+                      : "Back to conversation"
+                  }
                 />
               ) : proposal && action ? (
                 <>
@@ -503,11 +528,6 @@ function App() {
                 session={s}
                 onAsk={(w, m) => change(s.customer_id, w, m)}
               />
-            )}
-            {selected && pending(action) && (
-              <Chip onClick={() => setSelected(undefined)}>
-                Return to pending request
-              </Chip>
             )}
             {previous.length > 0 && (
               <details className="previous-results">

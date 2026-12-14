@@ -49,6 +49,7 @@ function Waterfall({ traces }: { traces: Trace[] }) {
       <p className="note">Ask a question to see its timing and sources here.</p>
     );
   const spans = [...trace.spans].sort((a, b) => a.offset_ms - b.offset_ms);
+  const totalMs = Math.max(trace.duration_ms, 0.01);
   return (
     <>
       {traces.length > 1 && (
@@ -94,8 +95,8 @@ function Waterfall({ traces }: { traces: Trace[] }) {
                           : ""
                   }
                   style={{
-                    left: (100 * s.offset_ms) / trace.duration_ms + "%",
-                    width: (100 * s.duration_ms) / trace.duration_ms + "%",
+                    left: (100 * s.offset_ms) / totalMs + "%",
+                    width: (100 * s.duration_ms) / totalMs + "%",
                   }}
                 />
               </div>
@@ -208,16 +209,28 @@ export function EngineeringDrawer({
           </button>
         </div>
       </div>
-      <div className="tablist" role="group" aria-label="Engineering sections">
-        {tabs.map((name) => (
+      <div className="tablist" role="tablist" aria-label="Engineering sections">
+        {tabs.map((name, i) => (
           <button
             key={name}
+            type="button"
+            role="tab"
+            aria-selected={tab === name}
             className={tab === name ? "active" : ""}
-            aria-pressed={tab === name}
             onClick={() => {
               setMessage("");
               setError("");
               setTab(name);
+            }}
+            onKeyDown={(e) => {
+              if (e.key === "ArrowRight" || e.key === "ArrowLeft") {
+                e.preventDefault();
+                const next =
+                  tabs[(i + (e.key === "ArrowRight" ? 1 : tabs.length - 1)) % tabs.length];
+                setMessage("");
+                setError("");
+                setTab(next);
+              }
             }}
           >
             {name}
@@ -232,7 +245,7 @@ export function EngineeringDrawer({
       {!log || !summary ? (
         !error && <Skeleton />
       ) : (
-        <>
+        <div role="tabpanel" aria-label={tab}>
           {tab === "Trace" && (
             <Waterfall traces={log.traces} key={log.traces[0]?.trace_id} />
           )}
@@ -262,7 +275,12 @@ export function EngineeringDrawer({
           {tab === "Policy" && (
             <div className="stack">
               <h4>Prepayment policy</h4>
-              <code>POL-PP-01 · {summary.policy.version}</code>
+              <code>
+                POL-PP-01 ·{" "}
+                {summary.policy.version.startsWith("v")
+                  ? summary.policy.version
+                  : "v" + summary.policy.version}
+              </code>
               <p>{summary.policy.clause}</p>
               <p className="note">
                 Edit the rule and version in policies.yaml, then reload to apply
@@ -283,7 +301,7 @@ export function EngineeringDrawer({
                 <div className="block" key={i}>
                   <strong>{item.event.replaceAll("_", " ")}</strong>
                   <div className="row">
-                    <code>{item.ticket_id}</code>
+                    {item.ticket_id && <code>{item.ticket_id}</code>}
                     <time>{new Date(item.timestamp).toLocaleTimeString()}</time>
                   </div>
                 </div>
@@ -291,7 +309,7 @@ export function EngineeringDrawer({
             ) : (
               <p className="note">No actions recorded for this customer.</p>
             ))}
-        </>
+        </div>
       )}
       {message && (
         <p className="note" role="status">
