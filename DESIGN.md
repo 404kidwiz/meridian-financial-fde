@@ -288,7 +288,8 @@ Server messages from plan P0.2, browser connection events and the explicit contr
   - Icon-only buttons have an `aria-label`.
 - **Reduced motion and sensory considerations:**
   - Level bars freeze under reduced motion.
-  - Audio never plays before **Start call**.
+  - Before **Start call**, only **Check audio → Play test tone** can play a sound. No sound or microphone permission prompt starts automatically.
+  - Offer **Check audio** as a secondary control when live voice is available. The dialog includes a local level meter, **Test mic** and a close button. Escape closes the dialog, stops capture and returns focus. The check stops after eight seconds.
   - The transcript works as always-on captions during voice.
 
 ## Responsive behavior

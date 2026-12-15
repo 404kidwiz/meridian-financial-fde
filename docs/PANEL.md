@@ -6,6 +6,8 @@ Marcus wants to understand a higher payment and decide whether to make an extra 
 
 Use a fresh synthetic Marcus Vance loan session on the local build with operator tools enabled. Check that Failures is set to **Normal**. Keep Engineering closed. Have Chrome, headphones, the [timings](FINAL-QA.md), both [loan](../workflows/personal_loans.yaml) and [card](../workflows/credit_cards.yaml) manifests, and a [disposable edit copy](INTERVIEW.md) ready. Leave credentials and provider consoles off screen.
 
+Before the live call, open **Check audio**. Choose **Play test tone**, then **Test mic** and speak. Check that the meter moves and that the mic turns off. The [local check](screenshots/neo-check-audio.jpg) works without starting a Gemini session. For room echo, try headphones or push-to-talk.
+
 **If the microphone or provider fails**, end the call and type the same question. Say “I’m continuing in the same workspace using text.” If starting from scratch without keys, use **Start guided demo**. The guide supports the entire comparison and approval. Describe only the channel the audience can see.
 
 ## The run of show
@@ -54,9 +56,9 @@ Choose **Dispute a charge** for Marcus. Inspect the $489 Apex Cloud Digital tran
 
 ### 6:30–8:00 · Defend the measurements and offer a change
 
-Show **Engineering → Audit**, then the [five-call report](LIVE.md). Keep this distinction visible on screen.
+Show **Engineering → Audit**, then the [submission retest](FINAL-QA.md#submission-retest). Keep the standard ten questions separate from the repeated currency tests.
 
-> “In the latest ten-minute call we got audio on all thirty turns, with two missed currency clarification checks. Median first audio was 2.25 seconds. Our target is 1.2. The slowest interruption flush took 47 milliseconds. We keep the verified numbers visible while speech catches up.”
+> “All ten standard questions passed. Median time to first audio was 2.47 seconds against our 1.2-second goal. The slow lookup stopped in 43 milliseconds when I changed intent. The extra tests caught two issues with currency corrections. After the fixes, all ten corrected amounts produced the right projections.”
 
 Open the two workflow manifests side by side.
 
@@ -68,6 +70,7 @@ Open the two workflow manifests side by side.
 | --- | --- |
 | Why two models? | OpenRouter selects tools for text. Gemini Live streams audio and calls tools through the server. Both use the same account scope, [tool registry](../backend/app/platform_core/tool_registry.py), calculations and review state. |
 | Can I change a customer ID in a prompt? | The session binds the customer and account. Tool arguments cannot select another identity. The allowlisted demo personas need enterprise authentication before any real rollout. |
+| What happens with the brief’s ₹50,000 question? | The payment explanation is independent of the currency. Show the rate reset and fee on the card. Voice asks for a USD amount. The service makes no exchange-rate assumption and retires old terms before accepting a correction. |
 | What prevents a double submission? | Approvals bind to a proposal revision and signed terms. The [request ledger](../backend/app/mock_enterprise/db.py) scopes an idempotency key by tenant, customer and operation. A matching retry returns the receipt. Changed terms are rejected. |
 | Does speech always match the card? | The server calculates the card and passes verified terms to the model. The tests check card amounts, strategy, savings, audio and grounding warnings. They cannot certify every spoken word. |
 | Is the code real MFA? | The same-screen code simulates step-up. Real servicing needs independent verification. Keep codes out of speech and transcripts. |

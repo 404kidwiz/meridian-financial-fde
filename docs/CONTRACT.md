@@ -24,6 +24,8 @@ Connect to `/ws/voice/{session_id}` from an allowed origin. Send `{"type":"authe
 
 The voice completion event also carries a boolean `refreshed` and a numeric `voice_ms` object. Optional fields are `endpoint_to_tool`, `transcript_wait`, `dispatch`, `result_to_pcm` and `endpoint_to_pcm`. Endpoint means the gateway finished sending the explicit end-of-speech event. The tool and audio intervals overlap with the end-to-end interval. Missing fields mean the corresponding event was not observed. Browser metrics for the current generation include `playback_schedule_ms` from PCM receipt to scheduled playback, `first_scheduled_ms` from the first tagged event, `queue_depth_ms` and `flush_ms`. None measure audible device output. Progress text and the optional push-to-talk wait tone cannot satisfy the speech timer.
 
+When a currency correction is required, the client can receive a verified text `delta` before speech. The final assistant transcript replaces the provisional answer in that turn. An unverified USD readback produces no audio and finishes with `text_only: true`. The verified bill card remains visible. A recovered read-only projection may set `refreshed: true`. No local audio test opens this socket.
+
 ## Operator and internal API
 
 Operator routes include GET /api/telemetry/traces, GET /api/telemetry/summary, POST /api/chaos/config with preset, POST /api/policies/reload and POST /api/demo/reset. Presets are normal, slow_payments, payments_unavailable, policy_unavailable, lost_receipt and resilience. Faults apply to the current session. Policy reload validates the full YAML before replacing the catalog. A changed rule needs a changed version.

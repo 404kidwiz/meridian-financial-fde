@@ -4,7 +4,9 @@ A servicing workspace for synthetic US loans and cards. Ask why a payment change
 
 **[Open the live demo](https://meridian-demo-k3trjsynja-uw.a.run.app/)** · [Eight-minute walkthrough](docs/PANEL.md) · [Test results and known limits](docs/FINAL-QA.md)
 
-For a one-minute review on a desktop or laptop, choose **Start guided demo**. Compare the $5,000 projection with **Compare $2,000**. Look for three months and $404.40 saved. To try voice instead, select **Start call**, wait for **Listening** and say “What if I pay two thousand dollars instead?” Use synthetic details only. Gemini receives the microphone audio. If voice is busy, continue in text.
+For a one-minute review on a desktop or laptop, choose **Start guided demo**, then **Compare $2,000**. Look for three months and $404.40 saved. The demo uses synthetic data throughout.
+
+**To try voice**, use **Check audio** to test your speakers and mic locally. The mic check ends after eight seconds and sends no audio. Choose **Start call**, wait for **Listening** and say “What if I pay two thousand dollars instead?” Gemini receives microphone audio during the call. Use synthetic details only. If voice is busy, continue in text in the same session.
 
 The shared preview uses synthetic personas. Other reviewers may see tickets for the same persona. Use the local version for a clean recording, **Reset demo**, **Engineering** and policy changes.
 
@@ -28,6 +30,7 @@ For a walkthrough without installing anything, download and open the [standalone
 | Try | What to look for |
 | --- | --- |
 | “What’s my next EMI?” | A $795.39 scheduled payment and $830.39 total due. The mock account supplies a billing month without a precise day. |
+| “My EMI increased this month. Why? What if I prepay ₹50,000?” | The bill breakdown appears on screen. Meridian asks for US dollars before projecting savings. Try “What if I pay $2,000 instead?” No currency conversion occurs. |
 | **Check failed payments** | Two ACH failures with different resolutions, one unpaid fee and a waiver review. Ask “What was my last payment?” for the successful November installment. |
 | **Check early payoff**, then switch to Elena Rostova | Marcus can request a penalty-free quote. Elena has four credited payments. A 3% fee applies once she reaches six. |
 | Marcus → **Dispute a charge** | Review the $489 Apex Cloud Digital charge. Prepare and confirm a dispute, then check the ticket without a code. |
@@ -45,7 +48,7 @@ Use Node 22.12+ with pnpm 10.32.1, uv, Bash, curl and Make. Use `make setup` for
 | Only GEMINI_API_KEY | Guided | Gemini Live |
 | Both keys | Live | Gemini Live |
 
-Copy `.env.example` to `.env` if missing. Add keys there, never under `frontend/`, and restart. For configured providers, chips show configured capability until a request establishes availability. A failed OpenRouter call falls back to the same guided handlers and shows Degraded. A failed call leaves text available. Use current desktop Chrome on localhost or HTTPS, preferably with headphones. Click **Start call** before granting microphone access. Try the $5,000 comparison by text and change to $2,000 by voice. See [voice checks](docs/LIVE.md).
+Copy `.env.example` to `.env` if missing. Add keys there, never under `frontend/`, and restart. For configured providers, chips show configured capability until a request establishes availability. A failed OpenRouter call falls back to the same guided handlers and shows Degraded. A failed call leaves text available. Use current desktop Chrome on localhost or HTTPS, preferably with headphones. The browser asks for microphone permission when you select **Test mic** or **Start call** for the first time. Try the $5,000 comparison by text and change to $2,000 by voice. See [voice checks](docs/LIVE.md).
 
 On a slow account lookup, a [progress message](docs/screenshots/voice-checking.png) shows what Meridian is checking. Turn on **Push-to-talk** to enable the optional **Wait tone**. The tone plays only while the mic is closed and a lookup is still pending. You can keep reading the verified card while Gemini prepares the spoken reply.
 
