@@ -277,9 +277,15 @@ class Call:
         elif kind == "push_to_talk" and self.ready and not self.paused:
             if message.get("active") is True:
                 await self.flush(source="push_to_talk")
-                self.command("begin_audio", {})
+                try:
+                    self.command("begin_audio", {})
+                except asyncio.QueueFull:
+                    self.recover("backlog")
             elif message.get("active") is False:
-                self.command("end_audio", {})
+                try:
+                    self.command("end_audio", {})
+                except asyncio.QueueFull:
+                    self.recover("backlog")
         elif (
             kind == "metrics"
             and self.last_turn
@@ -297,7 +303,10 @@ class Call:
 
     def audio(self, data):
         if self.ready and not self.paused and not self.text_active:
-            self.command("audio", data)
+            try:
+                self.command("audio", data)
+            except asyncio.QueueFull:
+                self.recover("backlog")
 
     async def status(self, reply: Reply):
         while True:

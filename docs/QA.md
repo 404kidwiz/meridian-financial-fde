@@ -1,5 +1,7 @@
 # Independent QA Report
 
+See [final QA](FINAL-QA.md) for the current submission release totals (`299` backend, `40` frontend, `20` browser, `35/35` live submission voice checks, and Cloud Run preview evidence). The sections below retain historical checkpoints.
+
 **Date:** December 14, 2026  
 **Scope:** Keyless local and Docker demo, including browser usability, action safety, failure recovery, authentication, and PII handling.
 

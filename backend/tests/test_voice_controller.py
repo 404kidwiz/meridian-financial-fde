@@ -1209,3 +1209,18 @@ async def test_late_provider_ack_after_manual_barge_in_preserves_replacement(cal
         writer.cancel()
         await asyncio.gather(writer, return_exceptions=True)
         await call.close()
+
+
+async def test_inbound_audio_and_ptt_queue_full_triggers_backlog_recovery(call):
+    call.ready = True
+    call.queue = asyncio.Queue(1)
+    call.command("audio", bytes(640))
+    call.audio(bytes(640))
+    assert call.reason == "backlog" and not call.ready and call.rotate.is_set()
+
+    call.ready = True
+    call.reason = ""
+    call.rotate.clear()
+    await call.control({"type": "push_to_talk", "active": False})
+    assert call.reason == "backlog" and not call.ready and call.rotate.is_set()
+    await call.close()

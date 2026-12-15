@@ -1,6 +1,6 @@
 # Eight-minute technical review
 
-Start on Marcus Vance with Engineering closed. Keep the app at desktop width. For a short hiring-manager visit, select **Start guided demo** and follow the three prompts. The [keyless guide](../README.md) works on a fresh copy without any provider accounts. For the longer panel discussion, see the [five interview drills](INTERVIEW.md).
+Start on Marcus Vance with Engineering closed. Keep the app at desktop width. Use the **local build** (`make dev` or `docker compose up --build`) for the Engineering, Failures, and Trace steps below — the public Cloud Run preview sets `ALLOW_OPERATOR=false` and hides operator controls. For a short hiring-manager visit, select **Start guided demo** and follow the three prompts. The [keyless guide](../README.md) works on a fresh copy without any provider accounts. For the longer panel discussion, see the [five interview drills](INTERVIEW.md).
 
 | Elapsed time | Demonstrate | Evidence |
 | --- | --- | --- |

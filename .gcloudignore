@@ -17,6 +17,7 @@ docs/
 scripts/
 mockups/
 backend/tests/
+frontend/tests/
 frontend/e2e/
 frontend/playwright-report/
 frontend/test-results/
