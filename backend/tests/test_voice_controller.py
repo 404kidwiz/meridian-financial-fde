@@ -7,6 +7,7 @@ from unittest.mock import AsyncMock, Mock
 import pytest
 from google.genai import types
 
+from app.config import settings
 from app.platform_core import orchestrator
 from app.platform_core.state_store import SessionState
 from app.voice import gemini_live
@@ -58,7 +59,7 @@ def events(call):
     return result
 
 
-async def test_sdk_audio_tool_id_and_silent_delta():
+async def test_sdk_audio_tool_id_and_silent_delta(monkeypatch):
     session = AsyncMock()
     provider = gemini_live.GeminiLive(session)
     await provider.send(Command("begin_audio", {}))
@@ -79,10 +80,14 @@ async def test_sdk_audio_tool_id_and_silent_delta():
         cfg = gemini_live.config(workflow, None)
         assert cfg.input_audio_transcription.language_codes == ["en-US"]
         assert cfg.realtime_input_config.automatic_activity_detection.disabled
-        assert cfg.thinking_config.thinking_level == types.ThinkingLevel.MINIMAL
+        # gemini-3.8-live rejects ThinkingConfig at setup (close 1007), so it must be omitted.
+        assert cfg.thinking_config is None
         assert cfg.temperature == 0.2 and cfg.max_output_tokens == 256
         assert name in {f.name for f in cfg.tools[0].function_declarations}
         assert cfg.session_resumption and cfg.context_window_compression
+    monkeypatch.setattr(settings, "gemini_model", "gemini-4-live")
+    cfg = gemini_live.config("personal_loans", None)
+    assert cfg.thinking_config.thinking_level == types.ThinkingLevel.MINIMAL
 
 
 async def test_two_turns_and_grounding(call):

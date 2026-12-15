@@ -2,6 +2,7 @@
 
 import asyncio
 import json
+import logging
 import math
 import re
 import time
@@ -26,6 +27,7 @@ ACCOUNT_READS = frozenset(
     {"early_payoff", "last_payment", "failed_payments", "explain_payment", "next_payment"}
 )
 active_calls: dict[str, "Call"] = {}
+log = logging.getLogger("meridian.voice")
 
 
 async def push_context_delta(session_id: str, delta: dict):
@@ -718,8 +720,11 @@ class Call:
                     await self.exchange(provider)
             except TimeoutError:
                 self.reason = "timeout"
-            except Exception:  # noqa: BLE001 - SDK and upstream transport fail with heterogeneous errors.
+            except Exception as exc:  # noqa: BLE001 - SDK and upstream transport fail with heterogeneous errors.
                 self.reason = "disconnect" if setup else ("invalid_handle" if resume else "setup")
+                # Provider close reasons carry no customer data or credentials. Without this
+                # line a rejected setup was invisible in Cloud Logging.
+                log.warning("voice %s failure: %s: %.300s", self.reason, type(exc).__name__, exc)
             finally:
                 self.ready = False
             if self.stop.is_set() or self.session.retired:

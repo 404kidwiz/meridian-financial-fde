@@ -30,6 +30,12 @@ is required. For a changed amount call simulate_prepayment again. A question
 about penalties requires a fresh early_payoff lookup even after eligibility."""
 
 
+# Only these Live models accept ThinkingConfig. gemini-3.8-live rejects it during
+# setup with close code 1007 ("Thinking level is not supported for this model").
+THINKING_MODELS = frozenset({"gemini-4-live", "gemini-3.8-live-extended-thinking"})
+BLOCKING_MODELS = frozenset({"gemini-3.8-live", "gemini-4-live"})
+
+
 def config(workflow_id: str, handle: str | None):
     functions = []
     for tool in declarations(workflow_id):
@@ -39,16 +45,14 @@ def config(workflow_id: str, handle: str | None):
                 name=f["name"],
                 description=f["description"],
                 parameters_json_schema=f["parameters"],
-                behavior="BLOCKING"
-                if settings.gemini_model in ("gemini-3.8-live", "gemini-4-live")
-                else None,
+                behavior="BLOCKING" if settings.gemini_model in BLOCKING_MODELS else None,
             )
         )
     level = settings.gemini_thinking_level.strip().upper()
     valid_levels = {item.value for item in types.ThinkingLevel}
     thinking = (
         types.ThinkingConfig(thinking_level=types.ThinkingLevel(level))
-        if level in valid_levels and settings.gemini_model in ("gemini-3.8-live", "gemini-4-live")
+        if level in valid_levels and settings.gemini_model in THINKING_MODELS
         else None
     )
     return types.LiveConnectConfig(
