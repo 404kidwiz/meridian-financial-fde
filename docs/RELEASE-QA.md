@@ -1,4 +1,6 @@
-# Independent release QA
+# Independent release QA · earlier build
+
+See the [latest QA evidence](FINAL-QA.md) for the subsequent voice recovery release.
 
 **Date:** December 14, 2026  
 **Verdict:** **PASS for the credential-free local release. PARTIAL for physical audio and hosted-provider acceptance.**

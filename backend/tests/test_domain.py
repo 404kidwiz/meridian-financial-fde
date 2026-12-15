@@ -4,7 +4,7 @@ import pytest
 import yaml
 
 from app.domains.evidence import spoken
-from app.domains.guided import amount
+from app.domains.guided import amount, refuses_action
 from app.domains.loans.tools import early_payoff
 from app.mock_enterprise import policy_api, seed
 from app.mock_enterprise.context import Context
@@ -253,6 +253,52 @@ async def test_inquiry_is_not_action(message, mock_reads):
     assert "proposal" not in await ask(SessionState(), message)
 
 
+@pytest.mark.parametrize(
+    "message, tool",
+    [
+        ("Don't make a $2,000 extra payment to reduce term", "request_prepayment"),
+        ("I don't want you to make a $2,000 extra payment to reduce term", "request_prepayment"),
+        ("I don’t want to dispute the $489 charge", "request_dispute"),
+        ("Please do not open a dispute for the $489 charge", "request_dispute"),
+        ("Don't connect me to an agent", "escalate_to_agent"),
+        ("I don't want an agent", "escalate_to_agent"),
+    ],
+)
+async def test_explicit_refusal_blocks_guided_and_provider_actions(message, tool, mock_reads):
+    session = SessionState()
+    if tool == "request_dispute":
+        session = SessionState(workflow_id="credit_cards", active_account_id="CC-4519")
+    assert refuses_action(message)
+    assert parse(session, message)[0] == "help"
+    assert "proposal" not in await ask(session, message)
+    args = {} if tool == "escalate_to_agent" else {"raw_amount_text": message, "currency": "USD"}
+    assert "proposal" not in await handle(session, tool, args, message)
+
+
+@pytest.mark.parametrize(
+    "currency", ["Canadian dollars", "Australian dollars", "New Zealand dollars", "pesos", "MXN"]
+)
+async def test_non_us_dollar_phrases_never_create_a_usd_proposal(currency, mock_reads):
+    message = f"I want to prepay $1,500 {currency} to reduce term"
+    result = await ask(SessionState(), message)
+    assert result["currency"] == "awaiting_usd"
+    assert "proposal" not in result and "calculation" not in result
+
+
+@pytest.mark.parametrize("message", ["Are there any penalties?", "What is the prepayment penalty?"])
+async def test_penalty_question_reads_early_payoff_policy(message, mock_reads):
+    result = await ask(SessionState(), message)
+    assert result["calculation"]["kind"] == "eligibility"
+    assert "no early payoff penalty" in result["text"]
+    mock_reads.add("policies")
+    result = await ask(SessionState(), message)
+    assert result["calculation"]["missing_fields"] and "no early payoff penalty" not in result["text"]
+
+
+def test_late_penalty_is_not_a_payoff_question():
+    assert parse(SessionState(), "Is there a penalty for a late payment?")[0] != "early_payoff"
+
+
 async def test_unknown_presentation_renders_rows(monkeypatch, mock_reads):
     from app.platform_core.tool_registry import PACKS
     from app.platform_core.workflow_pack import WorkflowPack
@@ -303,6 +349,7 @@ async def test_negated_reads_idiomatic_word_amounts_and_zero_apr_floor(mock_read
     assert scheduled_payment(5, "0.00", 12) == 1
 
     loan_session = SessionState()
+    assert not refuses_action("I don't understand why my EMI went up")
     assert (await ask(loan_session, "I don't understand why my EMI went up"))["calculation"][
         "kind"
     ] == "payment_change"
@@ -316,6 +363,7 @@ async def test_negated_reads_idiomatic_word_amounts_and_zero_apr_floor(mock_read
         "I don't recognize the $489 Apex Cloud Digital charge",
         "I never authorized the $489 charge",
     ):
+        assert not refuses_action(phrase)
         res = await ask(card_session, phrase)
         assert res["calculation"]["kind"] == "transaction_review" and "proposal" not in res
 

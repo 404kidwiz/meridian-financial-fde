@@ -174,6 +174,7 @@ export function reducer(state: Store, update: Update): Store {
       turn.provisional = false;
       turn.status = undefined;
       turn.warning = !!e.grounding_warning;
+      turn.textOnly = turn.voice && e.text_only === true;
       if (
         (e.text_mode === "Degraded" || e.text_mode === "Live") &&
         state.session

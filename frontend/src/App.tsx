@@ -57,7 +57,14 @@ function App() {
   const active = useRef("");
   const accountVersion = useRef(0);
   const request = useRef<AbortController | null>(null);
-  const voice = useVoice(s, dispatch);
+  const voice = useVoice(s, dispatch, expireSession);
+  function expireSession() {
+    active.current = "";
+    request.current?.abort();
+    voice.end();
+    setExpired(true);
+    setError("The demo session ended. Start a new session to continue.");
+  }
   const latest = turns.at(-1);
   const load = async (session: Session) => {
     const version = ++accountVersion.current;
@@ -72,12 +79,14 @@ function App() {
         version === accountVersion.current
       )
         setSnapshot(result);
-    } catch {
+    } catch (e) {
       if (
-        active.current === session.session_id &&
-        version === accountVersion.current
+        active.current !== session.session_id ||
+        version !== accountVersion.current
       )
-        setAccountError("We couldn’t load your account.");
+        return;
+      if (e instanceof ApiError && e.status === 401) expireSession();
+      else setAccountError("We couldn’t load your account.");
     }
   };
   const ask = async (message: string, session = s) => {
@@ -113,10 +122,12 @@ function App() {
           message: "The lookup ended before we could verify the result.",
         });
     } catch (e) {
-      if (e instanceof ApiError && e.status === 401) {
-        setExpired(true);
-        setError("The demo session ended. Start a new session to continue.");
-      }
+      if (
+        !controller.signal.aborted &&
+        e instanceof ApiError &&
+        e.status === 401
+      )
+        expireSession();
       if (!controller.signal.aborted)
         dispatch({
           type: "network",
@@ -167,7 +178,10 @@ function App() {
       void load(session);
       if (message) void ask(message, session);
     } catch (e) {
-      if (e instanceof ApiError && e.status === 401) setExpired(true);
+      if (s && e instanceof ApiError && e.status === 401) {
+        expireSession();
+        return;
+      }
       setError(
         e instanceof ApiError
           ? e.message
@@ -204,7 +218,8 @@ function App() {
     if (voice.state === "unavailable" && latest?.voice && !latest.final)
       dispatch({ type: "stop" });
   }, [voice.state]);
-  if (!s)
+  // Do not leave a stale call, request review or OTP form actionable after expiry.
+  if (!s || expired)
     return (
       <main className="startup">
         <SyntheticBanner />
@@ -213,7 +228,17 @@ function App() {
           {error ? (
             <>
               <p role="alert">{error}</p>
-              <Chip onClick={() => void switchSession(defaultView)}>Retry</Chip>
+              <Chip
+                onClick={() =>
+                  void switchSession(
+                    s
+                      ? { customer: s.customer_id, workflow: s.workflow_id }
+                      : defaultView,
+                  )
+                }
+              >
+                {s ? "Start a new session" : "Retry"}
+              </Chip>
             </>
           ) : (
             <Skeleton />
@@ -228,7 +253,7 @@ function App() {
       if (message) void ask(message);
       return;
     }
-    if (customer !== s.customer_id && (voice.active || pending(action)))
+    if (voice.active || pending(action))
       setConfirm({ customer, workflow, message });
     else void switchSession({ customer, workflow, message });
   };
@@ -396,22 +421,26 @@ function App() {
             <div className="confirmation actions" role="alert">
               {confirm.reset
                 ? "Reset demo data and clear this conversation?"
-                : "Switching customer ends the call and clears this conversation."}
+                : confirm.customer === s.customer_id
+                  ? "Switching products ends any call and cancels any unconfirmed request."
+                  : "Switching customers ends any call, cancels unconfirmed requests and clears this conversation."}
               <Chip onClick={() => setConfirm(undefined)}>Cancel</Chip>
               <button
                 className="btn"
                 onClick={() => void switchSession(confirm)}
               >
-                {confirm.reset ? "Confirm reset" : "Switch customer"}
+                {confirm.reset
+                  ? "Confirm reset"
+                  : confirm.customer === s.customer_id
+                    ? "Switch product"
+                    : "Switch customer"}
               </button>
             </div>
           )}
           {error && (
             <div role="alert" className="inline-note red">
               {error}
-              <Chip onClick={() => void switchSession(defaultView)}>
-                {expired ? "Start a new session" : "Retry"}
-              </Chip>
+              <Chip onClick={() => void switchSession(defaultView)}>Retry</Chip>
             </div>
           )}
           <div className="canvas">
@@ -444,6 +473,7 @@ function App() {
                 session={s}
                 turns={turns}
                 history={history}
+                receipt={currentReceipt}
                 send={ask}
                 disabled={!!review || busy}
               />

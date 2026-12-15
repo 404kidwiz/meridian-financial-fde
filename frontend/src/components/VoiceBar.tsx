@@ -33,6 +33,7 @@ const names: Record<VoiceState, string> = {
 export function useVoice(
   session: Session | undefined,
   dispatch: Dispatch<Parameters<typeof reducer>[1]>,
+  onSessionExpired: () => void,
 ) {
   const [state, setState] = useState<VoiceState>("idle");
   const [reason, setReason] = useState<string>();
@@ -56,6 +57,9 @@ export function useVoice(
     const connection = new VoiceClient({
       sessionId,
       token: session.token,
+      onSessionExpired: () => {
+        if (client.current === connection) onSessionExpired();
+      },
       onEvent: (event) => {
         if (client.current === connection)
           dispatch({ type: "event", sessionId, event: event as WireEvent });
@@ -173,10 +177,8 @@ export function VoiceBar({
   const guidedWelcome = !voice.available && !!startGuide;
   const recovering = state === "reconnecting" || delayed;
   const typeInstead = () => {
-    if (voice.active) {
-      voice.end();
-      onStop();
-    }
+    voice.end();
+    if (voice.active) onStop();
     document.getElementById("message-meridian")?.focus();
   };
   const timer = [Math.floor(seconds / 60), seconds % 60]

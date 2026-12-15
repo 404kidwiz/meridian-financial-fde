@@ -1,0 +1,148 @@
+"""Public demo budgets are opt-in, process-wide and independent of session identity."""
+
+import asyncio
+from contextlib import ExitStack, asynccontextmanager, contextmanager
+from types import SimpleNamespace
+from unittest.mock import AsyncMock
+
+import pytest
+from fastapi.testclient import TestClient
+
+from app.config import settings
+from app.main import app
+from app.platform_core import llm_client, orchestrator, preview_limits as limits
+from app.platform_core.state_store import SessionState
+from app.voice import gemini_live
+
+
+@pytest.fixture(autouse=True)
+def preview(monkeypatch):
+    monkeypatch.setattr(settings, "preview_limits", True)
+    monkeypatch.setattr(limits, "voice", limits.HourlyLimit(20))
+    monkeypatch.setattr(limits, "text", limits.HourlyLimit(120))
+
+
+def test_window_moves_and_disabled_mode_bypasses_usage(monkeypatch):
+    now = 10
+    monkeypatch.setattr(limits, "monotonic", lambda: now)
+    assert limits.voice.allow()
+    now += 1
+    assert all(limits.voice.allow() for _ in range(19))
+    assert not limits.voice.allow()
+    assert all(limits.text.allow() for _ in range(120))
+    assert not limits.text.allow()
+    now = 3610
+    assert limits.voice.allow() and not limits.voice.allow()
+    assert not limits.text.allow()
+    monkeypatch.setattr(settings, "preview_limits", False)
+    assert limits.voice.allow() and limits.text.allow()
+    assert len(limits.voice.starts) == 20 and len(limits.text.starts) == 120
+
+
+async def test_exhausted_text_budget_uses_verified_guided_path(client, monkeypatch):
+    create = AsyncMock()
+    sdk = SimpleNamespace(chat=SimpleNamespace(completions=SimpleNamespace(create=create)))
+    monkeypatch.setattr(llm_client, "client", sdk)
+    monkeypatch.setattr(settings, "openrouter_api_key", "offline")
+    monkeypatch.setattr(limits, "text", limits.HourlyLimit(0))
+    for _ in range(2):
+        s = SessionState()
+        turn = await orchestrator.begin_turn(s)
+        events = await orchestrator.execute(s, turn, "What was my last payment?")
+        assert events[-1]["text_mode"] == "Degraded"
+        assert any(e["type"] == "calculation" for e in events)
+        assert "789.19" in str(events)
+        assert not s.pending_action_id
+    create.assert_not_awaited()
+
+
+@pytest.fixture
+def voice_client(monkeypatch):
+    monkeypatch.setattr(settings, "gemini_api_key", "offline")
+
+    class Live:
+        async def send(self, command):
+            pass
+
+        async def messages(self):
+            await asyncio.Event().wait()
+            yield
+
+    @asynccontextmanager
+    async def connect(*_):
+        yield Live()
+
+    monkeypatch.setattr(gemini_live, "connect", connect)
+    with TestClient(app) as client:
+        yield client
+
+
+@contextmanager
+def open_call(client):
+    s = client.post("/api/auth/session", json={}).json()
+    with client.websocket_connect(
+        "/ws/voice/" + s["session_id"], headers={"origin": "http://localhost:5173"}
+    ) as ws:
+        ws.send_json({"type": "authenticate", "token": s["token"]})
+        yield ws
+
+
+def test_concurrent_capacity_rejection_does_not_consume_another_provider_start(voice_client):
+    with ExitStack() as stack:
+        sockets = []
+        for _ in range(4):
+            ws = stack.enter_context(open_call(voice_client))
+            sockets.append(ws)
+            assert ws.receive_json()["type"] == "ready"
+        with open_call(voice_client) as busy:
+            assert "busy" in busy.receive_json()["message"]
+            assert busy.receive()["code"] == 4429
+        assert len(limits.voice.starts) == 4
+        for ws in sockets:
+            ws.send_json({"type": "stop"})
+            assert ws.receive()["code"] == 1000
+    with open_call(voice_client) as next_call:
+        assert next_call.receive_json()["type"] == "ready"
+        next_call.send_json({"type": "stop"})
+        assert next_call.receive()["code"] == 1000
+
+
+def test_new_session_cannot_bypass_hourly_limit(voice_client, monkeypatch):
+    monkeypatch.setattr(limits, "voice", limits.HourlyLimit(1))
+    with open_call(voice_client) as first:
+        assert first.receive_json()["type"] == "ready"
+        first.send_json({"type": "stop"})
+        assert first.receive()["code"] == 1000
+    with open_call(voice_client) as second:
+        event = second.receive_json()
+        assert event["scope"] == "connection" and not event["retryable"]
+        assert "hourly" in event["message"]
+        assert second.receive()["code"] == 1000
+
+
+def test_time_limit_closes_socket_and_releases_slot(voice_client, monkeypatch):
+    monkeypatch.setattr(limits, "MAX_CALL_SECONDS", 0.1)
+    with open_call(voice_client) as ws:
+        assert ws.receive_json()["type"] == "ready"
+        assert "time limit" in ws.receive_json()["message"]
+        assert ws.receive()["code"] == 4429
+    assert limits._active == 0
+
+
+def test_reconnect_cannot_bypass_voice_budget(voice_client, monkeypatch):
+    monkeypatch.setattr(limits, "voice", limits.HourlyLimit(1))
+    attempts = []
+
+    @asynccontextmanager
+    async def failing(*_):
+        attempts.append(True)
+        raise OSError("simulated network loss")
+        yield
+
+    monkeypatch.setattr(gemini_live, "connect", failing)
+    with open_call(voice_client) as ws:
+        assert ws.receive_json()["phase"] == "reconnecting"
+        event = ws.receive_json()
+        assert event["scope"] == "connection" and "hourly" in event["message"]
+        assert ws.receive()["code"] == 1000
+    assert len(attempts) == 1

@@ -74,6 +74,7 @@ export type WireEvent = {
   message?: string;
   trace_id?: string;
   grounding_warning?: boolean;
+  text_only?: boolean;
   text_mode?: string;
   review_action_id?: string;
   pending_action_id?: string | null;

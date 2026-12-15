@@ -5,7 +5,7 @@ import json
 from openai import AsyncOpenAI
 from app.config import settings
 from app.platform_core.telemetry import redact
-from app.platform_core import tool_registry as registry
+from app.platform_core import preview_limits, tool_registry as registry
 
 client: AsyncOpenAI | None = None
 
@@ -43,6 +43,9 @@ async def plan(s, message):
         "Combine the payment explanation and comparison for a compound question. "
         "Resolve follow-ups against this trusted simulation: " + json.dumps(s.last_scenario)
     )
+    if not preview_limits.text.allow():
+        # The orchestrator keeps its deterministic selection and marks Degraded.
+        raise RuntimeError("Preview text limit reached")
     async with asyncio.timeout(7):
         stream = await client.chat.completions.create(
             model=settings.openrouter_model,

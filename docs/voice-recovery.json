@@ -1,0 +1,2655 @@
+{
+  "date_local": "2026-12-14",
+  "revision": "meridian-demo-00006-kit",
+  "digest": "sha256:d112c43293a7a01be0fd15d6a914df8b3312f1b49312769347cb3aaabdd956b7",
+  "browseros_neo": {
+    "scope": "Cumulative per call at first and second completion, 24 kHz scheduled buffers from synthesized speech, gaps over 50ms inside each answer, no hardware capture",
+    "metrics": {
+      "exFault": {
+        "frames": 14,
+        "seconds": 5.68,
+        "nonzero": 14,
+        "pauses": [],
+        "state": "running",
+        "rate": 48000
+      },
+      "changeFault": {
+        "frames": 36,
+        "seconds": 13.66,
+        "nonzero": 35,
+        "pauses": [],
+        "state": "running",
+        "rate": 48000
+      },
+      "usualexplain": {
+        "frames": 15,
+        "seconds": 5.68,
+        "nonzero": 15,
+        "pauses": [],
+        "state": "running",
+        "rate": 48000
+      },
+      "usualchange": {
+        "frames": 29,
+        "seconds": 10.9,
+        "nonzero": 28,
+        "pauses": [],
+        "state": "running",
+        "rate": 48000
+      },
+      "previewexplain": {
+        "frames": 18,
+        "seconds": 5.65,
+        "nonzero": 17,
+        "pauses": [],
+        "state": "running",
+        "rate": 48000
+      },
+      "previewchange": {
+        "frames": 37,
+        "seconds": 12.57,
+        "nonzero": 35,
+        "pauses": [],
+        "state": "running",
+        "rate": 48000
+      }
+    }
+  },
+  "simulated_close": {
+    "watchdog_ms": 40,
+    "delay_ms": [
+      0,
+      500,
+      10000
+    ],
+    "before_flush_ms": [
+      41,
+      543,
+      10044
+    ],
+    "after_flush_ms": [
+      42,
+      41,
+      44
+    ]
+  },
+  "regions": {
+    "us-west1": [
+      {
+        "operator": false,
+        "traces": 403,
+        "capabilities": {
+          "text": "Live",
+          "voice": "Live"
+        }
+      },
+      {
+        "setup_ms": 530
+      },
+      {
+        "trial": "explain",
+        "checks": 2,
+        "cards": [
+          "payment_change"
+        ],
+        "card_generations": [
+          1
+        ],
+        "pcm_bytes": 292320,
+        "interrupted": false,
+        "evidence_ms": 3284,
+        "first_pcm_ms": 4333,
+        "grounding_warning": false,
+        "voice_ms": {
+          "endpoint_to_tool": 2452.9,
+          "transcript_wait": 0.01,
+          "dispatch": 26.74,
+          "endpoint_to_pcm": 3416.34,
+          "result_to_pcm": 931.48
+        },
+        "signal": true,
+        "refreshed": false,
+        "generation": 1,
+        "audio_generation": 1,
+        "pass": true
+      },
+      {
+        "trial": "compare",
+        "checks": 2,
+        "cards": [
+          "scenario_comparison"
+        ],
+        "card_generations": [
+          2
+        ],
+        "pcm_bytes": 235680,
+        "interrupted": false,
+        "evidence_ms": 1809,
+        "correct_amount": true,
+        "correct_strategy": true,
+        "correct_savings": true,
+        "first_pcm_ms": 2415,
+        "grounding_warning": false,
+        "voice_ms": {
+          "endpoint_to_tool": 534.73,
+          "transcript_wait": 0.25,
+          "dispatch": 33.7,
+          "endpoint_to_pcm": 1552.59,
+          "result_to_pcm": 982.71
+        },
+        "signal": true,
+        "refreshed": false,
+        "generation": 2,
+        "audio_generation": 2,
+        "pass": true
+      },
+      {
+        "trial": "change",
+        "checks": 2,
+        "cards": [
+          "scenario_comparison"
+        ],
+        "card_generations": [
+          3
+        ],
+        "pcm_bytes": 220800,
+        "interrupted": false,
+        "evidence_ms": 1700,
+        "correct_followup": true,
+        "correct_strategy": true,
+        "correct_savings": true,
+        "first_pcm_ms": 1707,
+        "grounding_warning": false,
+        "voice_ms": {
+          "endpoint_to_tool": 520.74,
+          "transcript_wait": 0.13,
+          "dispatch": 67.3,
+          "endpoint_to_pcm": 926.82,
+          "result_to_pcm": 337.54
+        },
+        "signal": true,
+        "refreshed": false,
+        "generation": 3,
+        "audio_generation": 3,
+        "pass": true
+      }
+    ],
+    "us-east4": [
+      {
+        "operator": false,
+        "traces": 403,
+        "capabilities": {
+          "text": "Live",
+          "voice": "Live"
+        }
+      },
+      {
+        "setup_ms": 528
+      },
+      {
+        "trial": "explain",
+        "checks": 2,
+        "cards": [
+          "payment_change"
+        ],
+        "card_generations": [
+          1
+        ],
+        "pcm_bytes": 301920,
+        "interrupted": false,
+        "evidence_ms": 5909,
+        "first_pcm_ms": 6959,
+        "grounding_warning": false,
+        "voice_ms": {
+          "endpoint_to_tool": 4642.71,
+          "transcript_wait": 0.0,
+          "dispatch": 455.93,
+          "endpoint_to_pcm": 6161.79,
+          "result_to_pcm": 1059.16
+        },
+        "signal": true,
+        "refreshed": false,
+        "generation": 1,
+        "audio_generation": 1,
+        "pass": true
+      },
+      {
+        "trial": "compare",
+        "checks": 2,
+        "cards": [
+          "scenario_comparison"
+        ],
+        "card_generations": [
+          2
+        ],
+        "pcm_bytes": 376320,
+        "interrupted": false,
+        "evidence_ms": 1806,
+        "correct_amount": true,
+        "correct_strategy": true,
+        "correct_savings": true,
+        "first_pcm_ms": 4429,
+        "grounding_warning": false,
+        "voice_ms": {
+          "endpoint_to_tool": 886.14,
+          "transcript_wait": 0.2,
+          "dispatch": 32.3,
+          "endpoint_to_pcm": 3236.5,
+          "result_to_pcm": 2316.86
+        },
+        "signal": true,
+        "refreshed": false,
+        "generation": 2,
+        "audio_generation": 2,
+        "pass": true
+      },
+      {
+        "trial": "change",
+        "checks": 2,
+        "cards": [
+          "scenario_comparison"
+        ],
+        "card_generations": [
+          3
+        ],
+        "pcm_bytes": 342240,
+        "interrupted": false,
+        "evidence_ms": 1690,
+        "correct_followup": true,
+        "correct_strategy": true,
+        "correct_savings": true,
+        "first_pcm_ms": 1690,
+        "grounding_warning": false,
+        "voice_ms": {
+          "endpoint_to_tool": 558.61,
+          "transcript_wait": 0.09,
+          "dispatch": 24.43,
+          "endpoint_to_pcm": 885.82,
+          "result_to_pcm": 301.81
+        },
+        "signal": true,
+        "refreshed": false,
+        "generation": 3,
+        "audio_generation": 3,
+        "pass": true
+      }
+    ]
+  },
+  "endurance": {
+    "before_first": [
+      {
+        "type": "fixtures",
+        "synthetic_count": 10,
+        "time": "2026-12-15T01:27:34+00:00"
+      },
+      {
+        "type": "connected",
+        "time": "2026-12-15T01:27:35+00:00",
+        "setup_ms": 495,
+        "rounds": 3,
+        "cadence_s": 21
+      },
+      {
+        "round": 1,
+        "index": 1,
+        "start_ms": 0,
+        "end_ms": 10400,
+        "trial": "explain",
+        "checks": 2,
+        "cards": [
+          "payment_change"
+        ],
+        "card_generations": [
+          1
+        ],
+        "pcm_bytes": 306720,
+        "interrupted": false,
+        "evidence_ms": 1034,
+        "first_pcm_ms": 2036,
+        "grounding_warning": false,
+        "voice_ms": {
+          "endpoint_to_tool": 553.71,
+          "transcript_wait": 0.0,
+          "dispatch": 72.99,
+          "endpoint_to_pcm": 1631.29,
+          "result_to_pcm": 998.15
+        },
+        "signal": true,
+        "refreshed": false,
+        "generation": 1,
+        "audio_generation": 1,
+        "pass": true
+      },
+      {
+        "round": 1,
+        "index": 2,
+        "start_ms": 21023,
+        "end_ms": 37212,
+        "trial": "compare",
+        "checks": 2,
+        "cards": [
+          "scenario_comparison"
+        ],
+        "card_generations": [
+          2
+        ],
+        "pcm_bytes": 347520,
+        "interrupted": false,
+        "evidence_ms": 2294,
+        "correct_amount": true,
+        "correct_strategy": true,
+        "correct_savings": true,
+        "first_pcm_ms": 5398,
+        "grounding_warning": false,
+        "voice_ms": {
+          "endpoint_to_tool": 1858.06,
+          "transcript_wait": 0.16,
+          "dispatch": 33.36,
+          "endpoint_to_pcm": 4996.57,
+          "result_to_pcm": 3103.82
+        },
+        "signal": true,
+        "refreshed": false,
+        "generation": 2,
+        "audio_generation": 2,
+        "pass": true
+      },
+      {
+        "round": 1,
+        "index": 3,
+        "start_ms": 42013,
+        "end_ms": 52367,
+        "trial": "change",
+        "checks": 2,
+        "cards": [
+          "scenario_comparison"
+        ],
+        "card_generations": [
+          3
+        ],
+        "pcm_bytes": 308640,
+        "interrupted": false,
+        "evidence_ms": 1625,
+        "correct_followup": true,
+        "correct_strategy": true,
+        "correct_savings": true,
+        "first_pcm_ms": 2122,
+        "grounding_warning": false,
+        "voice_ms": {
+          "endpoint_to_tool": 1169.15,
+          "transcript_wait": 0.16,
+          "dispatch": 28.94,
+          "endpoint_to_pcm": 1695.05,
+          "result_to_pcm": 495.97
+        },
+        "signal": true,
+        "refreshed": false,
+        "generation": 3,
+        "audio_generation": 3,
+        "pass": true
+      },
+      {
+        "round": 1,
+        "index": 4,
+        "start_ms": 63008,
+        "end_ms": 70167,
+        "trial": "latest",
+        "checks": 2,
+        "cards": [
+          "result"
+        ],
+        "card_generations": [
+          4
+        ],
+        "pcm_bytes": 192480,
+        "interrupted": false,
+        "evidence_ms": 1163,
+        "first_pcm_ms": 1764,
+        "grounding_warning": false,
+        "voice_ms": {
+          "endpoint_to_tool": 758.72,
+          "transcript_wait": 0.01,
+          "dispatch": 1.05,
+          "endpoint_to_pcm": 1360.79,
+          "result_to_pcm": 600.13
+        },
+        "signal": true,
+        "refreshed": false,
+        "generation": 4,
+        "audio_generation": 4,
+        "pass": true
+      },
+      {
+        "round": 1,
+        "index": 5,
+        "start_ms": 84009,
+        "end_ms": 94284,
+        "trial": "history",
+        "checks": 2,
+        "cards": [
+          "failed_payments"
+        ],
+        "card_generations": [
+          5
+        ],
+        "pcm_bytes": 249600,
+        "interrupted": false,
+        "evidence_ms": 1137,
+        "first_pcm_ms": 1561,
+        "grounding_warning": false,
+        "voice_ms": {
+          "endpoint_to_tool": 705.25,
+          "transcript_wait": 0.0,
+          "dispatch": 29.85,
+          "endpoint_to_pcm": 1158.69,
+          "result_to_pcm": 423.07
+        },
+        "signal": true,
+        "refreshed": false,
+        "generation": 5,
+        "audio_generation": 5,
+        "pass": true
+      },
+      {
+        "round": 1,
+        "index": 6,
+        "start_ms": 105009,
+        "end_ms": 122070,
+        "trial": "interrupt",
+        "checks": 2,
+        "cards": [
+          "eligibility"
+        ],
+        "card_generations": [
+          8
+        ],
+        "pcm_bytes": 228000,
+        "interrupted": true,
+        "replacement_sent": true,
+        "source": "speech",
+        "replacement_to_flush_ms": 43,
+        "evidence_ms": 1710,
+        "first_pcm_ms": 2291,
+        "grounding_warning": false,
+        "voice_ms": {
+          "endpoint_to_tool": 884.43,
+          "transcript_wait": 83.24,
+          "dispatch": 319.05,
+          "endpoint_to_pcm": 1868.07,
+          "result_to_pcm": 580.06
+        },
+        "signal": true,
+        "refreshed": false,
+        "generation": 8,
+        "audio_generation": 8,
+        "pass": true
+      },
+      {
+        "round": 1,
+        "index": 7,
+        "start_ms": 126016,
+        "end_ms": 139954,
+        "trial": "payoff",
+        "checks": 2,
+        "cards": [
+          "eligibility"
+        ],
+        "card_generations": [
+          9
+        ],
+        "pcm_bytes": 221280,
+        "interrupted": false,
+        "evidence_ms": 1485,
+        "first_pcm_ms": 6711,
+        "grounding_warning": false,
+        "voice_ms": {
+          "endpoint_to_tool": 1026.92,
+          "transcript_wait": 0.0,
+          "dispatch": 49.63,
+          "endpoint_to_pcm": 6301.61
+        },
+        "signal": true,
+        "refreshed": true,
+        "generation": 9,
+        "audio_generation": 9,
+        "pass": true
+      },
+      {
+        "round": 1,
+        "index": 8,
+        "start_ms": 147015,
+        "end_ms": 156671,
+        "trial": "shorter",
+        "checks": 2,
+        "cards": [
+          "scenario_comparison"
+        ],
+        "card_generations": [
+          10
+        ],
+        "pcm_bytes": 188160,
+        "interrupted": false,
+        "evidence_ms": 1577,
+        "correct_amount": true,
+        "correct_strategy": true,
+        "correct_savings": true,
+        "first_pcm_ms": 2086,
+        "grounding_warning": false,
+        "voice_ms": {
+          "endpoint_to_tool": 1149.36,
+          "transcript_wait": 0.07,
+          "dispatch": 25.53,
+          "endpoint_to_pcm": 1676.01,
+          "result_to_pcm": 500.37
+        },
+        "signal": true,
+        "refreshed": false,
+        "generation": 10,
+        "audio_generation": 10,
+        "pass": true
+      },
+      {
+        "round": 1,
+        "index": 9,
+        "start_ms": 168012,
+        "end_ms": 177733,
+        "trial": "fees",
+        "checks": 2,
+        "cards": [
+          "payment_change"
+        ],
+        "card_generations": [
+          11
+        ],
+        "pcm_bytes": 309120,
+        "interrupted": false,
+        "evidence_ms": 1240,
+        "first_pcm_ms": 1692,
+        "grounding_warning": false,
+        "voice_ms": {
+          "endpoint_to_tool": 800.48,
+          "transcript_wait": 0.0,
+          "dispatch": 37.81,
+          "endpoint_to_pcm": 1290.39,
+          "result_to_pcm": 451.56
+        },
+        "signal": true,
+        "refreshed": false,
+        "generation": 11,
+        "audio_generation": 11,
+        "pass": true
+      },
+      {
+        "round": 1,
+        "index": 10,
+        "start_ms": 189014,
+        "end_ms": 199131,
+        "trial": "currency",
+        "checks": 2,
+        "cards": [],
+        "card_generations": [],
+        "pcm_bytes": 213120,
+        "interrupted": false,
+        "first_pcm_ms": 2038,
+        "asked_usd": true,
+        "grounding_warning": false,
+        "voice_ms": {
+          "endpoint_to_tool": 1092.01,
+          "transcript_wait": 0.0,
+          "dispatch": 0.17,
+          "endpoint_to_pcm": 1616.97,
+          "result_to_pcm": 524.32
+        },
+        "signal": true,
+        "refreshed": false,
+        "generation": 12,
+        "audio_generation": 12,
+        "pass": true
+      },
+      {
+        "round": 2,
+        "index": 11,
+        "start_ms": 210011,
+        "end_ms": 219577,
+        "trial": "explain",
+        "checks": 2,
+        "cards": [
+          "payment_change"
+        ],
+        "card_generations": [
+          13
+        ],
+        "pcm_bytes": 261120,
+        "interrupted": false,
+        "evidence_ms": 1411,
+        "first_pcm_ms": 2426,
+        "grounding_warning": false,
+        "voice_ms": {
+          "endpoint_to_tool": 953.91,
+          "transcript_wait": 0.0,
+          "dispatch": 35.19,
+          "endpoint_to_pcm": 2003.89,
+          "result_to_pcm": 1013.99
+        },
+        "signal": true,
+        "refreshed": false,
+        "generation": 13,
+        "audio_generation": 13,
+        "pass": true
+      },
+      {
+        "round": 2,
+        "index": 12,
+        "start_ms": 231020,
+        "end_ms": 253338,
+        "trial": "compare",
+        "checks": 2,
+        "cards": [],
+        "card_generations": [],
+        "pcm_bytes": 0,
+        "interrupted": false,
+        "source": "controller",
+        "pass": false,
+        "error": "unexpected_interrupt"
+      },
+      {
+        "type": "summary",
+        "time": "2026-12-15T01:31:48+00:00",
+        "duration_ms": 253338,
+        "close_code": 1000,
+        "turns": 12,
+        "verified": 11,
+        "ready_events": 1,
+        "reconnects": 0,
+        "grounding_warnings": 0,
+        "text_fallbacks": 0,
+        "audio_count": 11,
+        "median_ms": 2086,
+        "p95_ms": 6711,
+        "within_1200": 0,
+        "cards": 10,
+        "within_3000": 10,
+        "flush_ms": [
+          43
+        ]
+      }
+    ],
+    "before_second": [
+      {
+        "type": "fixtures",
+        "synthetic_count": 10,
+        "time": "2026-12-15T01:32:28+00:00"
+      },
+      {
+        "type": "connected",
+        "time": "2026-12-15T01:32:29+00:00",
+        "setup_ms": 1437,
+        "rounds": 3,
+        "cadence_s": 21
+      },
+      {
+        "round": 1,
+        "index": 1,
+        "start_ms": 0,
+        "end_ms": 10528,
+        "trial": "explain",
+        "checks": 2,
+        "cards": [
+          "payment_change"
+        ],
+        "card_generations": [
+          1
+        ],
+        "pcm_bytes": 300960,
+        "interrupted": false,
+        "evidence_ms": 1280,
+        "first_pcm_ms": 2776,
+        "grounding_warning": false,
+        "voice_ms": {
+          "endpoint_to_tool": 840.07,
+          "transcript_wait": 0.0,
+          "dispatch": 36.92,
+          "endpoint_to_pcm": 2373.26,
+          "result_to_pcm": 1495.68
+        },
+        "signal": true,
+        "refreshed": false,
+        "generation": 1,
+        "audio_generation": 1,
+        "pass": true
+      },
+      {
+        "round": 1,
+        "index": 2,
+        "start_ms": 21009,
+        "end_ms": 47331,
+        "trial": "compare",
+        "checks": 2,
+        "cards": [
+          "scenario_comparison"
+        ],
+        "card_generations": [
+          2
+        ],
+        "pcm_bytes": 4320,
+        "interrupted": false,
+        "evidence_ms": 1999,
+        "correct_amount": true,
+        "correct_strategy": true,
+        "correct_savings": true,
+        "first_pcm_ms": 4407,
+        "source": "audio_stall",
+        "pass": false,
+        "error": "unexpected_interrupt"
+      },
+      {
+        "type": "gateway_recovery",
+        "after_index": 2,
+        "delay_ms": 1383
+      },
+      {
+        "round": 1,
+        "index": 3,
+        "start_ms": 50017,
+        "end_ms": 61399,
+        "trial": "change",
+        "checks": 2,
+        "cards": [
+          "scenario_comparison"
+        ],
+        "card_generations": [
+          4
+        ],
+        "pcm_bytes": 360480,
+        "interrupted": false,
+        "evidence_ms": 1527,
+        "correct_followup": true,
+        "correct_strategy": true,
+        "correct_savings": true,
+        "first_pcm_ms": 2026,
+        "grounding_warning": false,
+        "voice_ms": {
+          "endpoint_to_tool": 1067.49,
+          "transcript_wait": 0.04,
+          "dispatch": 35.31,
+          "endpoint_to_pcm": 1601.15,
+          "result_to_pcm": 497.7
+        },
+        "signal": true,
+        "refreshed": false,
+        "generation": 4,
+        "audio_generation": 4,
+        "pass": true
+      },
+      {
+        "round": 1,
+        "index": 4,
+        "start_ms": 63019,
+        "end_ms": 72390,
+        "trial": "latest",
+        "checks": 2,
+        "cards": [
+          "result"
+        ],
+        "card_generations": [
+          5
+        ],
+        "pcm_bytes": 305280,
+        "interrupted": false,
+        "evidence_ms": 1268,
+        "first_pcm_ms": 1745,
+        "grounding_warning": false,
+        "voice_ms": {
+          "endpoint_to_tool": 862.88,
+          "transcript_wait": 0.01,
+          "dispatch": 0.54,
+          "endpoint_to_pcm": 1339.69,
+          "result_to_pcm": 475.57
+        },
+        "signal": true,
+        "refreshed": false,
+        "generation": 5,
+        "audio_generation": 5,
+        "pass": true
+      },
+      {
+        "round": 1,
+        "index": 5,
+        "start_ms": 84011,
+        "end_ms": 94327,
+        "trial": "history",
+        "checks": 2,
+        "cards": [
+          "failed_payments"
+        ],
+        "card_generations": [
+          6
+        ],
+        "pcm_bytes": 243840,
+        "interrupted": false,
+        "evidence_ms": 1193,
+        "first_pcm_ms": 2191,
+        "grounding_warning": false,
+        "voice_ms": {
+          "endpoint_to_tool": 725.0,
+          "transcript_wait": 0.0,
+          "dispatch": 64.63,
+          "endpoint_to_pcm": 1788.7,
+          "result_to_pcm": 998.04
+        },
+        "signal": true,
+        "refreshed": false,
+        "generation": 6,
+        "audio_generation": 6,
+        "pass": true
+      },
+      {
+        "round": 1,
+        "index": 6,
+        "start_ms": 105016,
+        "end_ms": 118448,
+        "trial": "interrupt",
+        "checks": 2,
+        "cards": [
+          "eligibility"
+        ],
+        "card_generations": [
+          9
+        ],
+        "pcm_bytes": 202560,
+        "interrupted": true,
+        "replacement_sent": true,
+        "source": "speech",
+        "replacement_to_flush_ms": 45,
+        "evidence_ms": 1741,
+        "first_pcm_ms": 2851,
+        "grounding_warning": false,
+        "voice_ms": {
+          "endpoint_to_tool": 872.86,
+          "transcript_wait": 107.06,
+          "dispatch": 335.72,
+          "endpoint_to_pcm": 2424.98,
+          "result_to_pcm": 1108.49
+        },
+        "signal": true,
+        "refreshed": false,
+        "generation": 9,
+        "audio_generation": 9,
+        "pass": true
+      },
+      {
+        "round": 1,
+        "index": 7,
+        "start_ms": 126013,
+        "end_ms": 133640,
+        "trial": "payoff",
+        "checks": 2,
+        "cards": [
+          "eligibility"
+        ],
+        "card_generations": [
+          10
+        ],
+        "pcm_bytes": 138240,
+        "interrupted": false,
+        "evidence_ms": 1516,
+        "first_pcm_ms": 2052,
+        "grounding_warning": false,
+        "voice_ms": {
+          "endpoint_to_tool": 1070.38,
+          "transcript_wait": 0.0,
+          "dispatch": 43.61,
+          "endpoint_to_pcm": 1649.52,
+          "result_to_pcm": 534.97
+        },
+        "signal": true,
+        "refreshed": false,
+        "generation": 10,
+        "audio_generation": 10,
+        "pass": true
+      },
+      {
+        "round": 1,
+        "index": 8,
+        "start_ms": 147002,
+        "end_ms": 156712,
+        "trial": "shorter",
+        "checks": 2,
+        "cards": [
+          "scenario_comparison"
+        ],
+        "card_generations": [
+          11
+        ],
+        "pcm_bytes": 185280,
+        "interrupted": false,
+        "evidence_ms": 1674,
+        "correct_amount": true,
+        "correct_strategy": true,
+        "correct_savings": true,
+        "first_pcm_ms": 2226,
+        "grounding_warning": false,
+        "voice_ms": {
+          "endpoint_to_tool": 1206.85,
+          "transcript_wait": 0.11,
+          "dispatch": 64.85,
+          "endpoint_to_pcm": 1824.16,
+          "result_to_pcm": 551.3
+        },
+        "signal": true,
+        "refreshed": false,
+        "generation": 11,
+        "audio_generation": 11,
+        "pass": true
+      },
+      {
+        "round": 1,
+        "index": 9,
+        "start_ms": 168012,
+        "end_ms": 180299,
+        "trial": "fees",
+        "checks": 2,
+        "cards": [
+          "payment_change"
+        ],
+        "card_generations": [
+          12
+        ],
+        "pcm_bytes": 399360,
+        "interrupted": false,
+        "evidence_ms": 1265,
+        "first_pcm_ms": 2264,
+        "grounding_warning": false,
+        "voice_ms": {
+          "endpoint_to_tool": 809.99,
+          "transcript_wait": 0.0,
+          "dispatch": 51.97,
+          "endpoint_to_pcm": 1858.64,
+          "result_to_pcm": 996.07
+        },
+        "signal": true,
+        "refreshed": false,
+        "generation": 12,
+        "audio_generation": 12,
+        "pass": true
+      },
+      {
+        "round": 1,
+        "index": 10,
+        "start_ms": 189021,
+        "end_ms": 199174,
+        "trial": "currency",
+        "checks": 2,
+        "cards": [],
+        "card_generations": [],
+        "pcm_bytes": 216960,
+        "interrupted": false,
+        "first_pcm_ms": 2077,
+        "asked_usd": true,
+        "grounding_warning": false,
+        "voice_ms": {
+          "endpoint_to_tool": 1125.07,
+          "transcript_wait": 0.01,
+          "dispatch": 0.74,
+          "endpoint_to_pcm": 1651.28,
+          "result_to_pcm": 524.0
+        },
+        "signal": true,
+        "refreshed": false,
+        "generation": 13,
+        "audio_generation": 13,
+        "pass": true
+      },
+      {
+        "round": 2,
+        "index": 11,
+        "start_ms": 210016,
+        "end_ms": 223464,
+        "trial": "explain",
+        "checks": 2,
+        "cards": [
+          "payment_change"
+        ],
+        "card_generations": [
+          14
+        ],
+        "pcm_bytes": 468480,
+        "interrupted": false,
+        "evidence_ms": 1019,
+        "first_pcm_ms": 1941,
+        "grounding_warning": false,
+        "voice_ms": {
+          "endpoint_to_tool": 565.76,
+          "transcript_wait": 0.0,
+          "dispatch": 30.74,
+          "endpoint_to_pcm": 1517.31,
+          "result_to_pcm": 920.2
+        },
+        "signal": true,
+        "refreshed": false,
+        "generation": 14,
+        "audio_generation": 14,
+        "pass": true
+      },
+      {
+        "round": 2,
+        "index": 12,
+        "start_ms": 231005,
+        "end_ms": 245314,
+        "trial": "compare",
+        "checks": 2,
+        "cards": [
+          "scenario_comparison"
+        ],
+        "card_generations": [
+          15
+        ],
+        "pcm_bytes": 388800,
+        "interrupted": false,
+        "evidence_ms": 1533,
+        "correct_amount": true,
+        "correct_strategy": true,
+        "correct_savings": true,
+        "first_pcm_ms": 2543,
+        "grounding_warning": false,
+        "voice_ms": {
+          "endpoint_to_tool": 1087.53,
+          "transcript_wait": 0.08,
+          "dispatch": 41.81,
+          "endpoint_to_pcm": 2138.26,
+          "result_to_pcm": 1007.73
+        },
+        "signal": true,
+        "refreshed": false,
+        "generation": 15,
+        "audio_generation": 15,
+        "pass": true
+      },
+      {
+        "round": 2,
+        "index": 13,
+        "start_ms": 252016,
+        "end_ms": 264183,
+        "trial": "change",
+        "checks": 2,
+        "cards": [
+          "scenario_comparison"
+        ],
+        "card_generations": [
+          16
+        ],
+        "pcm_bytes": 365760,
+        "interrupted": false,
+        "evidence_ms": 1928,
+        "correct_followup": true,
+        "correct_strategy": true,
+        "correct_savings": true,
+        "first_pcm_ms": 2912,
+        "grounding_warning": false,
+        "voice_ms": {
+          "endpoint_to_tool": 1437.42,
+          "transcript_wait": 0.05,
+          "dispatch": 69.61,
+          "endpoint_to_pcm": 2489.79,
+          "result_to_pcm": 982.16
+        },
+        "signal": true,
+        "refreshed": false,
+        "generation": 16,
+        "audio_generation": 16,
+        "pass": true
+      },
+      {
+        "round": 2,
+        "index": 14,
+        "start_ms": 273004,
+        "end_ms": 282626,
+        "trial": "latest",
+        "checks": 2,
+        "cards": [
+          "result"
+        ],
+        "card_generations": [
+          17
+        ],
+        "pcm_bytes": 302880,
+        "interrupted": false,
+        "evidence_ms": 1434,
+        "first_pcm_ms": 2038,
+        "grounding_warning": false,
+        "voice_ms": {
+          "endpoint_to_tool": 1030.85,
+          "transcript_wait": 0.0,
+          "dispatch": 0.47,
+          "endpoint_to_pcm": 1635.14,
+          "result_to_pcm": 602.93
+        },
+        "signal": true,
+        "refreshed": false,
+        "generation": 17,
+        "audio_generation": 17,
+        "pass": true
+      },
+      {
+        "round": 2,
+        "index": 15,
+        "start_ms": 294007,
+        "end_ms": 312938,
+        "trial": "history",
+        "checks": 2,
+        "cards": [
+          "failed_payments"
+        ],
+        "card_generations": [
+          18
+        ],
+        "pcm_bytes": 241440,
+        "interrupted": false,
+        "evidence_ms": 5078,
+        "first_pcm_ms": 10762,
+        "grounding_warning": false,
+        "voice_ms": {
+          "endpoint_to_tool": 4056.71,
+          "transcript_wait": 0.0,
+          "dispatch": 618.41,
+          "endpoint_to_pcm": 10358.85,
+          "result_to_pcm": 5683.1
+        },
+        "signal": true,
+        "refreshed": false,
+        "generation": 18,
+        "audio_generation": 18,
+        "pass": true
+      },
+      {
+        "round": 2,
+        "index": 16,
+        "start_ms": 315032,
+        "end_ms": 328149,
+        "trial": "interrupt",
+        "checks": 2,
+        "cards": [
+          "eligibility"
+        ],
+        "card_generations": [
+          21
+        ],
+        "pcm_bytes": 201600,
+        "interrupted": true,
+        "replacement_sent": true,
+        "source": "speech",
+        "replacement_to_flush_ms": 45,
+        "evidence_ms": 1671,
+        "first_pcm_ms": 2255,
+        "grounding_warning": false,
+        "voice_ms": {
+          "endpoint_to_tool": 858.45,
+          "transcript_wait": 69.65,
+          "dispatch": 320.83,
+          "endpoint_to_pcm": 1832.6,
+          "result_to_pcm": 582.65
+        },
+        "signal": true,
+        "refreshed": false,
+        "generation": 21,
+        "audio_generation": 21,
+        "pass": true
+      },
+      {
+        "round": 2,
+        "index": 17,
+        "start_ms": 336030,
+        "end_ms": 344433,
+        "trial": "payoff",
+        "checks": 2,
+        "cards": [
+          "eligibility"
+        ],
+        "card_generations": [
+          22
+        ],
+        "pcm_bytes": 158400,
+        "interrupted": false,
+        "evidence_ms": 1287,
+        "first_pcm_ms": 2744,
+        "grounding_warning": false,
+        "voice_ms": {
+          "endpoint_to_tool": 833.05,
+          "transcript_wait": 0.0,
+          "dispatch": 51.45,
+          "endpoint_to_pcm": 2341.52,
+          "result_to_pcm": 1456.48
+        },
+        "signal": true,
+        "refreshed": false,
+        "generation": 22,
+        "audio_generation": 22,
+        "pass": true
+      },
+      {
+        "round": 2,
+        "index": 18,
+        "start_ms": 357014,
+        "end_ms": 366939,
+        "trial": "shorter",
+        "checks": 2,
+        "cards": [
+          "scenario_comparison"
+        ],
+        "card_generations": [
+          23
+        ],
+        "pcm_bytes": 189600,
+        "interrupted": false,
+        "evidence_ms": 1491,
+        "correct_amount": true,
+        "correct_strategy": true,
+        "correct_savings": true,
+        "first_pcm_ms": 2364,
+        "grounding_warning": false,
+        "voice_ms": {
+          "endpoint_to_tool": 956.01,
+          "transcript_wait": 73.31,
+          "dispatch": 36.83,
+          "endpoint_to_pcm": 1939.14,
+          "result_to_pcm": 872.27
+        },
+        "signal": true,
+        "refreshed": false,
+        "generation": 23,
+        "audio_generation": 23,
+        "pass": true
+      },
+      {
+        "round": 2,
+        "index": 19,
+        "start_ms": 378019,
+        "end_ms": 390014,
+        "trial": "fees",
+        "checks": 2,
+        "cards": [
+          "payment_change"
+        ],
+        "card_generations": [
+          24
+        ],
+        "pcm_bytes": 400320,
+        "interrupted": false,
+        "evidence_ms": 1045,
+        "first_pcm_ms": 2015,
+        "grounding_warning": false,
+        "voice_ms": {
+          "endpoint_to_tool": 612.87,
+          "transcript_wait": 0.0,
+          "dispatch": 30.0,
+          "endpoint_to_pcm": 1612.75,
+          "result_to_pcm": 969.24
+        },
+        "signal": true,
+        "refreshed": false,
+        "generation": 24,
+        "audio_generation": 24,
+        "pass": true
+      },
+      {
+        "round": 2,
+        "index": 20,
+        "start_ms": 399015,
+        "end_ms": 408422,
+        "trial": "currency",
+        "checks": 2,
+        "cards": [],
+        "card_generations": [],
+        "pcm_bytes": 201600,
+        "interrupted": false,
+        "first_pcm_ms": 1845,
+        "asked_usd": true,
+        "grounding_warning": false,
+        "voice_ms": {
+          "endpoint_to_tool": 911.2,
+          "transcript_wait": 0.0,
+          "dispatch": 0.3,
+          "endpoint_to_pcm": 1422.56,
+          "result_to_pcm": 508.57
+        },
+        "signal": true,
+        "refreshed": false,
+        "generation": 25,
+        "audio_generation": 25,
+        "pass": true
+      },
+      {
+        "round": 3,
+        "index": 21,
+        "start_ms": 420003,
+        "end_ms": 433522,
+        "trial": "explain",
+        "checks": 2,
+        "cards": [
+          "payment_change"
+        ],
+        "card_generations": [
+          26
+        ],
+        "pcm_bytes": 415200,
+        "interrupted": false,
+        "evidence_ms": 1275,
+        "first_pcm_ms": 3233,
+        "grounding_warning": false,
+        "voice_ms": {
+          "endpoint_to_tool": 801.45,
+          "transcript_wait": 0.0,
+          "dispatch": 49.34,
+          "endpoint_to_pcm": 2808.66,
+          "result_to_pcm": 1957.38
+        },
+        "signal": true,
+        "refreshed": false,
+        "generation": 26,
+        "audio_generation": 26,
+        "pass": true
+      },
+      {
+        "round": 3,
+        "index": 22,
+        "start_ms": 441003,
+        "end_ms": 455546,
+        "trial": "compare",
+        "checks": 2,
+        "cards": [
+          "scenario_comparison"
+        ],
+        "card_generations": [
+          27
+        ],
+        "pcm_bytes": 387840,
+        "interrupted": false,
+        "evidence_ms": 1755,
+        "correct_amount": true,
+        "correct_strategy": true,
+        "correct_savings": true,
+        "first_pcm_ms": 2267,
+        "grounding_warning": false,
+        "voice_ms": {
+          "endpoint_to_tool": 1321.67,
+          "transcript_wait": 0.06,
+          "dispatch": 31.3,
+          "endpoint_to_pcm": 1865.69,
+          "result_to_pcm": 511.57
+        },
+        "signal": true,
+        "refreshed": false,
+        "generation": 27,
+        "audio_generation": 27,
+        "pass": true
+      },
+      {
+        "round": 3,
+        "index": 23,
+        "start_ms": 462007,
+        "end_ms": 473472,
+        "trial": "change",
+        "checks": 2,
+        "cards": [
+          "scenario_comparison"
+        ],
+        "card_generations": [
+          28
+        ],
+        "pcm_bytes": 354240,
+        "interrupted": false,
+        "evidence_ms": 1619,
+        "correct_followup": true,
+        "correct_strategy": true,
+        "correct_savings": true,
+        "first_pcm_ms": 2170,
+        "grounding_warning": false,
+        "voice_ms": {
+          "endpoint_to_tool": 1154.14,
+          "transcript_wait": 0.07,
+          "dispatch": 41.28,
+          "endpoint_to_pcm": 1746.9,
+          "result_to_pcm": 550.87
+        },
+        "signal": true,
+        "refreshed": false,
+        "generation": 28,
+        "audio_generation": 28,
+        "pass": true
+      },
+      {
+        "round": 3,
+        "index": 24,
+        "start_ms": 483020,
+        "end_ms": 492764,
+        "trial": "latest",
+        "checks": 2,
+        "cards": [
+          "result"
+        ],
+        "card_generations": [
+          29
+        ],
+        "pcm_bytes": 294240,
+        "interrupted": false,
+        "evidence_ms": 1644,
+        "first_pcm_ms": 2269,
+        "grounding_warning": false,
+        "voice_ms": {
+          "endpoint_to_tool": 1240.9,
+          "transcript_wait": 0.0,
+          "dispatch": 0.38,
+          "endpoint_to_pcm": 1866.55,
+          "result_to_pcm": 624.79
+        },
+        "signal": true,
+        "refreshed": false,
+        "generation": 29,
+        "audio_generation": 29,
+        "pass": true
+      },
+      {
+        "round": 3,
+        "index": 25,
+        "start_ms": 504006,
+        "end_ms": 513739,
+        "trial": "history",
+        "checks": 2,
+        "cards": [
+          "failed_payments"
+        ],
+        "card_generations": [
+          30
+        ],
+        "pcm_bytes": 249600,
+        "interrupted": false,
+        "evidence_ms": 1132,
+        "first_pcm_ms": 2065,
+        "grounding_warning": false,
+        "voice_ms": {
+          "endpoint_to_tool": 697.55,
+          "transcript_wait": 0.0,
+          "dispatch": 31.12,
+          "endpoint_to_pcm": 1660.75,
+          "result_to_pcm": 931.53
+        },
+        "signal": true,
+        "refreshed": false,
+        "generation": 30,
+        "audio_generation": 30,
+        "pass": true
+      },
+      {
+        "round": 3,
+        "index": 26,
+        "start_ms": 525033,
+        "end_ms": 540025,
+        "trial": "interrupt",
+        "checks": 2,
+        "cards": [
+          "eligibility"
+        ],
+        "card_generations": [
+          33
+        ],
+        "pcm_bytes": 205440,
+        "interrupted": true,
+        "replacement_sent": true,
+        "source": "speech",
+        "replacement_to_flush_ms": 45,
+        "evidence_ms": 3138,
+        "first_pcm_ms": 3866,
+        "grounding_warning": false,
+        "voice_ms": {
+          "endpoint_to_tool": 2389.75,
+          "transcript_wait": 0.2,
+          "dispatch": 321.75,
+          "endpoint_to_pcm": 3439.37,
+          "result_to_pcm": 726.93
+        },
+        "signal": true,
+        "refreshed": false,
+        "generation": 33,
+        "audio_generation": 33,
+        "pass": true
+      },
+      {
+        "round": 3,
+        "index": 27,
+        "start_ms": 546010,
+        "end_ms": 553595,
+        "trial": "payoff",
+        "checks": 2,
+        "cards": [
+          "eligibility"
+        ],
+        "card_generations": [
+          34
+        ],
+        "pcm_bytes": 147360,
+        "interrupted": false,
+        "evidence_ms": 1466,
+        "first_pcm_ms": 2031,
+        "grounding_warning": false,
+        "voice_ms": {
+          "endpoint_to_tool": 1016.85,
+          "transcript_wait": 0.0,
+          "dispatch": 48.03,
+          "endpoint_to_pcm": 1629.16,
+          "result_to_pcm": 563.6
+        },
+        "signal": true,
+        "refreshed": false,
+        "generation": 34,
+        "audio_generation": 34,
+        "pass": true
+      },
+      {
+        "round": 3,
+        "index": 28,
+        "start_ms": 567017,
+        "end_ms": 576646,
+        "trial": "shorter",
+        "checks": 2,
+        "cards": [
+          "scenario_comparison"
+        ],
+        "card_generations": [
+          35
+        ],
+        "pcm_bytes": 186240,
+        "interrupted": false,
+        "evidence_ms": 1564,
+        "correct_amount": true,
+        "correct_strategy": true,
+        "correct_savings": true,
+        "first_pcm_ms": 2061,
+        "grounding_warning": false,
+        "voice_ms": {
+          "endpoint_to_tool": 1103.32,
+          "transcript_wait": 0.11,
+          "dispatch": 32.06,
+          "endpoint_to_pcm": 1632.32,
+          "result_to_pcm": 495.44
+        },
+        "signal": true,
+        "refreshed": false,
+        "generation": 35,
+        "audio_generation": 35,
+        "pass": true
+      },
+      {
+        "round": 3,
+        "index": 29,
+        "start_ms": 588008,
+        "end_ms": 600762,
+        "trial": "fees",
+        "checks": 2,
+        "cards": [
+          "payment_change"
+        ],
+        "card_generations": [
+          36
+        ],
+        "pcm_bytes": 408480,
+        "interrupted": false,
+        "evidence_ms": 1289,
+        "first_pcm_ms": 2293,
+        "grounding_warning": false,
+        "voice_ms": {
+          "endpoint_to_tool": 833.89,
+          "transcript_wait": 0.01,
+          "dispatch": 52.5,
+          "endpoint_to_pcm": 1891.28,
+          "result_to_pcm": 1003.33
+        },
+        "signal": true,
+        "refreshed": false,
+        "generation": 36,
+        "audio_generation": 36,
+        "pass": true
+      },
+      {
+        "round": 3,
+        "index": 30,
+        "start_ms": 609002,
+        "end_ms": 619112,
+        "trial": "currency",
+        "checks": 2,
+        "cards": [],
+        "card_generations": [],
+        "pcm_bytes": 219360,
+        "interrupted": false,
+        "first_pcm_ms": 2552,
+        "asked_usd": true,
+        "grounding_warning": false,
+        "voice_ms": {
+          "endpoint_to_tool": 1083.57,
+          "transcript_wait": 0.0,
+          "dispatch": 0.3,
+          "endpoint_to_pcm": 2129.42,
+          "result_to_pcm": 1044.74
+        },
+        "signal": true,
+        "refreshed": false,
+        "generation": 37,
+        "audio_generation": 37,
+        "pass": true
+      },
+      {
+        "type": "summary",
+        "time": "2026-12-15T01:42:48+00:00",
+        "duration_ms": 619112,
+        "close_code": 1000,
+        "turns": 30,
+        "verified": 29,
+        "ready_events": 2,
+        "reconnects": 1,
+        "grounding_warnings": 0,
+        "text_fallbacks": 0,
+        "audio_count": 30,
+        "median_ms": 2259.5,
+        "p95_ms": 4407,
+        "within_1200": 0,
+        "cards": 27,
+        "within_3000": 25,
+        "flush_ms": [
+          45,
+          45,
+          45
+        ]
+      }
+    ],
+    "after": [
+      {
+        "type": "fixtures",
+        "synthetic_count": 10,
+        "time": "2026-12-15T01:40:46+00:00"
+      },
+      {
+        "type": "connected",
+        "time": "2026-12-15T01:40:48+00:00",
+        "setup_ms": 1610,
+        "rounds": 3,
+        "cadence_s": 21
+      },
+      {
+        "round": 1,
+        "index": 1,
+        "start_ms": 0,
+        "end_ms": 11580,
+        "trial": "explain",
+        "checks": 2,
+        "cards": [
+          "payment_change"
+        ],
+        "card_generations": [
+          1
+        ],
+        "pcm_bytes": 319680,
+        "interrupted": false,
+        "evidence_ms": 1286,
+        "first_pcm_ms": 2817,
+        "grounding_warning": false,
+        "voice_ms": {
+          "endpoint_to_tool": 842.25,
+          "transcript_wait": 0.0,
+          "dispatch": 39.91,
+          "endpoint_to_pcm": 2413.34,
+          "result_to_pcm": 1529.24
+        },
+        "signal": true,
+        "refreshed": false,
+        "generation": 1,
+        "audio_generation": 1,
+        "pass": true
+      },
+      {
+        "round": 1,
+        "index": 2,
+        "start_ms": 21002,
+        "end_ms": 37759,
+        "trial": "compare",
+        "checks": 2,
+        "cards": [
+          "scenario_comparison"
+        ],
+        "card_generations": [
+          2
+        ],
+        "pcm_bytes": 391200,
+        "interrupted": false,
+        "evidence_ms": 3595,
+        "correct_amount": true,
+        "correct_strategy": true,
+        "correct_savings": true,
+        "first_pcm_ms": 4976,
+        "grounding_warning": false,
+        "voice_ms": {
+          "endpoint_to_tool": 2990.96,
+          "transcript_wait": 0.15,
+          "dispatch": 194.02,
+          "endpoint_to_pcm": 4564.94,
+          "result_to_pcm": 1379.08
+        },
+        "signal": true,
+        "refreshed": false,
+        "generation": 2,
+        "audio_generation": 2,
+        "pass": true
+      },
+      {
+        "round": 1,
+        "index": 3,
+        "start_ms": 42020,
+        "end_ms": 53471,
+        "trial": "change",
+        "checks": 2,
+        "cards": [
+          "scenario_comparison"
+        ],
+        "card_generations": [
+          3
+        ],
+        "pcm_bytes": 232320,
+        "interrupted": false,
+        "evidence_ms": 1687,
+        "correct_followup": true,
+        "correct_strategy": true,
+        "correct_savings": true,
+        "first_pcm_ms": 4295,
+        "grounding_warning": false,
+        "voice_ms": {
+          "endpoint_to_tool": 1240.69,
+          "transcript_wait": 0.07,
+          "dispatch": 23.43,
+          "endpoint_to_pcm": 3872.26,
+          "result_to_pcm": 2607.33
+        },
+        "signal": true,
+        "refreshed": false,
+        "generation": 3,
+        "audio_generation": 3,
+        "pass": true
+      },
+      {
+        "round": 1,
+        "index": 4,
+        "start_ms": 63012,
+        "end_ms": 71306,
+        "trial": "latest",
+        "checks": 2,
+        "cards": [
+          "result"
+        ],
+        "card_generations": [
+          4
+        ],
+        "pcm_bytes": 242880,
+        "interrupted": false,
+        "evidence_ms": 1244,
+        "first_pcm_ms": 1758,
+        "grounding_warning": false,
+        "voice_ms": {
+          "endpoint_to_tool": 840.27,
+          "transcript_wait": 0.0,
+          "dispatch": 0.63,
+          "endpoint_to_pcm": 1354.6,
+          "result_to_pcm": 513.21
+        },
+        "signal": true,
+        "refreshed": false,
+        "generation": 4,
+        "audio_generation": 4,
+        "pass": true
+      },
+      {
+        "round": 1,
+        "index": 5,
+        "start_ms": 84008,
+        "end_ms": 92797,
+        "trial": "history",
+        "checks": 2,
+        "cards": [
+          "failed_payments"
+        ],
+        "card_generations": [
+          5
+        ],
+        "pcm_bytes": 218880,
+        "interrupted": false,
+        "evidence_ms": 1193,
+        "first_pcm_ms": 1750,
+        "grounding_warning": false,
+        "voice_ms": {
+          "endpoint_to_tool": 749.46,
+          "transcript_wait": 0.0,
+          "dispatch": 33.79,
+          "endpoint_to_pcm": 1341.46,
+          "result_to_pcm": 556.27
+        },
+        "signal": true,
+        "refreshed": false,
+        "generation": 5,
+        "audio_generation": 5,
+        "pass": true
+      },
+      {
+        "round": 1,
+        "index": 6,
+        "start_ms": 105027,
+        "end_ms": 119008,
+        "trial": "interrupt",
+        "checks": 2,
+        "cards": [
+          "eligibility"
+        ],
+        "card_generations": [
+          8
+        ],
+        "pcm_bytes": 250080,
+        "interrupted": true,
+        "replacement_sent": true,
+        "source": "speech",
+        "replacement_to_flush_ms": 47,
+        "evidence_ms": 1652,
+        "first_pcm_ms": 2223,
+        "grounding_warning": false,
+        "voice_ms": {
+          "endpoint_to_tool": 813.98,
+          "transcript_wait": 92.24,
+          "dispatch": 322.75,
+          "endpoint_to_pcm": 1798.56,
+          "result_to_pcm": 569.07
+        },
+        "signal": true,
+        "refreshed": false,
+        "generation": 8,
+        "audio_generation": 8,
+        "pass": true
+      },
+      {
+        "round": 1,
+        "index": 7,
+        "start_ms": 126014,
+        "end_ms": 134214,
+        "trial": "payoff",
+        "checks": 2,
+        "cards": [
+          "eligibility"
+        ],
+        "card_generations": [
+          9
+        ],
+        "pcm_bytes": 169920,
+        "interrupted": false,
+        "evidence_ms": 1602,
+        "first_pcm_ms": 2119,
+        "grounding_warning": false,
+        "voice_ms": {
+          "endpoint_to_tool": 1133.62,
+          "transcript_wait": 0.0,
+          "dispatch": 64.35,
+          "endpoint_to_pcm": 1713.52,
+          "result_to_pcm": 514.6
+        },
+        "signal": true,
+        "refreshed": false,
+        "generation": 9,
+        "audio_generation": 9,
+        "pass": true
+      },
+      {
+        "round": 1,
+        "index": 8,
+        "start_ms": 147016,
+        "end_ms": 161477,
+        "trial": "shorter",
+        "checks": 2,
+        "cards": [
+          "scenario_comparison"
+        ],
+        "card_generations": [
+          10
+        ],
+        "pcm_bytes": 170880,
+        "interrupted": false,
+        "evidence_ms": 6688,
+        "correct_amount": true,
+        "correct_strategy": true,
+        "correct_savings": true,
+        "first_pcm_ms": 7411,
+        "grounding_warning": false,
+        "voice_ms": {
+          "endpoint_to_tool": 5967.39,
+          "transcript_wait": 0.08,
+          "dispatch": 316.08,
+          "endpoint_to_pcm": 7006.48,
+          "result_to_pcm": 722.39
+        },
+        "signal": true,
+        "refreshed": false,
+        "generation": 10,
+        "audio_generation": 10,
+        "pass": true
+      },
+      {
+        "round": 1,
+        "index": 9,
+        "start_ms": 168019,
+        "end_ms": 178260,
+        "trial": "fees",
+        "checks": 2,
+        "cards": [
+          "payment_change"
+        ],
+        "card_generations": [
+          11
+        ],
+        "pcm_bytes": 328320,
+        "interrupted": false,
+        "evidence_ms": 1304,
+        "first_pcm_ms": 1775,
+        "grounding_warning": false,
+        "voice_ms": {
+          "endpoint_to_tool": 851.38,
+          "transcript_wait": 0.0,
+          "dispatch": 50.7,
+          "endpoint_to_pcm": 1372.71,
+          "result_to_pcm": 469.98
+        },
+        "signal": true,
+        "refreshed": false,
+        "generation": 11,
+        "audio_generation": 11,
+        "pass": true
+      },
+      {
+        "round": 1,
+        "index": 10,
+        "start_ms": 189004,
+        "end_ms": 199752,
+        "trial": "currency",
+        "checks": 2,
+        "cards": [],
+        "card_generations": [],
+        "pcm_bytes": 271200,
+        "interrupted": false,
+        "first_pcm_ms": 1702,
+        "asked_usd": false,
+        "grounding_warning": false,
+        "voice_ms": {
+          "endpoint_to_tool": 761.87,
+          "transcript_wait": 0.0,
+          "dispatch": 0.38,
+          "endpoint_to_pcm": 1275.82,
+          "result_to_pcm": 512.95
+        },
+        "signal": true,
+        "refreshed": false,
+        "generation": 12,
+        "audio_generation": 12,
+        "pass": false
+      },
+      {
+        "round": 2,
+        "index": 11,
+        "start_ms": 210015,
+        "end_ms": 219669,
+        "trial": "explain",
+        "checks": 2,
+        "cards": [
+          "payment_change"
+        ],
+        "card_generations": [
+          13
+        ],
+        "pcm_bytes": 266400,
+        "interrupted": false,
+        "evidence_ms": 1489,
+        "first_pcm_ms": 2516,
+        "grounding_warning": false,
+        "voice_ms": {
+          "endpoint_to_tool": 1039.75,
+          "transcript_wait": 0.0,
+          "dispatch": 24.93,
+          "endpoint_to_pcm": 2090.17,
+          "result_to_pcm": 1024.8
+        },
+        "signal": true,
+        "refreshed": false,
+        "generation": 13,
+        "audio_generation": 13,
+        "pass": true
+      },
+      {
+        "round": 2,
+        "index": 12,
+        "start_ms": 231011,
+        "end_ms": 242230,
+        "trial": "compare",
+        "checks": 2,
+        "cards": [
+          "scenario_comparison"
+        ],
+        "card_generations": [
+          14
+        ],
+        "pcm_bytes": 244320,
+        "interrupted": false,
+        "evidence_ms": 1570,
+        "correct_amount": true,
+        "correct_strategy": true,
+        "correct_savings": true,
+        "first_pcm_ms": 2587,
+        "grounding_warning": false,
+        "voice_ms": {
+          "endpoint_to_tool": 1131.21,
+          "transcript_wait": 0.08,
+          "dispatch": 34.61,
+          "endpoint_to_pcm": 2181.12,
+          "result_to_pcm": 1014.58
+        },
+        "signal": true,
+        "refreshed": false,
+        "generation": 14,
+        "audio_generation": 14,
+        "pass": true
+      },
+      {
+        "round": 2,
+        "index": 13,
+        "start_ms": 252012,
+        "end_ms": 261087,
+        "trial": "change",
+        "checks": 2,
+        "cards": [
+          "scenario_comparison"
+        ],
+        "card_generations": [
+          15
+        ],
+        "pcm_bytes": 245280,
+        "interrupted": false,
+        "evidence_ms": 1422,
+        "correct_followup": true,
+        "correct_strategy": true,
+        "correct_savings": true,
+        "first_pcm_ms": 1966,
+        "grounding_warning": false,
+        "voice_ms": {
+          "endpoint_to_tool": 964.25,
+          "transcript_wait": 0.06,
+          "dispatch": 35.04,
+          "endpoint_to_pcm": 1543.03,
+          "result_to_pcm": 542.97
+        },
+        "signal": true,
+        "refreshed": false,
+        "generation": 15,
+        "audio_generation": 15,
+        "pass": true
+      },
+      {
+        "round": 2,
+        "index": 14,
+        "start_ms": 273009,
+        "end_ms": 281533,
+        "trial": "latest",
+        "checks": 2,
+        "cards": [
+          "result"
+        ],
+        "card_generations": [
+          16
+        ],
+        "pcm_bytes": 253440,
+        "interrupted": false,
+        "evidence_ms": 1478,
+        "first_pcm_ms": 2001,
+        "grounding_warning": false,
+        "voice_ms": {
+          "endpoint_to_tool": 1073.93,
+          "transcript_wait": 0.0,
+          "dispatch": 0.48,
+          "endpoint_to_pcm": 1597.24,
+          "result_to_pcm": 522.18
+        },
+        "signal": true,
+        "refreshed": false,
+        "generation": 16,
+        "audio_generation": 16,
+        "pass": true
+      },
+      {
+        "round": 2,
+        "index": 15,
+        "start_ms": 294015,
+        "end_ms": 303032,
+        "trial": "history",
+        "checks": 2,
+        "cards": [
+          "failed_payments"
+        ],
+        "card_generations": [
+          17
+        ],
+        "pcm_bytes": 220800,
+        "interrupted": false,
+        "evidence_ms": 1386,
+        "first_pcm_ms": 1879,
+        "grounding_warning": false,
+        "voice_ms": {
+          "endpoint_to_tool": 947.64,
+          "transcript_wait": 0.0,
+          "dispatch": 33.87,
+          "endpoint_to_pcm": 1474.05,
+          "result_to_pcm": 491.77
+        },
+        "signal": true,
+        "refreshed": false,
+        "generation": 17,
+        "audio_generation": 17,
+        "pass": true
+      },
+      {
+        "round": 2,
+        "index": 16,
+        "start_ms": 315024,
+        "end_ms": 328718,
+        "trial": "interrupt",
+        "checks": 2,
+        "cards": [
+          "eligibility"
+        ],
+        "card_generations": [
+          20
+        ],
+        "pcm_bytes": 197280,
+        "interrupted": true,
+        "replacement_sent": true,
+        "source": "speech",
+        "replacement_to_flush_ms": 42,
+        "evidence_ms": 1714,
+        "first_pcm_ms": 2357,
+        "grounding_warning": false,
+        "voice_ms": {
+          "endpoint_to_tool": 868.95,
+          "transcript_wait": 100.42,
+          "dispatch": 320.83,
+          "endpoint_to_pcm": 1933.11,
+          "result_to_pcm": 642.21
+        },
+        "signal": true,
+        "refreshed": false,
+        "generation": 20,
+        "audio_generation": 20,
+        "pass": true
+      },
+      {
+        "round": 2,
+        "index": 17,
+        "start_ms": 336007,
+        "end_ms": 343962,
+        "trial": "payoff",
+        "checks": 2,
+        "cards": [
+          "eligibility"
+        ],
+        "card_generations": [
+          21
+        ],
+        "pcm_bytes": 174240,
+        "interrupted": false,
+        "evidence_ms": 1322,
+        "first_pcm_ms": 1846,
+        "grounding_warning": false,
+        "voice_ms": {
+          "endpoint_to_tool": 892.9,
+          "transcript_wait": 0.0,
+          "dispatch": 23.98,
+          "endpoint_to_pcm": 1440.27,
+          "result_to_pcm": 522.69
+        },
+        "signal": true,
+        "refreshed": false,
+        "generation": 21,
+        "audio_generation": 21,
+        "pass": true
+      },
+      {
+        "round": 2,
+        "index": 18,
+        "start_ms": 357003,
+        "end_ms": 369094,
+        "trial": "shorter",
+        "checks": 2,
+        "cards": [
+          "scenario_comparison"
+        ],
+        "card_generations": [
+          22
+        ],
+        "pcm_bytes": 172800,
+        "interrupted": false,
+        "evidence_ms": 4169,
+        "correct_amount": true,
+        "correct_strategy": true,
+        "correct_savings": true,
+        "first_pcm_ms": 5037,
+        "grounding_warning": false,
+        "voice_ms": {
+          "endpoint_to_tool": 3555.93,
+          "transcript_wait": 0.08,
+          "dispatch": 182.85,
+          "endpoint_to_pcm": 4605.41,
+          "result_to_pcm": 865.73
+        },
+        "signal": true,
+        "refreshed": false,
+        "generation": 22,
+        "audio_generation": 22,
+        "pass": true
+      },
+      {
+        "round": 2,
+        "index": 19,
+        "start_ms": 378016,
+        "end_ms": 388485,
+        "trial": "fees",
+        "checks": 2,
+        "cards": [
+          "payment_change"
+        ],
+        "card_generations": [
+          23
+        ],
+        "pcm_bytes": 316800,
+        "interrupted": false,
+        "evidence_ms": 1098,
+        "first_pcm_ms": 2012,
+        "grounding_warning": false,
+        "voice_ms": {
+          "endpoint_to_tool": 664.76,
+          "transcript_wait": 0.0,
+          "dispatch": 30.23,
+          "endpoint_to_pcm": 1608.29,
+          "result_to_pcm": 912.71
+        },
+        "signal": true,
+        "refreshed": false,
+        "generation": 23,
+        "audio_generation": 23,
+        "pass": true
+      },
+      {
+        "round": 2,
+        "index": 20,
+        "start_ms": 399007,
+        "end_ms": 410503,
+        "trial": "currency",
+        "checks": 2,
+        "cards": [],
+        "card_generations": [],
+        "pcm_bytes": 280320,
+        "interrupted": false,
+        "first_pcm_ms": 1932,
+        "asked_usd": false,
+        "grounding_warning": false,
+        "voice_ms": {
+          "endpoint_to_tool": 955.68,
+          "transcript_wait": 0.0,
+          "dispatch": 0.2,
+          "endpoint_to_pcm": 1508.38,
+          "result_to_pcm": 552.1
+        },
+        "signal": true,
+        "refreshed": false,
+        "generation": 24,
+        "audio_generation": 24,
+        "pass": false
+      },
+      {
+        "round": 3,
+        "index": 21,
+        "start_ms": 420005,
+        "end_ms": 431020,
+        "trial": "explain",
+        "checks": 2,
+        "cards": [
+          "payment_change"
+        ],
+        "card_generations": [
+          25
+        ],
+        "pcm_bytes": 319680,
+        "interrupted": false,
+        "evidence_ms": 1316,
+        "first_pcm_ms": 2754,
+        "grounding_warning": false,
+        "voice_ms": {
+          "endpoint_to_tool": 846.33,
+          "transcript_wait": 0.0,
+          "dispatch": 45.88,
+          "endpoint_to_pcm": 2329.24,
+          "result_to_pcm": 1436.24
+        },
+        "signal": true,
+        "refreshed": false,
+        "generation": 25,
+        "audio_generation": 25,
+        "pass": true
+      },
+      {
+        "round": 3,
+        "index": 22,
+        "start_ms": 441002,
+        "end_ms": 452522,
+        "trial": "compare",
+        "checks": 2,
+        "cards": [
+          "scenario_comparison"
+        ],
+        "card_generations": [
+          26
+        ],
+        "pcm_bytes": 243360,
+        "interrupted": false,
+        "evidence_ms": 1845,
+        "correct_amount": true,
+        "correct_strategy": true,
+        "correct_savings": true,
+        "first_pcm_ms": 2825,
+        "grounding_warning": false,
+        "voice_ms": {
+          "endpoint_to_tool": 1380.73,
+          "transcript_wait": 0.08,
+          "dispatch": 61.87,
+          "endpoint_to_pcm": 2421.39,
+          "result_to_pcm": 978.18
+        },
+        "signal": true,
+        "refreshed": false,
+        "generation": 26,
+        "audio_generation": 26,
+        "pass": true
+      },
+      {
+        "round": 3,
+        "index": 23,
+        "start_ms": 462005,
+        "end_ms": 471393,
+        "trial": "change",
+        "checks": 2,
+        "cards": [
+          "scenario_comparison"
+        ],
+        "card_generations": [
+          27
+        ],
+        "pcm_bytes": 240480,
+        "interrupted": false,
+        "evidence_ms": 1680,
+        "correct_followup": true,
+        "correct_strategy": true,
+        "correct_savings": true,
+        "first_pcm_ms": 2681,
+        "grounding_warning": false,
+        "voice_ms": {
+          "endpoint_to_tool": 1203.74,
+          "transcript_wait": 0.04,
+          "dispatch": 53.11,
+          "endpoint_to_pcm": 2258.02,
+          "result_to_pcm": 1000.47
+        },
+        "signal": true,
+        "refreshed": false,
+        "generation": 27,
+        "audio_generation": 27,
+        "pass": true
+      },
+      {
+        "round": 3,
+        "index": 24,
+        "start_ms": 483015,
+        "end_ms": 492297,
+        "trial": "latest",
+        "checks": 2,
+        "cards": [
+          "result"
+        ],
+        "card_generations": [
+          28
+        ],
+        "pcm_bytes": 294240,
+        "interrupted": false,
+        "evidence_ms": 1209,
+        "first_pcm_ms": 2235,
+        "grounding_warning": false,
+        "voice_ms": {
+          "endpoint_to_tool": 806.61,
+          "transcript_wait": 0.0,
+          "dispatch": 0.42,
+          "endpoint_to_pcm": 1832.08,
+          "result_to_pcm": 1024.49
+        },
+        "signal": true,
+        "refreshed": false,
+        "generation": 28,
+        "audio_generation": 28,
+        "pass": true
+      },
+      {
+        "round": 3,
+        "index": 25,
+        "start_ms": 504018,
+        "end_ms": 513265,
+        "trial": "history",
+        "checks": 2,
+        "cards": [
+          "failed_payments"
+        ],
+        "card_generations": [
+          29
+        ],
+        "pcm_bytes": 236640,
+        "interrupted": false,
+        "evidence_ms": 1137,
+        "first_pcm_ms": 1620,
+        "grounding_warning": false,
+        "voice_ms": {
+          "endpoint_to_tool": 703.9,
+          "transcript_wait": 0.0,
+          "dispatch": 30.77,
+          "endpoint_to_pcm": 1217.36,
+          "result_to_pcm": 482.19
+        },
+        "signal": true,
+        "refreshed": false,
+        "generation": 29,
+        "audio_generation": 29,
+        "pass": true
+      },
+      {
+        "round": 3,
+        "index": 26,
+        "start_ms": 525011,
+        "end_ms": 542096,
+        "trial": "interrupt",
+        "checks": 2,
+        "cards": [
+          "eligibility"
+        ],
+        "card_generations": [
+          32
+        ],
+        "pcm_bytes": 211200,
+        "interrupted": true,
+        "replacement_sent": true,
+        "source": "speech",
+        "replacement_to_flush_ms": 44,
+        "evidence_ms": 1729,
+        "first_pcm_ms": 2339,
+        "grounding_warning": false,
+        "voice_ms": {
+          "endpoint_to_tool": 832.58,
+          "transcript_wait": 143.78,
+          "dispatch": 329.22,
+          "endpoint_to_pcm": 1915.27,
+          "result_to_pcm": 608.99
+        },
+        "signal": true,
+        "refreshed": false,
+        "generation": 32,
+        "audio_generation": 32,
+        "pass": true
+      },
+      {
+        "round": 3,
+        "index": 27,
+        "start_ms": 546002,
+        "end_ms": 554160,
+        "trial": "payoff",
+        "checks": 2,
+        "cards": [
+          "eligibility"
+        ],
+        "card_generations": [
+          33
+        ],
+        "pcm_bytes": 163680,
+        "interrupted": false,
+        "evidence_ms": 1518,
+        "first_pcm_ms": 2001,
+        "grounding_warning": false,
+        "voice_ms": {
+          "endpoint_to_tool": 1075.82,
+          "transcript_wait": 0.0,
+          "dispatch": 40.06,
+          "endpoint_to_pcm": 1597.71,
+          "result_to_pcm": 481.28
+        },
+        "signal": true,
+        "refreshed": false,
+        "generation": 33,
+        "audio_generation": 33,
+        "pass": true
+      },
+      {
+        "round": 3,
+        "index": 28,
+        "start_ms": 567021,
+        "end_ms": 576700,
+        "trial": "shorter",
+        "checks": 2,
+        "cards": [
+          "scenario_comparison"
+        ],
+        "card_generations": [
+          34
+        ],
+        "pcm_bytes": 172800,
+        "interrupted": false,
+        "evidence_ms": 1647,
+        "correct_amount": true,
+        "correct_strategy": true,
+        "correct_savings": true,
+        "first_pcm_ms": 2628,
+        "grounding_warning": false,
+        "voice_ms": {
+          "endpoint_to_tool": 1155.36,
+          "transcript_wait": 0.11,
+          "dispatch": 67.79,
+          "endpoint_to_pcm": 2202.43,
+          "result_to_pcm": 978.58
+        },
+        "signal": true,
+        "refreshed": false,
+        "generation": 34,
+        "audio_generation": 34,
+        "pass": true
+      },
+      {
+        "round": 3,
+        "index": 29,
+        "start_ms": 588001,
+        "end_ms": 598718,
+        "trial": "fees",
+        "checks": 2,
+        "cards": [
+          "payment_change"
+        ],
+        "card_generations": [
+          35
+        ],
+        "pcm_bytes": 317760,
+        "interrupted": false,
+        "evidence_ms": 1782,
+        "first_pcm_ms": 2263,
+        "grounding_warning": false,
+        "voice_ms": {
+          "endpoint_to_tool": 1341.43,
+          "transcript_wait": 0.0,
+          "dispatch": 37.63,
+          "endpoint_to_pcm": 1858.14,
+          "result_to_pcm": 478.34
+        },
+        "signal": true,
+        "refreshed": false,
+        "generation": 35,
+        "audio_generation": 35,
+        "pass": true
+      },
+      {
+        "round": 3,
+        "index": 30,
+        "start_ms": 609020,
+        "end_ms": 619697,
+        "trial": "currency",
+        "checks": 2,
+        "cards": [],
+        "card_generations": [],
+        "pcm_bytes": 227040,
+        "interrupted": false,
+        "first_pcm_ms": 2587,
+        "asked_usd": true,
+        "grounding_warning": false,
+        "voice_ms": {
+          "endpoint_to_tool": 1118.72,
+          "transcript_wait": 0.0,
+          "dispatch": 0.15,
+          "endpoint_to_pcm": 2163.35,
+          "result_to_pcm": 1044.12
+        },
+        "signal": true,
+        "refreshed": false,
+        "generation": 36,
+        "audio_generation": 36,
+        "pass": true
+      },
+      {
+        "type": "summary",
+        "time": "2026-12-15T01:51:08+00:00",
+        "duration_ms": 619697,
+        "close_code": 1000,
+        "turns": 30,
+        "verified": 28,
+        "ready_events": 1,
+        "reconnects": 0,
+        "grounding_warnings": 0,
+        "text_fallbacks": 0,
+        "audio_count": 30,
+        "median_ms": 2249.0,
+        "p95_ms": 5037,
+        "within_1200": 0,
+        "cards": 27,
+        "within_3000": 24,
+        "flush_ms": [
+          47,
+          42,
+          44
+        ]
+      }
+    ]
+  }
+}

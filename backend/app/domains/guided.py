@@ -6,7 +6,10 @@ from decimal import Decimal
 from .evidence import SMALL, TENS, words
 
 FOREIGN = re.compile(
-    r"₹|€|£|¥|\b(?:rupees?|inr|lakhs?|crores?|rs|eur|gbp|cad|aud|euros?|pounds?|yen)\b", re.IGNORECASE
+    r"₹|€|£|¥|\b(?:rupees?|inr|lakhs?|crores?|rs|eur|gbp|cad|aud|nzd|hkd|sgd|mxn|php|"
+    r"euros?|pounds?|yen|pesos?|(?:canadian|australian|new zealand|hong kong|singapore)\s+dollars?)\b"
+    r"|\b(?:ca?|au?|nz|hk|sg|mx)\$",
+    re.IGNORECASE,
 )
 USD = re.compile(r"\$|\b(?:usd|us dollars?|dollars?)\b", re.IGNORECASE)
 NUMBER = re.compile(r"(?<![\w.])(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d{1,2})?(?![\w]|[,.]\d)")
@@ -66,9 +69,7 @@ def amount(text: str) -> int | None:
     if 1100 <= n <= 9999 and n % 100 == 0 and n % 1000 != 0:
         variants.add(f"{words(n // 100).replace('-', ' ')} hundred")
     elif 1101 <= n <= 9999 and n % 1000 >= 100:
-        variants.add(
-            f"{words(n // 100).replace('-', ' ')} hundred {words(n % 100).replace('-', ' ')}"
-        )
+        variants.add(f"{words(n // 100).replace('-', ' ')} hundred {words(n % 100).replace('-', ' ')}")
     if not any(variant in clean and tokens == variant.split() for variant in variants):
         return -1
     return n * 100
@@ -94,20 +95,29 @@ def denied(session, text: str) -> bool:
     )
 
 
+def refuses_action(message: str) -> bool:
+    """Reject action refusals without blocking 'I don't recognize this charge'."""
+    text = message.lower().replace("’", "'").strip()
+    return bool(
+        re.search(
+            r"\b(?:don't|do not|never|won't|will not)\s+(?:(?:want|need)\s+(?:you\s+)?to\s+)?"
+            r"(?:submit|request|file|open|prepare|initiate|start|make|confirm|approve|dispute|"
+            r"pay|pre[- ]?pay|escalate|connect|contact|call|talk|speak|ask for|do it|go ahead|"
+            r"(?:want|need)\s+(?:an?\s+)?(?:agent|human|representative|dispute|payment|prepayment))\b"
+            r"|\b(?:cancel|decline|never\s*mind)\b(?!\s+(?:the\s+)?charge)"
+            r"|^no(?:,?\s*thanks?)?[.!?]*$",
+            text,
+        )
+    )
+
+
 def parse(session, message: str) -> tuple[str, dict]:
     text = message.lower().replace("_", " ").replace("’", "'").strip()
     if denied(session, message):
         return "denied", {}
     if FOREIGN.search(text):
         return "clarify_currency", {}
-    negated = bool(
-        re.search(
-            r"\b(?:don't|do not|never)\s+(?:submit|request|file|prepare|initiate|confirm|approve|dispute|prepay|escalate|do it|go ahead)\b"
-            r"|\b(?:cancel|decline)\b(?!\s+(?:the\s+)?charge)"
-            r"|^(?:never\s*mind|no(?:,\s*thanks?)?)[.!?]*$",
-            text,
-        )
-    )
+    negated = refuses_action(text)
     if negated and not re.search(
         r"\b(?:check|show|explain|what|why|when|how|last|latest|failed|early|payoff|options|status)\b",
         text,
@@ -158,7 +168,10 @@ def parse(session, message: str) -> tuple[str, dict]:
         return "last_payment", {}
     if "foreclos" in text and not re.search(r"eligib|penalt|fee|pay off|payoff|prepay|close my", text):
         return "clarify_foreclosure", {}
-    if re.search(r"pay[ -]?off|foreclos|options|pay .* in full|close my loan", text) and value is None:
+    if value is None and (
+        re.search(r"pay[ -]?off|foreclos|options|pay .* in full|close my loan", text)
+        or (re.search(r"\bpenalt(?:y|ies)\b", text) and not re.search(r"\blate|overdue|past due", text))
+    ):
         return "early_payoff", {}
     choice = strategy(text)
     if choice:

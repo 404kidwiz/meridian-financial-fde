@@ -2,6 +2,12 @@
 
 The root Dockerfile builds the Vite bundle and serves it with FastAPI in one container. The process listens on 0.0.0.0 at the supplied PORT, defaults to 8080, enables `--proxy-headers --forwarded-allow-ips='*'` so Cloud Run's `X-Forwarded-Proto: https` header maps WebSocket upgrades to `wss` behind TLS termination, and uses loopback at that port for internal HTTP. The root `.gcloudignore` excludes `.env`, `.git`, local SQLite files, virtualenvs, `node_modules`, and test outputs from Cloud Build source uploads. Docker Compose binds to localhost. This handoff covers configuration only; verify the deployed revision and retire it after the review.
 
+## Shared review preview
+
+The existing public preview is a short-lived exception for synthetic data. It uses `ALLOW_OPERATOR=false` and `PREVIEW_LIMITS=true`. The API denies operator scopes even when the browser requests them. Engineering, policy reload, reset and fault injection are available locally. Ticket history is shared by synthetic customer and account.
+
+One process admits four simultaneous calls for up to 12 minutes each. Each rolling hour allows 20 Gemini connection attempts, including reconnects, and 120 OpenRouter planning requests. Voice reports capacity and leaves text available. Text falls back to guided rules and reports Degraded. These bounds reset on instance replacement. They cannot guarantee a billing ceiling or fairness between reviewers. Use project quotas, cost alerts and a controlled demo window. Retire the preview after review.
+
 ## Private demo configuration
 
 1. Build the Dockerfile for linux/amd64 in Cloud Build or a compatible builder. Store the image in a private Artifact Registry repository. Pin the resulting digest.
@@ -13,7 +19,7 @@ The gateway can recover a short upstream disconnect. Instance replacement loses 
 
 ## Illustrative service template
 
-This example is unvalidated. Replace the image digest, private HTTPS origin, identity and secret versions for the chosen project. Manage invoker permissions separately. Never grant anonymous invocation for this demo.
+This example is unvalidated. Replace the image digest, private HTTPS origin, identity and secret versions for the chosen project. Manage invoker permissions separately. Keep new installations private.
 
 ```yaml
 apiVersion: serving.knative.dev/v1
@@ -43,6 +49,8 @@ spec:
               value: '["https://demo.example.invalid"]'
             - name: ALLOW_OPERATOR
               value: 'false'
+            - name: PREVIEW_LIMITS
+              value: 'true'
             - name: GEMINI_THINKING_LEVEL
               value: MINIMAL
             - name: JWT_SECRET

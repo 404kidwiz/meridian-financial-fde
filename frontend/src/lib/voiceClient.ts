@@ -22,6 +22,24 @@ interface Options {
   onLevel: (value: number) => void
   onLookup?: (dependency?: string) => void
   onHold?: (held: boolean) => void
+  onSessionExpired?: () => void
+}
+
+const secureDemoHint = 'Open the secure demo link or localhost in a browser that supports voice.'
+
+function startupError(error: unknown) {
+  switch (error instanceof DOMException ? error.name : '') {
+    case 'NotAllowedError':
+      return 'Microphone access was denied. Allow it in site and system settings, then retry.'
+    case 'NotFoundError':
+      return 'No microphone found. Connect a microphone and retry.'
+    case 'NotReadableError':
+      return 'Another app may be using your microphone. Close it or switch microphones and retry.'
+    case 'SecurityError':
+      return secureDemoHint
+    default:
+      return 'Could not start voice. Check your microphone and connection.'
+  }
 }
 
 export class VoiceClient {
@@ -47,6 +65,7 @@ export class VoiceClient {
   private state: VoiceState = 'idle'
   private generation = -1
   private flushed = -1
+  private preservedGeneration?: number
   private audio = false
   private audioScheduled = false
   private complete = false
@@ -128,7 +147,7 @@ export class VoiceClient {
     this.transition(this.retried ? 'reconnecting' : 'connecting')
     try {
       if (!navigator.mediaDevices?.getUserMedia || !window.AudioWorkletNode) {
-        this.fail('This browser needs microphone support and a secure connection.')
+        this.fail(secureDemoHint)
         return
       }
       const context =
@@ -182,9 +201,11 @@ export class VoiceClient {
       )
       url.protocol = location.protocol === 'https:' ? 'wss:' : 'ws:'
       const socket = (this.socket = new WebSocket(url))
+      let opened = false
       socket.binaryType = 'arraybuffer'
       this.deadline(id)
       socket.onopen = () => {
+        opened = true
         if (id === this.connection)
           this.send('authenticate', { token: this.callbacks.token, paused: this.paused })
       }
@@ -195,7 +216,14 @@ export class VoiceClient {
       }
       socket.onclose = ({ code }) => {
         if (id !== this.connection) return
-        if (this.retried || code === 1000 || code >= 4000) this.fail('Voice connection ended.')
+        if (code === 4401) {
+          this.fail('The demo session ended. Start a new session to continue.')
+          this.callbacks.onSessionExpired?.()
+        } else if (code === 4403) this.fail(secureDemoHint)
+        // Browsers can mask a rejected origin during the handshake as 1006.
+        else if (this.retried && !opened && code === 1006)
+          this.fail('Check your connection. ' + secureDemoHint)
+        else if (this.retried || code === 1000 || code >= 4000) this.fail('Voice connection ended.')
         else {
           this.release({ keepContext: true })
           this.retried = true
@@ -219,11 +247,7 @@ export class VoiceClient {
       window.addEventListener('blur', this.unhold)
     } catch (error) {
       if (id !== this.connection) return
-      this.fail(
-        error instanceof DOMException && error.name === 'NotAllowedError'
-          ? 'Microphone access was denied. Allow it in site settings and try again.'
-          : 'Could not start voice. Check your microphone and connection.',
-      )
+      this.fail(startupError(error))
     }
   }
 
@@ -258,24 +282,51 @@ export class VoiceClient {
     } else this.backlogSince = undefined
   }
 
+  private canPreserve(generation: unknown) {
+    return (
+      typeof generation === 'number' &&
+      generation === this.generation &&
+      generation > this.flushed &&
+      !this.complete &&
+      !this.audio &&
+      !this.audioScheduled &&
+      !this.typing &&
+      !this.paused
+    )
+  }
+
   private receive(event: Record<string, any>) {
     const { type, generation, role, phase } = event
     if (type === 'ready') {
       clearTimeout(this.timeout)
+      const resume =
+        this.preservedGeneration === event.preserve_generation &&
+        this.canPreserve(event.preserve_generation)
+      if (this.preservedGeneration !== undefined && !resume) this.flush()
+      this.preservedGeneration = undefined
       this.ready = true
       if (this.paused) this.send('verification', { paused: true })
       this.gate()
-      this.transition(this.typing ? 'thinking' : 'listening')
+      this.transition(this.typing || resume ? 'thinking' : 'listening')
     } else if (type === 'status' && phase === 'reconnecting') {
       this.ready = false
       this.setHeld(false)
-      this.flush()
+      if (this.canPreserve(event.preserve_generation)) {
+        this.preservedGeneration = this.generation
+        this.feedback.clear()
+      } else this.flush()
       this.gate()
       this.transition('reconnecting')
       this.deadline(this.connection)
     } else if (type === 'error' && event.scope === 'connection') {
       this.fail(event.message || 'Voice connection failed.')
       return
+    } else if (!this.ready && type !== 'interrupt_flush') {
+      // A failed provider reconnect may still deliver the verified answer as text.
+      // Never advance the turn or arm playback while the microphone is gated.
+      if (generation !== this.preservedGeneration || !this.canPreserve(generation)) return
+      if (type === 'turn_complete' && event.text_only === true) this.flush()
+      else if (type !== 'transcript_final' || role !== 'assistant') return
     } else if (typeof generation === 'number') {
       if (
         generation < this.generation ||
@@ -290,14 +341,16 @@ export class VoiceClient {
       if (type === 'interrupt_flush') {
         const id = this.connection
         this.flush()
-        this.transition('interrupted')
-        this.interruptTimer = window.setTimeout(() => {
-          this.interruptTimer = undefined
-          if (id === this.connection && this.state === 'interrupted') {
-            this.transition(this.typing ? 'thinking' : 'listening')
-          }
-        }, 120)
-      } else if (this.paused || this.typing || !this.ready) return
+        if (this.ready) {
+          this.transition('interrupted')
+          this.interruptTimer = window.setTimeout(() => {
+            this.interruptTimer = undefined
+            if (id === this.connection && this.state === 'interrupted') {
+              this.transition(this.typing ? 'thinking' : 'listening')
+            }
+          }, 120)
+        }
+      } else if (this.paused || this.typing) return
       else if (type === 'status') {
         this.feedback.status(phase, event.dependency)
         if (phase === 'pending' && !this.audio && !this.complete) this.transition('thinking')
@@ -325,6 +378,7 @@ export class VoiceClient {
   }
 
   private flush() {
+    this.preservedGeneration = undefined
     this.clearInterruptTimer()
     this.feedback.clear(false)
     const now = performance.now()

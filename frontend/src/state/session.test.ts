@@ -19,6 +19,21 @@ const event = (data: Partial<WireEvent>, sessionId = "s") => ({
   event: { type: "transcript_final", turn_id: "t1", generation: 1, ...data },
 });
 describe("shared session ordering", () => {
+  it("labels a verified voice fallback without losing the answer", () => {
+    const state = reducer(
+      start,
+      event({ text: "Verified answer", role: "assistant" }),
+    );
+    const next = reducer(
+      state,
+      event({ type: "turn_complete", text_only: true }),
+    );
+    expect(next.turns[0]).toMatchObject({
+      assistant: "Verified answer",
+      final: true,
+      textOnly: true,
+    });
+  });
   it("keeps cut-off words but removes abandoned status, evidence and late events", () => {
     let state = reducer(start, event({ text: "Cut off", role: "assistant" }));
     state = reducer(state, event({ type: "calculation" }));

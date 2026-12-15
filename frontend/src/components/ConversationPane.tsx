@@ -11,7 +11,7 @@ import {
   CreditCard,
 } from "lucide-react";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import { type Turn } from "../state/types";
+import type { Action, Turn } from "../state/types";
 import { type Session, type Workflow, loans, cards, elena } from "../lib/api";
 import { Mark, Badge, Chip, Card } from "./ui";
 import { date, checking } from "../lib/format";
@@ -134,9 +134,8 @@ function MessageRow({
           <Mark />
           <p>
             <span className="role">Meridian</span>
-            {t.assistant.replace(/\b\d{4}-\d{2}-\d{2}\b/g, (iso) =>
-              date(iso),
-            )}{" "}
+            {t.textOnly && <Badge>Audio unavailable for this reply</Badge>}{" "}
+            {t.assistant.replace(/\b\d{4}-\d{2}-\d{2}\b/g, (iso) => date(iso))}{" "}
             {t.stopped && (
               <Badge>
                 <CircleStop />
@@ -177,6 +176,7 @@ type Props = {
   session: Session;
   turns: Turn[];
   history: Turn[];
+  receipt?: Action;
   disabled: boolean;
   send: (v: string) => void;
 };
@@ -184,6 +184,7 @@ export function ConversationPane({
   session,
   turns,
   history,
+  receipt,
   disabled,
   send,
 }: Props) {
@@ -200,7 +201,7 @@ export function ConversationPane({
   useLayoutEffect(() => {
     if (log.current && stick.current)
       log.current.scrollTop = log.current.scrollHeight;
-  }, [turns, history]);
+  }, [turns, history, receipt]);
   useLayoutEffect(() => {
     const el = log.current;
     if (!el) return;
@@ -243,6 +244,16 @@ export function ConversationPane({
           {turns.map((t) => (
             <MessageRow key={t.id} turn={t} send={send} />
           ))}
+          {receipt?.state === "requested" &&
+            (receipt.ticket_id || receipt.receipt?.ticket_id) && (
+              <div className="inline-note blue" role="status">
+                {receipt.operation === "request_prepayment"
+                  ? "Ticket created. Your loan balance has not changed."
+                  : receipt.operation === "request_dispute"
+                    ? "Ticket created. Your dispute is awaiting review."
+                    : "Ticket created for agent follow-up."}
+              </div>
+            )}
         </div>
       )}
       <form

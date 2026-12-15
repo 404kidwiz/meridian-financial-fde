@@ -113,6 +113,7 @@ export type Turn = {
   voice: boolean;
   final?: boolean;
   warning?: boolean;
+  textOnly?: boolean;
   stopped?: boolean;
   provisional?: boolean;
   error?: string;

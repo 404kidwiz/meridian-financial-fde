@@ -4,14 +4,16 @@ Run 'make dev' with GEMINI_API_KEY configured. From backend on macOS, run
 'uv run python ../scripts/voice_trials.py --live --count 10' with say and ffmpeg
 installed. Use --dry-run to check synthesis without a server or provider.
 No microphone, playback, approvals, stored audio, transcripts or credentials.
-Times measure synthetic file end to first received PCM, not audible latency.
+Times measure synthetic file end to the first non-silent PCM packet, not speaker latency.
 """
 
 import argparse
 import asyncio
 import json
 import math
+import re
 import statistics
+import struct
 import subprocess
 import sys
 import tempfile
@@ -38,6 +40,43 @@ QUESTIONS = [
     ("fees", "Explain the fee on my payment.", "payment_change"),
     ("currency", "Twenty thousand rupees extra. Would that reduce my tenure?", None),
 ]
+
+# Independent expected values for the fixed synthetic loan, never used by the server.
+# Amount, requested strategy, term savings and recast savings (all money in cents).
+PROJECTIONS = {
+    "compare": (500000, "both", 90890, 51640),
+    "change": (200000, "both", 40440, 20656),
+    "shorter": (100000, "reduce_term", 20847, 10327),
+}
+CARD_KINDS = {kind for _, _, kind in QUESTIONS if kind}
+VOICE_TIMINGS = {"endpoint_to_tool", "transcript_wait", "dispatch", "endpoint_to_pcm", "result_to_pcm"}
+
+
+def asks_for_usd(text: str) -> bool:
+    """Conservative transcript check for this foreign-currency fixture."""
+    words = text.lower().replace(".", "").replace("’", "'")
+    if not re.search(r"\b(usd|dollars?)\b", words):
+        return False
+    if re.search(r"\b(converted|equivalent|submitted|processed|scheduled|paid)\b|\$\s*\d", words):
+        return False
+    return "?" in words or bool(
+        re.search(
+            r"\b(need|require|provide|specify|confirm|only|please|enter|tell|give|share|state)\b", words
+        )
+    )
+
+
+def has_signal(pcm):
+    # Require at least 1 ms worth of 24 kHz PCM16 samples above -50 dBFS.
+    # This excludes zero padding, near-silence and an isolated click. It cannot
+    # determine whether the words themselves are correct.
+    above_floor = 0
+    for (sample,) in struct.iter_unpack("<h", pcm):
+        if abs(sample) >= 104:
+            above_floor += 1
+            if above_floor >= 24:
+                return True
+    return False
 
 
 def synthesize(prompt: str) -> bytes:
@@ -87,7 +126,14 @@ async def collect(ws, name, expected, audio, tasks):
     replacement = None
     replacement_start = None
     switching = name == "interrupt"
-    result = {"trial": name, "cards": [], "card_generations": [], "pcm_bytes": 0, "interrupted": False}
+    result = {
+        "trial": name,
+        "checks": 2,
+        "cards": [],
+        "card_generations": [],
+        "pcm_bytes": 0,
+        "interrupted": False,
+    }
     end = await speak(ws, audio["history" if switching else name])
     # Feed real-time silence to the server-side speech detector.
     next_silence = end
@@ -109,22 +155,29 @@ async def collect(ws, name, expected, audio, tasks):
             end = next_silence = replacement.result()
             replacement = None
         if isinstance(raw, bytes):
+            received = time.monotonic()
             if audio_generation is None or audio_generation <= retired:
-                continue
+                return result | {"pass": False, "error": "unframed_audio"}
+            if len(raw) % 2:
+                return result | {"pass": False, "error": "malformed_pcm"}
             if replacement is not None and result["interrupted"]:
                 return result | {"pass": False, "error": "replacement_overlap"}
+            if "first_pcm_ms" not in result and not has_signal(raw):
+                continue
             if (
                 expected
                 and "evidence_ms" not in result
                 and (name != "interrupt" or result["interrupted"])
             ):
                 result["before_evidence"] = True
-            result.setdefault("first_pcm_ms", round(1000 * (time.monotonic() - end)))
+            result.setdefault("first_pcm_ms", round(1000 * (received - end)))
             result["pcm_bytes"] += len(raw)
             continue
         event = json.loads(raw)
         kind = event["type"]
         generation = event.get("generation")
+        if generation is not None and type(generation) is not int:
+            return result | {"pass": False, "error": "invalid_generation"}
         if generation is not None and generation <= retired:
             continue
         if (
@@ -134,6 +187,8 @@ async def collect(ws, name, expected, audio, tasks):
         ):
             return result | {"pass": False, "error": "replacement_overlap"}
         if kind == "audio_start":
+            if audio_generation is not None or type(generation) is not int:
+                return result | {"pass": False, "error": "invalid_audio_start"}
             audio_generation = generation
         elif switching and kind == "status" and event.get("phase") == "pending":
             switching = False
@@ -144,7 +199,9 @@ async def collect(ws, name, expected, audio, tasks):
             replacement = tasks.create_task(speak(ws, audio[name]))
             await asyncio.sleep(0)  # Start sending before draining buffered socket events.
         elif kind == "interrupt_flush":
-            result["source"] = event.get("source", "unknown")
+            source = event.get("source")
+            known = ("provider", "speech", "push_to_talk", "client", "audio_stall", "controller")
+            result["source"] = source if source in known else "unknown"
             if name != "interrupt" or switching or result["interrupted"]:
                 return result | {"pass": False, "error": "unexpected_interrupt"}
             result["interrupted"] = True
@@ -157,32 +214,40 @@ async def collect(ws, name, expected, audio, tasks):
             result.pop("first_pcm_ms", None)
             result.pop("evidence_ms", None)
         elif kind == "calculation":
-            result["cards"].append(event["kind"])
+            result["cards"].append(event["kind"] if event["kind"] in CARD_KINDS else "unexpected")
             result["card_generations"].append(generation)
             if event["kind"] == expected:
                 result.setdefault("evidence_ms", round(1000 * (time.monotonic() - end)))
-            if name in ("compare", "shorter") and event["kind"] == "scenario_comparison":
-                if name == "shorter":
-                    result["correct_strategy"] = event.get("strategy") == "reduce_term"
-                result["correct_amount"] = event.get("amount_cents") == (
-                    500000 if name == "compare" else 100000
+            if name in PROJECTIONS and event["kind"] == "scenario_comparison":
+                amount, strategy, term, recast = PROJECTIONS[name]
+                key = "correct_followup" if name == "change" else "correct_amount"
+                result[key] = event.get("amount_cents") == amount and event.get("currency") == "USD"
+                result["correct_strategy"] = event.get("strategy") == strategy
+                result["correct_savings"] = (
+                    isinstance(event.get("reduce_term"), dict)
+                    and isinstance(event.get("reduce_payment"), dict)
+                    and event["reduce_term"].get("interest_saved_cents") == term
+                    and event["reduce_payment"].get("interest_saved_cents") == recast
                 )
-            if event.get("amount_cents") and name == "change":
-                result["correct_followup"] = event["amount_cents"] == 200000
         elif kind == "transcript_final" and event["role"] == "assistant" and name == "currency":
-            result["asked_usd"] = any(
-                word in event["text"].lower() for word in ("dollar", "usd", "u.s.d")
-            )
+            result["asked_usd"] = asks_for_usd(event["text"])
         elif kind == "turn_complete":
-            result["grounding_warning"] = event["grounding_warning"]
-            result["voice_ms"] = event.get("voice_ms", {})
-            result["refreshed"] = event.get("refreshed", False)
+            result["grounding_warning"] = event.get("grounding_warning") is not False
+            result["voice_ms"] = {
+                k: v
+                for k, v in event.get("voice_ms", {}).items()
+                if k in VOICE_TIMINGS and type(v) in (int, float) and math.isfinite(v) and v >= 0
+            }
+            result["signal"] = "first_pcm_ms" in result and not event.get("text_only", False)
+            result["refreshed"] = event.get("refreshed") is True
             result["generation"] = generation
             result["audio_generation"] = audio_generation
             result["pass"] = verified_turn(result, expected)
             return result
-        elif kind in ("pending_action", "error") or event.get("phase") == "reconnecting":
+        elif kind in ("pending_action", "error"):
             return result | {"pass": False, "error": kind}
+        elif event.get("phase") == "reconnecting":
+            return result | {"pass": False, "error": "reconnecting"}
     return result | {"pass": False, "error": "timeout"}
 
 
@@ -191,6 +256,16 @@ def verified_turn(row, expected):
     name = row["trial"]
     cards = [expected] if expected else []
     generation = row.get("generation")
+    # Earlier archives did not record a signal gate or both projected savings.
+    if row.get("checks", 1) >= 2:
+        if name == "interrupt" and row.get("source") not in ("provider", "speech"):
+            return False
+        if row.get("signal") is not True or type(generation) is not int:
+            return False
+        if name in PROJECTIONS and (
+            row.get("correct_savings") is not True or row.get("correct_strategy") is not True
+        ):
+            return False
     return bool(
         not row.get("error")
         and row.get("pass", True) is True
@@ -231,10 +306,10 @@ async def offline_boundaries(audio):
 
     provider = GeminiLive(Sink())
     # Verify a natural mid-amount pause in addition to the ten fluent fixtures.
-    paused = (
-        synthesize("What if I pay two thousand") + bytes(320 * 32) + synthesize("dollars extra instead?")
-    )
-    for name, pcm in {**audio, "amount_pause": paused}.items():
+    amount = synthesize("What if I pay two thousand")
+    suffix = synthesize("dollars extra instead?")
+    pauses = {f"amount_pause_{ms}": amount + bytes(ms * 32) + suffix for ms in (320, 360, 380, 400)}
+    for name, pcm in {**audio, **pauses}.items():
         ends = []
         framed = pcm + bytes(65 * 640)
         for offset in range(0, len(framed), 640):
@@ -257,6 +332,22 @@ def report(records):
     def values(key):
         return sorted(r[key] for r in rows if measured(r, key))
 
+    # Keep stage coverage visible. A provider can skip the tool and require
+    # a fresh readback, so missing spans must never become zero-latency samples.
+    stages = {}
+    for stage in sorted(VOICE_TIMINGS):
+        spans = sorted(
+            row["voice_ms"][stage]
+            for row in rows
+            if isinstance(row.get("voice_ms"), dict) and measured(row["voice_ms"], stage)
+        )
+        if spans:
+            stages[stage] = {
+                "n": len(spans),
+                "median": round(statistics.median(spans), 2),
+                "p95": spans[math.ceil(0.95 * len(spans)) - 1],
+            }
+
     audio = values("first_pcm_ms")
     cards = values("evidence_ms")
     flush = values("replacement_to_flush_ms")
@@ -272,6 +363,8 @@ def report(records):
         "audio_median_ms": median,
         "audio_p95_ms": p95,
         "audio_within_target": sum(t <= 1200 for t in audio),
+        "stages_ms": stages,
+        "cards_within_target": sum(t <= 3000 for t in cards),
         "card_max_ms": max(cards, default=None),
         "flush_max_ms": max(flush, default=None),
         "gates": {

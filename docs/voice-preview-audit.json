@@ -1,0 +1,178 @@
+{
+  "before_revision": "meridian-demo-00003-dtt",
+  "after_revision": "meridian-demo-00004-nwz",
+  "event_clock": "Milliseconds since browser test start, including page load and any typed turns",
+  "before": {
+    "tag": "hosted",
+    "mode": "start",
+    "errors": 0,
+    "network": [],
+    "events": [
+      [
+        6641,
+        "ready",
+        ""
+      ],
+      [
+        10842,
+        "calculation",
+        "payment_change"
+      ],
+      [
+        19229,
+        "turn_complete",
+        ""
+      ],
+      [
+        19231,
+        "error",
+        "connection"
+      ]
+    ],
+    "audio": 0,
+    "words": true,
+    "step": "audio",
+    "handshake": 101,
+    "error": "Error",
+    "state": "unavailable",
+    "pass": false
+  },
+  "after": [
+    {
+      "tag": "cloud-start",
+      "mode": "start",
+      "errors": 0,
+      "network": [],
+      "events": [
+        [
+          10107,
+          "ready",
+          ""
+        ],
+        [
+          14301,
+          "calculation",
+          "payment_change"
+        ],
+        [
+          15353,
+          "audio_start",
+          ""
+        ],
+        [
+          20091,
+          "turn_complete",
+          ""
+        ]
+      ],
+      "audio": 240000,
+      "words": true,
+      "step": "end",
+      "handshake": 101,
+      "schedule_ms": 0.30000001192092896,
+      "pass": true
+    },
+    {
+      "tag": "cloud-device",
+      "mode": "start",
+      "errors": 0,
+      "network": [],
+      "events": [
+        [
+          6545,
+          "ready",
+          ""
+        ],
+        [
+          12834,
+          "calculation",
+          "payment_change"
+        ],
+        [
+          13363,
+          "audio_start",
+          ""
+        ],
+        [
+          19129,
+          "turn_complete",
+          ""
+        ]
+      ],
+      "audio": 272160,
+      "words": true,
+      "step": "end",
+      "handshake": 101,
+      "schedule_ms": 0.3999999761581421,
+      "pass": true
+    },
+    {
+      "tag": "cloud-guide",
+      "mode": "guide",
+      "errors": 0,
+      "network": [],
+      "events": [
+        [
+          10571,
+          "ready",
+          ""
+        ],
+        [
+          14764,
+          "calculation",
+          "scenario_comparison"
+        ],
+        [
+          15289,
+          "audio_start",
+          ""
+        ],
+        [
+          23150,
+          "turn_complete",
+          ""
+        ]
+      ],
+      "audio": 374400,
+      "words": true,
+      "step": "end",
+      "handshake": 101,
+      "schedule_ms": 0.30000001192092896,
+      "pass": true
+    },
+    {
+      "tag": "cloud-manual",
+      "mode": "manual",
+      "errors": 0,
+      "network": [],
+      "events": [
+        [
+          8178,
+          "ready",
+          ""
+        ],
+        [
+          11856,
+          "calculation",
+          "scenario_comparison"
+        ],
+        [
+          12376,
+          "audio_start",
+          ""
+        ],
+        [
+          20764,
+          "turn_complete",
+          ""
+        ]
+      ],
+      "audio": 392640,
+      "words": true,
+      "step": "end",
+      "handshake": 101,
+      "schedule_ms": 0.5,
+      "pass": true
+    }
+  ]
+}

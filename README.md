@@ -2,6 +2,12 @@
 
 A servicing workspace for synthetic US loans and cards. Ask why a payment changed, compare options and submit a request with explicit approval. All amounts are illustrative. No money moves.
 
+**[Open the live demo](https://meridian-demo-k3trjsynja-uw.a.run.app/)** · [Eight-minute walkthrough](docs/PANEL.md) · [Test results and known limits](docs/FINAL-QA.md)
+
+For a one-minute review on a desktop or laptop, choose **Start guided demo**. Compare the $5,000 projection with **Compare $2,000**. Look for three months and $404.40 saved. To try voice instead, select **Start call**, wait for **Listening** and say “What if I pay two thousand dollars instead?” Use synthetic details only. Gemini receives the microphone audio. If voice is busy, continue in text.
+
+The shared preview uses synthetic personas. Other reviewers may see tickets for the same persona. Use the local version for a clean recording, **Reset demo**, **Engineering** and policy changes.
+
 ## Try without keys
 
 Run `docker compose up --build` with Docker Compose 2.24 or newer. Open [Meridian on localhost](http://127.0.0.1:8080) once the server starts. No account, microphone or API keys are required.
@@ -43,7 +49,7 @@ Copy `.env.example` to `.env` if missing. Add keys there, never under `frontend/
 
 On a slow account lookup, a [progress message](docs/screenshots/voice-checking.png) shows what Meridian is checking. Turn on **Push-to-talk** to enable the optional **Wait tone**. The tone plays only while the mic is closed and a lookup is still pending. You can keep reading the verified card while Gemini prepares the spoken reply.
 
-**Use synthetic data only.** OpenRouter receives redacted text with recent context. Gemini receives microphone audio before transcription can redact it. The demo serves allowlisted personas and enables local operator tools by default. It simulates a code on the same screen. This does not prove possession of another device. Keep the service private. Set `ALLOW_OPERATOR=false` to hide operator tools and deny those routes. Setting `DEMO_MODE=false` disables persona issuance.
+**Use synthetic data only.** OpenRouter receives redacted text with recent context. Gemini receives microphone audio before transcription can redact it. The demo serves allowlisted personas and enables local operator tools by default. A simulated code on the same screen cannot prove possession of another device. Keep new installations private. Set `ALLOW_OPERATOR=false` to hide operator tools and deny those routes. Setting `DEMO_MODE=false` disables persona issuance. The shared preview uses [per-process limits](docs/DEPLOY_GCP.md#shared-review-preview).
 
 ## Inspect and change the system
 

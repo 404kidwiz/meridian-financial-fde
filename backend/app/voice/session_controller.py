@@ -12,7 +12,7 @@ from dataclasses import dataclass, field
 from google.genai.types import FunctionCall, LiveServerMessage
 
 from app.domains.guided import AMOUNT_TOOLS, FOREIGN, USD, amount
-from app.platform_core import orchestrator, telemetry, tool_registry
+from app.platform_core import orchestrator, preview_limits, telemetry, tool_registry
 from app.platform_core.state_store import SessionState, TurnContext
 from app.platform_core.voice_reads import VoiceReads
 from app.voice import gemini_live
@@ -26,6 +26,7 @@ SETTLED_TRANSCRIPT_TIMEOUT = 0.15
 ACCOUNT_READS = frozenset(
     {"early_payoff", "last_payment", "failed_payments", "explain_payment", "next_payment"}
 )
+REQUIRES_TRANSCRIPT = AMOUNT_TOOLS | tool_registry.ACTIONS | {"review_request"}
 active_calls: dict[str, "Call"] = {}
 log = logging.getLogger("meridian.voice")
 
@@ -76,9 +77,14 @@ class Reply:
     transcription_finished: bool | None = None
     final_input: asyncio.Event = field(default_factory=asyncio.Event)
     audio: bool = False
+    playout_until: float = 0.0
+    generation_done: bool = False
+    fetching_read: bool = False
     silent_retried: bool = False
+    ticket_readback: bool = False
     evidence: list = field(default_factory=list)
     verified_text: str = ""
+    verified_read: bool = False
     selected_call_id: str | None = None
     calls: dict[str, asyncio.Task] = field(default_factory=dict)
     canceled: set[str] = field(default_factory=set)
@@ -130,6 +136,7 @@ class Call:
         self.endpoint: float | None = None
         self.ignore_output = False
         self.awaiting_replacement = False
+        self.pending_interrupt_ack = False
         self.tool_lock = asyncio.Lock()
         self.tasks = set()
         self.recovered_silence = False
@@ -163,7 +170,14 @@ class Call:
                 if self.timer is handle and self.reply is reply and self.session.current(reply.turn):
                     self.recover("stalled")
 
-            handle = asyncio.get_running_loop().call_later(ANSWER_TIMEOUT, expired)
+            timeout = ANSWER_TIMEOUT
+            if reply.generation_done and reply.audio:
+                # Live can finish generating much faster than realtime. It
+                # withholds turn_complete until playout. Allow bounded drain
+                # time only after generation_complete, never during a stall.
+                drain = reply.playout_until - time.monotonic()
+                timeout = max(timeout, min(20, drain + 2))
+            handle = asyncio.get_running_loop().call_later(timeout, expired)
             self.timer = handle
 
     async def begin(self):
@@ -178,9 +192,10 @@ class Call:
         self.timer_for(None)
         reply, self.reply = self.reply, None
         self.ignore_output = True
+        self.pending_interrupt_ack = reply is not None and source in {"speech", "push_to_talk"}
         if not reply:
             return
-        self.awaiting_replacement = source in {"provider", "push_to_talk"}
+        self.awaiting_replacement = source in {"provider", "push_to_talk", "speech"}
         reply.reads.close()
         for task in reply.calls.values():
             task.cancel()
@@ -218,6 +233,7 @@ class Call:
         ticket, self.ticket = self.ticket, None
         self.read_tickets.add(ticket)
         reply = await self.begin()
+        reply.ticket_readback = True
         reply.input_done = True
         self.command(
             "readback",
@@ -318,8 +334,14 @@ class Call:
                 reply.timings.setdefault("endpoint_to_tool", elapsed_ms(self.endpoint))
             reply.reads.start(call.name)
             waiting = time.monotonic()
-            if call.name in AMOUNT_TOOLS or reply.replacement:
+            if call.name in REQUIRES_TRANSCRIPT or reply.replacement:
                 await self.verified_input(reply, call.name)
+            if (
+                call.name in tool_registry.ACTIONS | {"review_request"}
+                and not reply.final_input.is_set()
+            ):
+                self.respond(reply, call, {"error": "Incomplete request. Ask for clarification."})
+                return
             if reply.replacement and not refresh:
                 # An interrupted intent can return under a new ID before the
                 # replacement transcript settles. Select only after the wait.
@@ -336,6 +358,7 @@ class Call:
                     )
                     return
                 reply.selected_call_id = call.id
+            self.pending_interrupt_ack = False
             reply.timings["transcript_wait"] = elapsed_ms(waiting)
             async with self.tool_lock:
                 if self.reply is not reply or not self.session.current(turn):
@@ -350,6 +373,7 @@ class Call:
                         intent, _ = tool_registry.parse(self.session, reply.customer)
                         if intent == "simulate_prepayment":
                             name = intent
+                    reply.fetching_read = name in ACCOUNT_READS and not refresh
                     with reply.reads.bind():
                         events = await orchestrator.execute(
                             self.session,
@@ -363,6 +387,7 @@ class Call:
                         )
                     reply.timings["dispatch"] = elapsed_ms(dispatch)
                 finally:
+                    reply.fetching_read = False
                     watcher.cancel()
                     await asyncio.gather(watcher, return_exceptions=True)
                 if (
@@ -398,6 +423,11 @@ class Call:
                     if kind == "delta":
                         result["answer"] = result.get("answer", "") + event["text"]
                 reply.verified_text = result.get("answer", "")
+                reply.verified_read = (
+                    name in ACCOUNT_READS | {"simulate_prepayment", "compare_payment"}
+                    and bool(result.get("calculations"))
+                    and not result.get("pending_action")
+                )
                 if refresh:
                     # No provider function ID exists. Discard the entire
                     # unsupported answer before requesting one fresh readback.
@@ -461,6 +491,7 @@ class Call:
             revision=self.session.revision,
             pending_action_id=self.session.pending_action_id,
             grounding_warning=warning,
+            text_only=not reply.audio,
             voice_ms=reply.timings,
             refreshed=reply.discarded_turn is not None,
         )
@@ -483,16 +514,26 @@ class Call:
         if msg.tool_call_cancellation and self.reply:
             for cid in msg.tool_call_cancellation.ids or []:
                 self.reply.canceled.add(cid)
-                if task := self.reply.calls.get(cid):
+                if task := self.reply.calls.pop(cid, None):
+                    # A task cancelled before its first step never runs its
+                    # finally block. Restore the deadline even in that race.
                     task.cancel()
+                    self.timer_for(self.reply)
         sc = msg.server_content
         if sc and sc.interrupted:
-            await self.flush(source="provider")
+            if self.pending_interrupt_ack:
+                # We already retired this lookup on activity_start. A late
+                # acknowledgement must not erase the replacement transcript.
+                self.pending_interrupt_ack = False
+            else:
+                await self.flush(source="provider")
         if self.paused or self.text_active or self.session.retired or not self.ready:
             return
         inp = sc.input_transcription if sc else None
         if self.ignore_output and not (inp and inp.text):
             return
+        if inp and inp.text:
+            self.ignore_output = False
         if not self.reply and not (
             inp or msg.tool_call or (sc and (sc.model_turn or sc.output_transcription))
         ):
@@ -513,6 +554,10 @@ class Call:
             if inp.finished and not reply.final_input.is_set():
                 reply.final_input.set()
                 self.finalize_input(reply)
+        if self.session.pending_action_id and (
+            (inp and inp.finished) or (sc and sc.turn_complete and reply.transcription_finished is None)
+        ):
+            await orchestrator.withdraw_review(self.session, reply.turn, reply.customer)
         if msg.tool_call:
             calls = msg.tool_call.function_calls or []
             intent = None
@@ -523,7 +568,7 @@ class Call:
             for call in calls:
                 if not call.id or call.id in reply.calls or call.id in reply.canceled:
                     continue
-                if reply.discarded_turn or reply.silent_retried:
+                if reply.discarded_turn or reply.silent_retried or reply.ticket_readback:
                     # A readback must never acknowledge a new tool or action.
                     # Stop this provider stream and retain the verified text.
                     self.recover("stalled")
@@ -549,6 +594,24 @@ class Call:
                 self.launch(reply, call)
         if not sc or sc.interrupted:
             return
+        # Blocking tools own the answer. Do not play a speculative preamble or
+        # start the speech clock while an account lookup is still in flight.
+        if reply.selected_call_id in reply.canceled:
+            return
+        if reply.calls and not reply.discarded_turn:
+            return
+        # An empty Live prelude can precede the tool call. Filter it before
+        # deciding whether the model skipped its lookup. Preserve every byte
+        # of silence *within* an answer, including pauses in the same packet.
+        chunks = []
+        if sc.model_turn:
+            for part in sc.model_turn.parts or []:
+                blob = part.inline_data
+                if not blob or not blob.data or not (blob.mime_type or "").startswith("audio/pcm"):
+                    continue
+                if reply.audio or chunks or any(blob.data):
+                    chunks.append(blob.data)
+        output = sc.output_transcription and sc.output_transcription.text
         # Live occasionally reuses a prior answer without calling a tool.
         # Only recover unambiguous read-only intents with no amount or action.
         if (
@@ -559,7 +622,7 @@ class Call:
             and reply.customer
             and not reply.canceled
             and (not reply.replacement or reply.final_input.is_set())
-            and (sc.output_transcription or sc.model_turn)
+            and (output or chunks)
         ):
             name, _ = tool_registry.parse(self.session, reply.customer)
             if name in ACCOUNT_READS:
@@ -570,28 +633,30 @@ class Call:
             if sc.turn_complete:
                 reply.discarded_turn.set()
             return
-        if sc.output_transcription and sc.output_transcription.text:
+        if output:
             self.finalize_input(reply)
             self.timer_for(reply)
-            reply.assistant += sc.output_transcription.text
+            reply.assistant += output
             self.emit(reply, "transcript_partial", role="assistant", text=reply.assistant)
-        if sc.model_turn:
-            for part in sc.model_turn.parts or []:
-                blob = part.inline_data
-                if not blob or not blob.data or not (blob.mime_type or "").startswith("audio/pcm"):
-                    continue
-                self.finalize_input(reply)
-                self.timer_for(reply)
-                if not reply.audio:
-                    self.recovered_silence = False
-                    self.stable = True
-                    reply.audio = True
-                    if self.endpoint is not None:
-                        reply.timings["endpoint_to_pcm"] = elapsed_ms(self.endpoint)
-                    if reply.result_sent is not None:
-                        reply.timings["result_to_pcm"] = elapsed_ms(reply.result_sent)
-                    self.emit(reply, "audio_start")
-                self.browser.emit(blob.data, reply.turn.generation)
+        for pcm in chunks:
+            self.finalize_input(reply)
+            self.timer_for(reply)
+            if not reply.audio:
+                self.recovered_silence = False
+                self.stable = True
+                reply.audio = True
+                if self.endpoint is not None:
+                    reply.timings["endpoint_to_pcm"] = elapsed_ms(self.endpoint)
+                if reply.result_sent is not None:
+                    reply.timings["result_to_pcm"] = elapsed_ms(reply.result_sent)
+                self.emit(reply, "audio_start")
+            # Mono 24 kHz PCM16. Track the remaining queue, not cumulative
+            # duration, so a slow stream gets no extra watchdog allowance.
+            reply.playout_until = max(reply.playout_until, time.monotonic()) + len(pcm) / 48000
+            self.browser.emit(pcm, reply.turn.generation)
+        if sc.generation_complete and reply.audio and not sc.turn_complete:
+            reply.generation_done = True
+            self.timer_for(reply)
         if sc.turn_complete and not reply.calls:
             if reply.audio:
                 self.finish(reply)
@@ -603,27 +668,57 @@ class Call:
                 and self.ready
             ):
                 # Recover a silent post-tool turn once on the same live stream.
-                reply.silent_retried = True
-                reply.assistant = ""
-                telemetry.annotate(reply.turn.trace_id, {"silent_audio_retried": True})
-                text = telemetry.redact(reply.verified_text) or "I couldn't verify this answer."
-                try:
-                    self.command(
-                        "readback",
-                        [
-                            content(
-                                "user",
-                                "Speak this verified answer now in one short sentence without calling a tool: "
-                                + text,
-                            )
-                        ],
-                        reply.turn.generation,
-                    )
-                    self.timer_for(reply)
-                except asyncio.QueueFull:
-                    self.recover("backlog")
+                self.retry_verified(reply)
             else:
                 self.recover("silent")
+
+    def retry_verified(self, reply: Reply):
+        reply.silent_retried = True
+        reply.assistant = ""
+        telemetry.annotate(reply.turn.trace_id, {"silent_audio_retried": True})
+        text = telemetry.redact(reply.verified_text) or "I couldn't verify this answer."
+        try:
+            self.command(
+                "readback",
+                [
+                    content(
+                        "user",
+                        "Speak this verified answer now in one short sentence "
+                        "without calling a tool: " + text,
+                    )
+                ],
+                reply.turn.generation,
+            )
+            self.timer_for(reply)
+        except asyncio.QueueFull:
+            self.recover("backlog")
+
+    def can_restore(self, reply: Reply) -> bool:
+        return (
+            self.reply is reply
+            and self.session.current(reply.turn)
+            and reply.verified_read
+            and bool(reply.verified_text)
+            and reply.result_sent is not None
+            and not (reply.audio or reply.calls or reply.canceled or reply.silent_retried)
+            and not (reply.ticket_readback or reply.discarded_turn or self.session.pending_action_id)
+            and not (self.paused or self.text_active or self.stop.is_set())
+        )
+
+    def text_fallback(self, reply: Reply):
+        if self.reply is reply and self.session.current(reply.turn):
+            reply.assistant = reply.verified_text
+            telemetry.annotate(reply.turn.trace_id, {"voice_text_fallback": True})
+            self.finish(reply)
+
+    async def retire_stream(self, stack: AsyncExitStack):
+        # Both upstream pumps have stopped. Don't block the browser or the
+        # next handshake on the old socket's close negotiation.
+        try:
+            async with asyncio.timeout(1):
+                await stack.aclose()
+        except Exception as exc:  # noqa: BLE001 - SDK cleanup must not fail the new stream.
+            log.warning("voice stream cleanup: %s", type(exc).__name__)
 
     async def writer(self, provider: Provider):
         while True:
@@ -640,6 +735,7 @@ class Call:
             if command.kind == "result" and self.reply and command.data["id"] in self.reply.canceled:
                 continue
             was_active = getattr(provider, "active", False)
+            was_manual = getattr(provider, "manual", False)
             async with asyncio.timeout(5):
                 await provider.send(command)
             ended = was_active and not provider.active
@@ -647,17 +743,33 @@ class Call:
                 self.endpoint = time.monotonic()
             elif not was_active and getattr(provider, "active", False):
                 self.endpoint = None
+                # A button press retired its previous turn in control().
+                # The corresponding begin_audio belongs to that same press.
+                if command.kind != "begin_audio":
+                    self.pending_interrupt_ack = False
+                # A fresh hands-free activity_start has already gone upstream.
+                # Cancel a pending read now rather than waiting a round trip for
+                # Gemini's interrupt. Commands, approvals and playback keep the
+                # provider boundary. A replacement still needs a settled intent.
+                if command.kind == "audio" and self.reply and self.reply.fetching_read:
+                    await self.flush(source="speech")
+            explicit_end = ended and (was_manual or self.awaiting_replacement)
             if (ended or getattr(provider, "preparing", False)) and (
                 not self.reply
                 and self.ready
                 and not self.paused
                 and not self.text_active
-                and not self.ignore_output
+                and (not self.ignore_output or explicit_end)
                 and not self.session.lock.locked()
             ):
                 # Start only immutable reads during a possible pause. The actual
                 # end event, not this hint, starts the response deadline.
+                # A button release or replacement endpoint also starts a
+                # bounded wait if the provider never sends a transcript.
+                # Keep suppressing late provider output until fresh input arrives.
+                waiting_for_input = self.ignore_output
                 reply = await self.begin()
+                self.ignore_output = waiting_for_input
                 reply.reads.start()
             if ended and self.reply:
                 self.timer_for(self.reply)
@@ -693,7 +805,14 @@ class Call:
         # Never replay mic data, in-flight calls or approvals.
         attempted = False
         resume = None
+        restoring: Reply | None = None
         while not self.stop.is_set() and not self.session.retired:
+            # Charge each provider attempt, including reconnects on a held socket.
+            if not preview_limits.voice.allow():
+                if restoring:
+                    self.text_fallback(restoring)
+                reason = "capacity"
+                break
             using_handle = bool(resume)
             self.stable = False
             self.rotate.clear()
@@ -701,6 +820,8 @@ class Call:
             self.endpoint = None
             self.queue = asyncio.Queue(64)
             setup = False
+            transient_setup = False
+            code = None
             try:
                 async with AsyncExitStack() as stack:
                     started = time.monotonic()
@@ -715,16 +836,36 @@ class Call:
                     self.ready = setup = True
                     self.handle = None
                     self.ignore_output = bool(resume)
-                    self.browser.emit({"type": "ready"})
-                    await self.readback()
-                    await self.exchange(provider)
+                    ready = {"type": "ready"}
+                    if restoring and self.can_restore(restoring):
+                        ready["preserve_generation"] = restoring.turn.generation
+                        self.retry_verified(restoring)
+                    restoring = None
+                    self.browser.emit(ready)
+                    try:
+                        await self.readback()
+                        await self.exchange(provider)
+                    finally:
+                        self.ready = False
+                        cleanup = asyncio.create_task(self.retire_stream(stack.pop_all()))
+                        self.tasks.add(cleanup)
+                        cleanup.add_done_callback(self.tasks.discard)
             except TimeoutError:
                 self.reason = "timeout"
+                transient_setup = not setup
             except Exception as exc:  # noqa: BLE001 - SDK and upstream transport fail with heterogeneous errors.
                 self.reason = "disconnect" if setup else ("invalid_handle" if resume else "setup")
-                # Provider close reasons carry no customer data or credentials. Without this
-                # line a rejected setup was invisible in Cloud Logging.
-                log.warning("voice %s failure: %s: %.300s", self.reason, type(exc).__name__, exc)
+                # Exception messages may contain provider URLs or customer content.
+                code = getattr(getattr(exc, "rcvd", None), "code", None)
+                transient_setup = not setup and (
+                    isinstance(exc, OSError) or code in (1006, 1011, 1012, 1013)
+                )
+                log.warning(
+                    "voice %s failure: %s code=%s",
+                    self.reason,
+                    type(exc).__name__,
+                    int(code) if isinstance(code, int) else "-",
+                )
             finally:
                 self.ready = False
             if self.stop.is_set() or self.session.retired:
@@ -732,16 +873,38 @@ class Call:
             reason = self.reason or "disconnect"
             if self.last_turn:
                 telemetry.annotate(self.last_turn.trace_id, {"recovery_reason": reason})
+            if restoring:
+                # Setup failed. Preserve the answer even if the replacement
+                # transport never reaches ready.
+                self.text_fallback(restoring)
+                break
             if reason in ("stalled", "silent") and self.reply:
                 if self.reply.audio:
                     # Never mark an incomplete spoken answer as a successful turn.
                     await self.flush(source="audio_stall")
-                elif self.reply.assistant or self.reply.verified_text:
-                    self.finish(self.reply)
-                    break
+                elif reason == "stalled" and not self.recovered_silence and self.can_restore(self.reply):
+                    # The provider accepted the result but sent neither PCM nor
+                    # a turn boundary. Carry only that verified read forward.
+                    restoring = self.reply
+                    self.timer_for(None)
+                    self.handle = resume = None
+                    attempted = self.recovered_silence = True
+                    self.browser.emit(
+                        {
+                            "type": "status",
+                            "dependency": "voice",
+                            "phase": "reconnecting",
+                            "preserve_generation": restoring.turn.generation,
+                        }
+                    )
+                    continue
+                elif self.reply.verified_text and not self.reply.calls:
+                    self.text_fallback(self.reply)
                 if self.recovered_silence:
                     break
                 self.recovered_silence = True
+            elif self.reply and self.reply.silent_retried and not self.reply.audio:
+                self.text_fallback(self.reply)
             # A ready handshake followed by an immediate drop is still part
             # of this recovery chain. Never spin on a failing fresh setup.
             if setup and (self.stable or time.monotonic() - connected >= SETUP_TIMEOUT):
@@ -752,16 +915,32 @@ class Call:
                 else None
             )
             await self.flush()
-            if (not setup or attempted) and not using_handle:
+            # An initial transport failure can recover before any audio is sent.
+            # Don't retry setup rejections such as unsupported model options.
+            if (attempted or (not setup and not transient_setup)) and not using_handle:
                 break
             attempted = True
             self.browser.emit({"type": "status", "dependency": "voice", "phase": "reconnecting"})
+        else:
+            return  # A call ended locally before setup has no connection error.
+        if reason == "capacity":
+            message = "The preview has reached its hourly voice limit. Continue in text."
+        elif reason in ("stalled", "silent"):
+            message = "Voice stopped responding. Continue in text or retry the call."
+        elif reason == "timeout":
+            message = "The voice service timed out. Continue in text or retry the call."
+        elif reason == "setup" and code in (1007, 1008):
+            message = "The voice service rejected this setup. Continue in text while the host checks it."
+        elif reason == "setup":
+            message = "Could not connect to the voice service. Continue in text or retry the call."
+        else:
+            message = "Voice connection lost. Continue in text or retry the call."
         self.browser.emit(
             {
                 "type": "error",
                 "scope": "connection",
-                "retryable": True,
-                "message": "Voice is unavailable. Continue in text or start a new call.",
+                "retryable": reason != "capacity",
+                "message": message,
             }
         )
         with suppress(TimeoutError):

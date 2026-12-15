@@ -1943,6 +1943,12 @@ svg.lucide {
 .card.proposal {
   gap: 20px;
 }
+/* On shorter screens keep confirmation beside the terms, independent of the account rail height. */
+@media (max-height: 850px) {
+  .evidence > .card.proposal {
+    align-self: start;
+  }
+}
 .summary {
   grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
   margin-block: auto;
@@ -2260,7 +2266,9 @@ dialog::backdrop {
     animation: connect 1.3s linear infinite;
   }
   @keyframes connect {
-    to { transform: rotate(360deg); }
+    to {
+      transform: rotate(360deg);
+    }
   }
 }
 .guide-controls {
@@ -2290,7 +2298,7 @@ dialog::backdrop {
 }
 .stage .guide-copy strong {
   font-size: var(--f20);
-  letter-spacing: -.5px;
+  letter-spacing: -0.5px;
 }
 .stage .demo-guide .btn {
   height: 40px;

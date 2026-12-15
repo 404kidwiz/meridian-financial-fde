@@ -82,7 +82,7 @@ async def test_sdk_audio_tool_id_and_silent_delta(monkeypatch):
         assert cfg.realtime_input_config.automatic_activity_detection.disabled
         # gemini-3.8-live rejects ThinkingConfig at setup (close 1007), so it must be omitted.
         assert cfg.thinking_config is None
-        assert cfg.temperature == 0.2 and cfg.max_output_tokens == 256
+        assert cfg.temperature == 0.2 and cfg.max_output_tokens is None
         assert name in {f.name for f in cfg.tools[0].function_declarations}
         assert cfg.session_resumption and cfg.context_window_compression
     monkeypatch.setattr(settings, "gemini_model", "gemini-4-live")
@@ -128,6 +128,8 @@ async def test_cancel_slow_lookup_and_replace_intent(call, monkeypatch, order):
     await call.message(spoken("What was my last payment?"))
     await call.message(tool())
     await asyncio.wait_for(started.wait(), 1)
+    await call.message(answer("Unverified preamble."))
+    assert not call.reply.audio and not call.reply.assistant
     assert call.timer is None
     cancel = message(tool_call_cancellation={"ids": ["fn"]})
     interrupt = message(server_content={"interrupted": True})
@@ -208,7 +210,7 @@ async def next_event(call):
 
 
 @pytest.mark.parametrize("fail_fresh", [False, True])
-async def test_goaway_stale_handle_then_one_clean_setup(call, monkeypatch, fail_fresh):
+async def test_goaway_stale_handle_then_one_clean_setup(call, monkeypatch, fail_fresh, caplog):
     attempts = []
     provider = FakeLive()
 
@@ -231,18 +233,22 @@ async def test_goaway_stale_handle_then_one_clean_setup(call, monkeypatch, fail_
         assert attempts == [None, "secret-handle", None]
         assert [e["type"] for e in received] == ["status", "status", "error" if fail_fresh else "ready"]
         assert "secret" not in str(received) and "sensitive" not in str(received)
+        assert "sensitive upstream failure" not in caplog.text
     finally:
         task.cancel()
         await asyncio.gather(task, return_exceptions=True)
         await call.close()
 
 
-async def test_stalled_tool_result_returns_verified_text_then_unavailable(call, monkeypatch):
+@pytest.mark.parametrize("watchdog", [True, False])
+async def test_silent_result_keeps_verified_text_and_reconnects_once(call, monkeypatch, watchdog):
     async def execute(session, turn, *args, **kwargs):
         return [turn.event("delta", text="Verified answer")]
 
     monkeypatch.setattr(orchestrator, "execute", execute)
     provider = FakeLive()
+    if watchdog:
+        monkeypatch.setattr("app.voice.session_controller.ANSWER_TIMEOUT", 0.1)
 
     @asynccontextmanager
     async def connect(*args):
@@ -259,15 +265,154 @@ async def test_stalled_tool_result_returns_verified_text_then_unavailable(call, 
         await provider.frames.put(message(server_content={"turn_complete": True}))
         readback = await asyncio.wait_for(provider.sent.get(), 1)
         assert readback.kind == "readback" and "Verified answer" in str(readback.data)
-        # If the in-session readback is also silent, fail closed with verified text.
-        await provider.frames.put(message(server_content={"turn_complete": True}))
-        sent = [await next_event(call) for _ in range(5)]
-        assert sent[-3]["text"] == "Verified answer"
-        assert sent[-2]["type"] == "turn_complete" and sent[-1]["type"] == "error"
+        # A second silent completion and a readback that never returns both
+        # retire the upstream. Never commit an unverified partial transcript.
+        call.reply.assistant = "Partial"
+        if not watchdog:
+            await provider.frames.put(message(server_content={"turn_complete": True}))
+        sent = [await next_event(call) for _ in range(6)]
+        assert sent[-4]["text"] == "Verified answer"
+        assert sent[-3]["text_only"] is True
+        assert [e["type"] for e in sent[-3:]] == ["turn_complete", "status", "ready"]
+        assert (await asyncio.wait_for(provider.sent.get(), 1)).kind == "context"
+        assert provider.sent.empty()
+        if watchdog:
+            await provider.frames.put(spoken("Hello"))
+            await provider.frames.put(answer("Hello"))
+            while (event := await next_event(call)) != b"ab":
+                assert event["type"] != "error"
+            assert not call.recovered_silence
+        else:
+            await provider.frames.put(spoken("Hello"))
+            await provider.frames.put(message(server_content={"turn_complete": True}))
+            assert (await next_event(call))["type"] == "transcript_partial"
+            assert (await next_event(call))["type"] == "transcript_final"
+            assert (await next_event(call))["type"] == "error"
     finally:
         task.cancel()
         await asyncio.gather(task, return_exceptions=True)
         await call.close()
+
+
+@asynccontextmanager
+async def stalled_payment(call, monkeypatch, *, reject=False, slow_close=False, gate=None):
+    """A verified result was delivered, but the provider never finished the turn."""
+    first, fresh = FakeLive(), FakeLive()
+    closed = asyncio.Event()
+    attempts = []
+
+    @asynccontextmanager
+    async def connect(workflow, handle):
+        attempts.append(handle)
+        if len(attempts) == 1:
+            try:
+                yield first
+            finally:
+                try:
+                    if slow_close:
+                        await asyncio.sleep(10)
+                finally:
+                    closed.set()
+            return
+        if reject or len(attempts) > 2:
+            raise ConnectionError("private setup failure")
+        if gate:
+            await gate.wait()
+        yield fresh
+
+    async def execute(session, turn, *args, **kwargs):
+        return [turn.event("calculation", kind="result"), turn.event("delta", text="Verified answer")]
+
+    dispatch = AsyncMock(side_effect=execute)
+    monkeypatch.setattr(orchestrator, "execute", dispatch)
+    monkeypatch.setattr(gemini_live, "connect", connect)
+    monkeypatch.setattr("app.voice.session_controller.ANSWER_TIMEOUT", 0.1)
+    task = asyncio.create_task(call.run())
+    try:
+        assert (await next_event(call))["type"] == "ready"
+        await first.frames.put(
+            message(session_resumption_update={"new_handle": "old", "resumable": True})
+        )
+        await first.frames.put(spoken("What was my last payment?"))
+        await first.frames.put(tool())
+        assert (await asyncio.wait_for(first.sent.get(), 1)).kind == "context"
+        result = await asyncio.wait_for(first.sent.get(), 1)
+        assert result.kind == "result" and result.data["name"] == "last_payment"
+        assert call.reply.result_sent is not None
+        assert [e["type"] for e in events(call)] == [
+            "transcript_partial",
+            "transcript_final",
+            "calculation",
+        ]
+        yield first, fresh, result.generation
+        dispatch.assert_awaited_once()
+        assert attempts == [None, None]  # No resume of an unfinished function call.
+        assert first.sent.empty() and fresh.sent.empty()
+        assert not events(call)
+    finally:
+        task.cancel()
+        await asyncio.gather(task, return_exceptions=True)
+        await asyncio.wait_for(call.close(), 2)
+        assert closed.is_set()
+
+
+@pytest.mark.parametrize("slow_close", [False, True])
+async def test_stalled_payment_preserves_generation_and_reads_once(call, monkeypatch, slow_close):
+    async with stalled_payment(call, monkeypatch, slow_close=slow_close) as (_, fresh, generation):
+        async with asyncio.timeout(1):
+            status, ready = await next_event(call), await next_event(call)
+            assert status["type"] == "status" and status["phase"] == "reconnecting"
+            assert ready["type"] == "ready"
+            assert status["preserve_generation"] == ready["preserve_generation"] == generation
+            assert (await fresh.sent.get()).kind == "context"
+            readback = await fresh.sent.get()
+            assert readback.kind == "readback" and readback.generation == generation
+            assert "Verified answer" in str(readback.data)
+        await fresh.frames.put(answer("Verified answer"))
+        partial, start, a, b, final, done = [await next_event(call) for _ in range(6)]
+        assert partial["type"] == "transcript_partial" and start["type"] == "audio_start"
+        assert (a, b) == (b"ab", b"cd")
+        assert final["type"] == "transcript_final" and final["text"] == "Verified answer"
+        assert done["type"] == "turn_complete" and done["text_only"] is False
+        assert start["generation"] == final["generation"] == done["generation"] == generation
+
+
+async def test_stalled_payment_setup_rejection_keeps_verified_text_once(call, monkeypatch):
+    async with stalled_payment(call, monkeypatch, reject=True) as (_, _, generation):
+        status, final, done, error = [await next_event(call) for _ in range(4)]
+        assert status["phase"] == "reconnecting" and status["preserve_generation"] == generation
+        assert final["type"] == "transcript_final" and final["text"] == "Verified answer"
+        assert done["type"] == "turn_complete" and done["text_only"] is True
+        assert final["generation"] == done["generation"] == generation
+        assert error["type"] == "error" and "private" not in str(error)
+
+
+async def test_stalled_payment_after_pcm_never_replays(call, monkeypatch):
+    async with stalled_payment(call, monkeypatch) as (first, fresh, _):
+        partial = answer("Partial")
+        partial.server_content.turn_complete = False
+        await first.frames.put(partial)
+        transcript, start, a, b, flush, status, ready = [await next_event(call) for _ in range(7)]
+        assert transcript["type"] == "transcript_partial" and start["type"] == "audio_start"
+        assert (a, b) == (b"ab", b"cd")
+        assert flush["type"] == "interrupt_flush" and flush["source"] == "audio_stall"
+        assert status["phase"] == "reconnecting" and ready["type"] == "ready"
+        assert "preserve_generation" not in status and "preserve_generation" not in ready
+        assert (await asyncio.wait_for(fresh.sent.get(), 1)).kind == "context"
+        assert call.reply is None and call.queue.empty()
+
+
+async def test_verification_while_reconnecting_discards_payment_readback(call, monkeypatch):
+    gate = asyncio.Event()
+    async with stalled_payment(call, monkeypatch, gate=gate) as (_, fresh, generation):
+        assert (await next_event(call))["preserve_generation"] == generation
+        await call.control({"type": "verification", "paused": True})
+        assert (await next_event(call))["source"] == "verification"
+        gate.set()
+        ready = await next_event(call)
+        assert ready["type"] == "ready" and "preserve_generation" not in ready
+        assert (await asyncio.wait_for(fresh.sent.get(), 1)).kind == "context"
+        assert call.paused and call.reply is None and call.queue.empty()
 
 
 async def test_silent_post_tool_turn_recovers_in_session_with_audio(call, monkeypatch):
@@ -307,6 +452,16 @@ async def test_silent_post_tool_turn_recovers_in_session_with_audio(call, monkey
         await call.close()
 
 
+async def test_ticket_readback_rejects_unexpected_tool_call(call):
+    await call.delta({"ticket_id": "SR-106"})
+    assert call.queue.get_nowait().kind == "context"
+    assert call.queue.get_nowait().kind == "readback"
+    await call.message(tool(name="request_prepayment", currency="USD", raw_amount_text="$2,000"))
+    assert call.rotate.is_set() and not call.reply.calls
+    assert call.queue.empty() and not call.session.pending_action_id
+    await call.close()
+
+
 async def test_silent_retry_rejects_unexpected_tool_call(call, monkeypatch):
     async def execute(session, turn, *args, **kwargs):
         return [turn.event("delta", text="Verified answer")]
@@ -317,7 +472,9 @@ async def test_silent_retry_rejects_unexpected_tool_call(call, monkeypatch):
     assert (await asyncio.wait_for(call.queue.get(), 1)).kind == "result"
     await call.message(message(server_content={"turn_complete": True}))
     assert (await asyncio.wait_for(call.queue.get(), 1)).kind == "readback"
-    await call.message(tool(cid="bad", name="request_prepayment", currency="USD", raw_amount_text="$2,000"))
+    await call.message(
+        tool(cid="bad", name="request_prepayment", currency="USD", raw_amount_text="$2,000")
+    )
     assert not call.ready and call.rotate.is_set()
     assert call.queue.empty() and not call.session.pending_action_id
     await call.close()
@@ -386,6 +543,30 @@ async def test_voice_transcription_boundary(call, client, monkeypatch, kind):
         assert "USD" in response["answer"]
         assert call.session.last_scenario is None
     assert call.session.pending_action_id is None
+    await call.close()
+
+
+@pytest.mark.parametrize(
+    "name,text",
+    [
+        ("review_request", "Yes"),
+        ("escalate_to_agent", "Connect me to an agent"),
+        ("request_dispute", "Dispute the charge"),
+        ("request_prepayment", "Please prepay $2,000"),
+    ],
+)
+async def test_unfinished_speech_never_dispatches_an_action(call, monkeypatch, name, text):
+    monkeypatch.setattr("app.voice.session_controller.TRANSCRIPT_TIMEOUT", 0.04)
+    execute = AsyncMock()
+    monkeypatch.setattr(orchestrator, "execute", execute)
+    await call.message(
+        message(server_content={"input_transcription": {"text": text, "finished": False}})
+    )
+    await call.message(tool(name=name))
+    result = await asyncio.wait_for(call.queue.get(), 1)
+    assert "Incomplete request" in result.data["response"]["error"]
+    execute.assert_not_awaited()
+    assert not call.session.pending_action_id
     await call.close()
 
 
@@ -477,6 +658,39 @@ async def test_unfinished_replacement_expires_without_dispatch(call, client, mon
     await call.close()
 
 
+@pytest.mark.parametrize("failure", ["transient", "persistent", "rejected"])
+async def test_initial_setup_retries_only_transient_failures(call, monkeypatch, failure, caplog):
+    attempts = []
+    provider = FakeLive()
+
+    @asynccontextmanager
+    async def connect(workflow, handle):
+        attempts.append(handle)
+        if failure == "rejected":
+            error = ValueError("private provider detail")
+            error.rcvd = Mock(code=1007)
+            raise error
+        if len(attempts) == 1 or failure == "persistent":
+            raise ConnectionError("private provider detail")
+        yield provider
+
+    monkeypatch.setattr(gemini_live, "connect", connect)
+    task = asyncio.create_task(call.run())
+    try:
+        if failure != "rejected":
+            assert (await next_event(call))["phase"] == "reconnecting"
+        event = await next_event(call)
+        assert event["type"] == ("ready" if failure == "transient" else "error")
+        assert attempts == ([None] if failure == "rejected" else [None, None])
+        assert "private provider detail" not in caplog.text + str(event)
+        if failure == "rejected":
+            assert "code=1007" in caplog.text and "rejected" in event["message"]
+    finally:
+        task.cancel()
+        await asyncio.gather(task, return_exceptions=True)
+        await call.close()
+
+
 async def test_immediate_drops_exhaust_one_fresh_setup(call, monkeypatch):
     attempts = []
 
@@ -560,8 +774,11 @@ async def test_push_to_talk_uses_explicit_boundaries_in_silence():
     assert [list(c.kwargs) for c in remote.send_realtime_input.call_args_list] == [
         ["activity_start"],
         ["audio"],
+        ["audio"],
         ["activity_end"],
     ]
+    tail = remote.send_realtime_input.call_args_list[-2].kwargs["audio"]
+    assert tail.data == bytes(6400) and tail.mime_type == "audio/pcm;rate=16000"
     assert not provider.active and not provider.preroll
 
 
@@ -604,8 +821,8 @@ async def test_early_read_signal_does_not_split_sustained_speech():
     frames = [True] * 40 + [False] * 15 + [True] * 15 + [False] * 16
     provider.vad.is_speech.side_effect = frames
     hints = []
-    for index, _ in enumerate(frames):
-        await provider.audio(bytes(640))
+    for index, speech in enumerate(frames):
+        await provider.audio(b"\x00\x04" * 320 if speech else bytes(640))
         if provider.preparing:
             hints.append(index)
     assert hints == [49, 79]
@@ -691,3 +908,193 @@ async def test_refresh_rejects_unexpected_action_and_suppresses_success_audio(ca
     assert call.queue.empty() and not call.session.pending_action_id
     assert not events(call)
     await call.close()
+
+
+async def test_silent_lead_cannot_start_audio_or_extend_deadline(call):
+    await call.message(spoken("Hello"))
+    deadline = call.timer
+    silent = answer("")
+    silent.server_content.turn_complete = False
+    for part, size in zip(silent.server_content.model_turn.parts, (2, 4800), strict=True):
+        part.inline_data.data = bytes(size)
+    await call.message(silent)
+    assert not call.reply.audio and call.timer is deadline
+    assert [event["type"] for event in events(call)] == ["transcript_partial", "transcript_final"]
+    await call.message(answer("Welcome."))
+    assert events(call)[-1]["text_only"] is False
+    await call.close()
+
+
+@pytest.mark.parametrize("buffered, expected", [(0, 8), (9, 11), (100, 20)])
+async def test_generation_complete_waits_for_playout_but_still_times_out(
+    call, monkeypatch, buffered, expected
+):
+    timers = []
+    with monkeypatch.context() as scoped:
+
+        def capture(seconds, callback):
+            timers.append((seconds, callback))
+            return Mock()
+
+        scoped.setattr(asyncio.get_running_loop(), "call_later", capture)
+        part = answer("Verified answer")
+        part.server_content.turn_complete = False
+        await call.message(part)
+        assert timers[-1][0] == 8
+        stale = timers[-1][1]
+        call.reply.playout_until = asyncio.get_running_loop().time() + buffered
+        await call.message(message(server_content={"generation_complete": True}))
+        assert timers[-1][0] == pytest.approx(expected, abs=0.1)
+        await call.message(message(server_content={"output_transcription": {"text": " done"}}))
+        assert timers[-1][0] == pytest.approx(expected, abs=0.1)
+        stale()
+        assert call.ready and call.reply
+        timers[-1][1]()
+        assert not call.ready and call.reason == "stalled"
+    await call.close()
+    assert "turn_complete" not in {e["type"] for e in events(call) if isinstance(e, dict)}
+
+
+async def test_silent_prelude_before_account_tool_does_not_trigger_refresh(call, client):
+    await call.message(spoken("What was my last payment?"))
+    silent = answer("")
+    silent.server_content.turn_complete = False
+    for part in silent.server_content.model_turn.parts:
+        part.inline_data.data = bytes(2)
+    await call.message(silent)
+    assert call.reply.discarded_turn is None and not call.reply.calls
+    await call.message(tool())
+    result = await asyncio.wait_for(call.queue.get(), 2)
+    assert result.kind == "result" and result.data["id"] == "fn"
+    assert call.ready and not call.rotate.is_set()
+    await call.close()
+
+
+async def test_tool_cancelled_before_first_step_cannot_strand_call(call):
+    await call.message(spoken("What was my last payment?"))
+    await call.message(tool())
+    task = call.reply.calls["fn"]
+    await call.message(message(tool_call_cancellation={"ids": ["fn"]}))
+    await asyncio.gather(task, return_exceptions=True)
+    assert task.cancelled() and not call.reply.calls and call.timer is not None
+    await call.message(answer("Stale answer"))
+    assert not call.reply.audio and not call.reply.assistant
+    await call.message(message(server_content={"interrupted": True}))
+    assert call.timer is None and call.queue.empty()
+    assert [e["type"] for e in events(call)] == [
+        "transcript_partial",
+        "transcript_final",
+        "interrupt_flush",
+    ]
+    await call.close()
+
+
+async def test_manual_release_warms_reads_but_suppresses_output_until_transcript(call, client):
+    provider = gemini_live.GeminiLive(AsyncMock())
+    writer = asyncio.create_task(call.writer(provider))
+    try:
+        await call.control({"type": "push_to_talk", "active": True})
+        call.audio(b"\x00\x04" * 320)
+        await call.control({"type": "push_to_talk", "active": False})
+        async with asyncio.timeout(1):
+            while not call.reply:
+                await asyncio.sleep(0)
+        assert call.endpoint and call.timer and call.ignore_output
+        assert not call.pending_interrupt_ack
+        assert set(call.reply.reads.tasks) == {"loans", "payments"}
+        await call.message(answer("Late audio"))
+        await call.message(tool("late"))
+        assert not events(call) and not call.reply.calls
+        await call.message(spoken("What was my last payment?"))
+        assert not call.ignore_output
+        await call.message(tool())
+        await asyncio.gather(*call.reply.calls.values())
+        assert any(e["type"] == "calculation" for e in events(call))
+    finally:
+        writer.cancel()
+        await asyncio.gather(writer, return_exceptions=True)
+        await call.close()
+
+
+@pytest.mark.parametrize("order", ["ack_first", "late_ack", "no_input"])
+async def test_speech_start_cancels_pending_read_before_provider_round_trip(call, monkeypatch, order):
+    started = asyncio.Event()
+
+    async def lookup(*args, **kwargs):
+        started.set()
+        await asyncio.sleep(5)
+
+    monkeypatch.setattr(orchestrator, "execute", lookup)
+    await call.message(spoken("What was my last payment?"))
+    await call.message(tool())
+    await asyncio.wait_for(started.wait(), 1)
+    provider = gemini_live.GeminiLive(AsyncMock())
+    provider.vad = Mock()
+    provider.vad.is_speech.return_value = True
+    writer = asyncio.create_task(call.writer(provider))
+    try:
+        call.audio(bytes(640))
+        call.audio(bytes(640))
+        async with asyncio.timeout(1):
+            while provider.voiced < 2:
+                await asyncio.sleep(0)
+        assert call.reply and not call.awaiting_replacement
+        call.audio(bytes(640))
+        async with asyncio.timeout(1):
+            while call.reply:
+                await asyncio.sleep(0)
+        assert call.awaiting_replacement and call.timer is None
+        await call.message(answer("Stale"))
+        ack = message(server_content={"interrupted": True})
+        if order == "ack_first":
+            await call.message(ack)
+        sent = events(call)
+        assert [e["type"] for e in sent] == ["transcript_partial", "transcript_final", "interrupt_flush"]
+        assert sent[-1]["source"] == "speech"
+        provider.vad.is_speech.return_value = False
+        for _ in range(16):
+            call.audio(bytes(640))
+        async with asyncio.timeout(1):
+            while call.endpoint is None:
+                await asyncio.sleep(0)
+        assert call.reply.replacement and call.timer and call.ignore_output
+        if order == "no_input":
+            await call.message(ack)
+            assert call.timer and call.reply.replacement
+            return
+        await call.message(spoken("Actually check payoff eligibility"))
+        if order == "late_ack":
+            await call.message(ack)
+        assert call.reply.replacement and not call.reply.assistant
+        assert not call.pending_interrupt_ack and call.reply.customer.endswith("eligibility")
+        assert not any(event["type"] == "interrupt_flush" for event in events(call))
+        await call.message(ack)
+        assert call.reply is None and events(call)[-1]["source"] == "provider"
+    finally:
+        writer.cancel()
+        await asyncio.gather(writer, return_exceptions=True)
+        await call.close()
+
+
+async def test_late_provider_ack_after_manual_barge_in_preserves_replacement(call, client):
+    await call.message(spoken("What was my last payment?"))
+    await call.message(tool())
+    provider = gemini_live.GeminiLive(AsyncMock())
+    writer = asyncio.create_task(call.writer(provider))
+    try:
+        await call.control({"type": "push_to_talk", "active": True})
+        call.audio(bytes(640))
+        await call.control({"type": "push_to_talk", "active": False})
+        async with asyncio.timeout(1):
+            while call.endpoint is None:
+                await asyncio.sleep(0)
+        await call.message(spoken("Am I eligible for early payoff?"))
+        await call.message(message(server_content={"interrupted": True}))
+        assert call.reply.replacement and call.reply.customer == "Am I eligible for early payoff?"
+        assert call.timer and not call.pending_interrupt_ack
+        flushes = [e["source"] for e in events(call) if e["type"] == "interrupt_flush"]
+        assert flushes == ["push_to_talk"]
+    finally:
+        writer.cancel()
+        await asyncio.gather(writer, return_exceptions=True)
+        await call.close()

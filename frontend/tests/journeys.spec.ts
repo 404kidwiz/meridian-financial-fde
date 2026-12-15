@@ -72,12 +72,18 @@ test("a first-time reviewer can complete the loan guide without typing a prompt"
   await expect(page.locator(".proposal")).toContainText("$2,000.00");
   await expect(page.getByRole("dialog")).toHaveCount(0);
   await expect(page.locator(".ticket")).toHaveCount(0);
+  await expect(page.getByRole("log")).not.toContainText("Ticket created");
+  await page.setViewportSize({ width: 1024, height: 720 });
+  await expect(button("Review and confirm")).toBeInViewport({ ratio: 1 });
   await button("Review and confirm").press("Enter");
   await button("Confirm request").press("Enter");
   const code = await page.locator(".inbox code").innerText();
   await page.getByLabel("Digit 1").pressSequentially(code);
   await button("Verify and submit").press("Enter");
   await expect(guide).toContainText("Guide complete");
+  await expect(page.getByRole("log")).toContainText(
+    "Ticket created. Your loan balance has not changed.",
+  );
   await expect(page.locator(".account .posted")).toHaveCount(1);
   await expect(page.locator(".account .amount")).toHaveText("$18,023.23");
   await button("Done").press("Enter");
@@ -220,10 +226,23 @@ test("card dispute confirmation, no OTP, status refresh and workflow change", as
   await page.getByText("Dispute a charge").click();
   await page.getByText("Dispute this charge").click();
   await expect(page.locator(".proposal")).toContainText("$489.00");
+  await page.getByRole("button", { name: "Loans", exact: true }).click();
+  await expect(
+    page.getByRole("button", { name: "Switch product" }),
+  ).toBeVisible();
+  await page.getByRole("button", { name: "Cancel", exact: true }).click();
+  await expect(page.locator(".proposal")).toContainText("$489.00");
   await screenshot(page, "07-dispute");
+  await page.setViewportSize({ width: 1024, height: 720 });
+  await expect(page.getByText("Review and confirm")).toBeInViewport({
+    ratio: 1,
+  });
   await page.getByText("Review and confirm").click();
   await page.getByRole("button", { name: "Confirm request" }).click();
   await expect(page.locator(".ticket")).toBeVisible();
+  await expect(page.getByRole("log")).toContainText(
+    "Ticket created. Your dispute is awaiting review.",
+  );
   await page.getByText("Check request status").click();
   await expect(page.getByText("Request status refreshed.")).toBeVisible();
   await page.getByRole("button", { name: "Loans", exact: true }).click();
@@ -280,4 +299,33 @@ test("a changed amount retires the old review and cancel declines the new one", 
   await page.getByText("Cancel", { exact: true }).click();
   await expect(page.getByText("You declined this request")).toBeVisible();
   await expect(page.getByText("No open requests")).toBeVisible();
+});
+
+test("a refusal retires the proposal and only a new approved callback creates a ticket", async ({
+  page,
+}) => {
+  const input = page.getByLabel("Message Meridian");
+  const review = page.getByText("Review and confirm");
+  await input.fill("Request a $2,000 prepayment to reduce term");
+  await input.press("Enter");
+  await expect(review).toBeVisible();
+  await input.fill("Don't make a $2,000 extra payment to reduce term");
+  await input.press("Enter");
+  await expect(
+    page.getByText("I won't submit a request.", { exact: false }),
+  ).toBeVisible();
+  await expect(review).toHaveCount(0);
+  await expect(page.getByText("No open requests")).toBeVisible();
+  await input.fill("Escalate to an agent");
+  await input.press("Enter");
+  await review.click();
+  await expect(page.getByRole("dialog")).toContainText(
+    "Confirm agent follow-up request",
+  );
+  await page.getByRole("button", { name: "Confirm request" }).click();
+  await expect(
+    page.getByText("An agent follow-up has been requested."),
+  ).toBeVisible();
+  await expect(page.locator(".account .posted")).toHaveCount(1);
+  await expect(page.locator(".inbox")).toHaveCount(0);
 });

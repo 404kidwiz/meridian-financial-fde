@@ -1,14 +1,79 @@
 # Live provider acceptance
 
-## December 14, 2026 · post-audit voice latency & silent-turn fixes (pending host-shell rerun)
+See [final QA](FINAL-QA.md) for the most recent release checks, BrowserOS Neo evidence, recovery behavior and remaining limitations. The runs below are historical snapshots.
 
-Three targeted fixes were implemented and unit-tested (`207/207` backend + fake-mic Chrome tests, `20/20` frontend tests) directly addressing the two hosted acceptance defects recorded below:
+## December 14, 2026 · voice latency retest
 
-1. **Bounded speech output, thinking only where supported (`backend/app/voice/gemini_live.py`):** Sets `temperature=0.2` and `max_output_tokens=256`. `ThinkingConfig(thinking_level=MINIMAL)` (env `GEMINI_THINKING_LEVEL`) is sent **only** to models that accept it (`gemini-4-live`, `gemini-3.8-live-extended-thinking`). **Correction (Dec 14, Cloud Run):** the first deploy also sent it to the default `gemini-3.8-live`, which rejects setup with close code `1007` ("Thinking level is not supported for this model"), so every call failed with "Voice is unavailable." An in-Cloud-Run setup matrix confirmed the cause; the allowlist fix restored setup, and setup failures are now logged with the provider reason.
-2. **In-session recovery for silent post-tool turns (`backend/app/voice/session_controller.py`):** When Gemini sends `turn_complete` with zero PCM bytes after receiving a verified tool response, the controller now issues one fail-closed readback on the same open Live connection (rejecting any unexpected tool call) instead of terminating the call. Only a second consecutive silent turn falls back to verified text and `unavailable`.
-3. **Settled read-only transcript stability guard (`backend/app/voice/session_controller.py`):** Shortens `transcript_wait` from `800 ms` to `150 ms` once speech has ended (`420 ms` post-speech VAD) *only* for grammatically complete read-only projections with explicit USD markers and read-only replacement turns matching the called tool. Financial actions and bare-digit/ambiguous transcripts keep the full `800 ms` guard.
+**The 1.2-second target remains open.** [Five consecutive Gemini Live calls](voice-speed.jsonl) through the local gateway passed 50/50 functional checks. Each used ten synthetic questions. No outliers were removed. These checks use stricter signal and financial validation than the earlier call audit. Provider and network conditions varied between runs, so the change in median cannot be attributed to one code change.
 
-> **Verification status:** Outbound `wss://` was rejected (`HTTP 403`) by the local sandbox proxy, so these three fixes are verified in automated unit and fake-microphone browser tests but **have not yet been re-measured against hosted Gemini Live**. Run the [hosted checks](#hosted-checks) from your host terminal to capture updated 5-call measurements before submission. The pre-fix hosted numbers below remain the latest measured hosted evidence.
+| Hands-free result | Previous call audit | Current run | Goal |
+| --- | ---: | ---: | ---: |
+| First non-silent audio, median | 2,146.5 ms | 2,034.0 ms | ≤1,200 ms |
+| First non-silent audio, p95 | 5,805 ms | 3,697 ms | ≤2,000 ms |
+| Audio within 1.2 seconds | 0 of 50 | 0 of 50 | Median ≤1,200 ms |
+| Cards within 3 seconds | 42 of 45 | 44 of 45 | 45 of 45 |
+| Slowest card | 5,101 ms | 6,152 ms | ≤3,000 ms |
+| Slowest interruption flush | 214 ms | 46 ms | ≤300 ms |
+
+Interruption flushes took 45, 46, 42, 43, 44 ms on the local socket. These measure the time from the first replacement frame to cancellation at the client. They exclude device playback. On the automatic speech path the median time from endpoint to tool was 879 ms. Local dispatch took 39 ms. The verified result to first audio took 509 ms across 50 measured responses. Across 50 complete traces, subtracting each turn’s dispatch time from its endpoint-to-audio time still leaves a median of 1,565 ms. This diagnostic excludes the entire wait for the speech boundary.
+
+### What changed
+
+- **Push-to-talk.** Releasing the button starts the same scoped, immutable account reads used in hands-free mode. The provider still has to select a tool. A final or settled transcript must support the amount and strategy. Approval and policy checks stay fresh.
+- **Faster interruption.** The gateway cancels an in-flight account read on a confirmed speech start. It no longer waits for a Gemini round trip. A late interruption acknowledgement cannot erase the replacement transcript. If the provider goes quiet, the replacement endpoint starts an eight-second watchdog.
+- **Reliable playback.** The gateway suppresses premature speech during blocking lookups and strips silent leading packets. Once Gemini signals generation is complete, the watchdog allows buffered playback to finish, with a 20-second cap. An observed 8.45-second playback tail could previously exceed the ordinary eight-second deadline. The stream still needs an explicit completion event.
+- **Stricter checks.** The benchmark rejects silent padding, untagged or stale audio, a wrong strategy, either incorrect savings figure, and a reconnect masquerading as an interruption. USD clarification uses a transcript heuristic. Structured checks cannot certify every spoken word or detect all possible hallucinations.
+
+### Push-to-talk evidence
+
+[Measurements and exploratory failures](voice-latency-evidence.json) include five alternating pairs per query. The controlled test simulated the transcript and tool request 500 ms after button release. Loans, payments and policy took 250, 600 and 40 ms. It used the same in-process HTTP transport for each pair. All 15 pairs produced identical provider payloads. The table measures release to verified result sent to the simulated provider. It excludes Gemini's speech generation and the physical device.
+
+| Median time to verified tool result | Before | After |
+| --- | ---: | ---: |
+| Why the payment changed | 1,107.2 ms | 605.9 ms |
+| Most recent payment | 1,109.7 ms | 605.4 ms |
+| $5,000 comparison | 758.9 ms | 551.1 ms |
+
+A separate **live** four-turn push-to-talk check passed all four requests. The first non-silent packets arrived in 2,296, 2,669, 1,503 and 1,096 ms, a 1,899.5 ms median. Only the last-payment query met the speech target. All four cards arrived within 1,123 ms. This short run does not establish a general speed advantage over hands-free.
+
+An immediate release clipped the final word of a replacement question in a live trace. Gemini selected the payoff tool but the incomplete transcript could not support the selection. Three attempts failed the evidence check. Sending 200 ms of zero samples in one upstream write before manual end restored the final word without capturing more microphone input. All three subsequent live interruptions returned the eligibility card and speech, with exactly one local flush each. The hands-free sample above started before the final manual acknowledgement and decoder changes. Those changes affect push-to-talk only. Separate live push-to-talk and Chrome checks exercised the final build.
+
+### Decisions and limits
+
+A shorter prompt produced long responses and one unexpected interruption. A 360 ms endpoint saved about 60 ms on fluent speech but split “two thousand … dollars” with 360–400 ms gaps, so both changes were discarded. The retained endpoint passed ten fluent fixtures and four pauses through 400 ms. A 420 ms pause can still split the amount. Use push-to-talk and hold through the entire question when pausing between words.
+
+The hosted model and its network path dominate the delay. On the 6,152 ms comparison outlier, 5,402 ms elapsed between sending the speech boundary and receiving the tool call. Alternative native models, input batching and provider activity detection did not show a repeatable win in small diagnostics. A progress tone, silent PCM, speculative answer or earlier timing origin cannot satisfy the target. Before changing the speech architecture, compare identical fixtures over the same gateway from a second region and require the same evidence, cancellation and speech gates.
+
+At the time of this retest the public preview was on the prior revision. Three read-only public smoke questions produced the expected results. The local build passed the Chrome synthetic-device call and the $5,000 to $2,000 follow-up in both modes. A real microphone, echo cancellation and physical speaker onset still need device testing.
+
+## December 14, 2026 · call failure audit
+
+Chrome reproduced a dropped call on the original public preview and the local build. Both returned the payment-change card and a final transcript. Neither sent reply audio before the gateway exited. On the preview, the gateway returned the card at 10.842 seconds and the connection error at 19.231 seconds after test start. This failure occurred after successful setup. An earlier revision had separately rejected the default model’s unsupported thinking configuration.
+
+In a small alternating test with identical synthetic speech and temperature 0.2, two of four capped turns needed a readback and zero of four uncapped turns did. One further capped test at default temperature stalled even after readback. This supports removing the 256-token limit but does not establish the cause of every silent response. The gateway now keeps verified text, labels the missing audio and reconnects once without replay. Repeated silence still fails closed. The [controller tests](../backend/tests/test_voice_controller.py) exercise timeouts, unexpected tool requests during readback, transient startup errors and rejected setup.
+
+Chrome scheduled reply audio in a hands-free call using a synthetic microphone device. Separate browser runs carried a typed $5,000 comparison into a spoken $2,000 follow-up in both hands-free and push-to-talk modes. One development run was interrupted by a live code reload and was rerun with the application stable. The local OpenRouter smoke passed all 20 checks. These checks do not measure physical microphone quality, echo cancellation or speaker latency.
+
+### Public preview after deployment
+
+The [preview](https://meridian-demo-k3trjsynja-uw.a.run.app) moved from revision `meridian-demo-00003-dtt` to `meridian-demo-00004-nwz` after local QA. The new revision received 100% of traffic. The service account, Secret Manager references, origin list, resource settings and concurrency matched the prior configuration.
+
+All [four Chrome calls](voice-preview-audit.json) returned a verified card, scheduled audio, a final transcript and a clean end. The payment question ran once with a Web Audio stream and once through Chrome’s synthetic microphone device. The typed $5,000 comparison followed by a spoken $2,000 change ran hands-free on the main URL and with push-to-talk on the project-number URL. The comparison showed $404.40 in projected savings for the shorter term. Both loan and credit-card text requests returned live results. No demo reset, OTP or request confirmation was performed on the public service. Event offsets include page load and are separate from the speech latency benchmark.
+
+[Original error](screenshots/call-before.png) · [Completed reply](screenshots/call-after.png) · [Spoken follow-up](screenshots/call-follow-up.png)
+
+### Five live Gemini calls through the local gateway
+
+[All 50 synthetic turns](voice-call-audit.jsonl) passed the functional checks across five consecutive calls. Each produced audio, the expected cards or USD clarification and no grounding warning. The 50-turn run began after the token and reconnect changes, before subsequent refusal, setup and UI refinements. Separate browser checks cover the final build. The trial checks structured answers and audio arrival. It does not judge every spoken word.
+
+| Check | Observed | Target | Result |
+| --- | --- | --- | --- |
+| First audio median | 2,146.5 ms | ≤1,200 ms | Missed |
+| First audio p95 | 5,805 ms | ≤2,000 ms | Missed |
+| Verified cards | 42 of 45 within 3 seconds, maximum 5,101 ms | All ≤3,000 ms | Missed |
+| Interruption flush | 208, 141, 201, 160 and 214 ms | All ≤300 ms | Passed |
+
+No turn reached 1,200 ms. The median time from endpoint to tool was 857 ms across 50 turns, local dispatch took 38 ms, and the median tool response to first audio interval was 578 ms across 48 measured intervals. The offline report intentionally exits nonzero for missed timing targets. The earlier failed runs below remain available.
 
 ## December 14, 2026 · voice latency release (pre-fix baseline)
 
@@ -102,8 +167,8 @@ The runner checks turn completion, audio, expected cards, the change from $5,000
 
 1. Run `make test` to install dependencies, run backend and frontend tests and build the Vite bundle.
 2. With desktop Chrome installed, run `cd backend && MERIDIAN_BROWSER_TEST=1 uv run pytest -q tests/test_voice_browser.py`. A headless browser uses a fake microphone with speaker output muted. The test verifies 640-byte frames, interrupts a slow payment read, changes intent to early payoff and checks that the abandoned tool never replies.
-3. On macOS with ffmpeg and the system speech synthesizer, `cd backend && uv run python ../scripts/voice_trials.py --dry-run` runs the production endpoint detector against ten synthetic questions and one split-amount fixture. Each should produce one endpoint.
-4. Grade the stored release sample locally with `cd backend && uv run --frozen python ../scripts/voice_trials.py --report ../docs/voice-latency.jsonl`. A nonzero exit indicates a failed gate, even when the functional checks pass.
+3. On macOS with ffmpeg and the system speech synthesizer, `cd backend && uv run python ../scripts/voice_trials.py --dry-run` runs the production endpoint detector against ten synthetic questions and four split-amount fixtures with 320, 360, 380 and 400 ms pauses. Each should produce one endpoint.
+4. Grade the current hands-free run locally with `cd backend && uv run --frozen python ../scripts/voice_trials.py --report ../docs/voice-speed.jsonl`. A nonzero exit indicates a failed gate, even when the functional checks pass.
 
 ## Hosted checks
 
@@ -117,7 +182,7 @@ uv run python ../scripts/voice_trials.py --live --count 10 --runs 5 > /tmp/merid
 uv run python ../scripts/voice_trials.py --report /tmp/meridian-voice.jsonl
 ```
 
-The first command requests 20 text turns, checking the evidence and provider mode. Two consecutive degradations stop the run. The second streams synthetic 16 kHz microphone input through the gateway. It reports setup and first received PCM relative to synthetic audio end. The interruption trial changes intent during a deliberately slow payment lookup. Inspect every pass flag, skipped case and grounding warning. The third command grades the full sample offline. Keep failed and incomplete trials. Save only timings and categorical results.
+The first command requests 20 text turns, checking the evidence and provider mode. Two consecutive degradations stop the run. The second streams synthetic 16 kHz microphone input through the gateway. It reports setup separately and measures from the end of the synthetic utterance to the first tagged PCM packet with at least 24 samples at or above −50 dBFS. This excludes silent padding and single clicks. The interruption trial changes intent during a deliberately slow payment lookup. Inspect every pass flag, skipped case and grounding warning. The third command grades the full sample offline. Keep failed and incomplete trials. Save only timings and categorical results.
 
 ## Audible acceptance
 

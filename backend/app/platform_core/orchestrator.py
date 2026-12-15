@@ -3,6 +3,7 @@
 import asyncio
 import re
 from app.config import settings
+from app.domains.guided import refuses_action
 from app.platform_core import action_guard as guard, llm_client, telemetry, tool_registry as registry
 from app.platform_core.state_store import TurnContext, SessionState
 
@@ -17,6 +18,16 @@ async def interrupt(session, generation):
     async with session.lock:
         if session.generation == generation:
             session.generation += 1
+
+
+async def withdraw_review(session, turn, message):
+    """A spoken refusal can arrive without a model function call."""
+    if not session.pending_action_id or not refuses_action(message):
+        return
+    async with session.lock:
+        if session.current(turn) and session.pending_action_id:
+            await guard.supersede(session, "Request declined.")
+            session.revision += 1
 
 
 def mode(s):
@@ -48,6 +59,7 @@ async def execute(session, turn, message, *, tool_name=None, arguments=None, cha
     outcome = "interrupted"
     try:
         args = arguments or {}
+        refused = refuses_action(message)
         if forbidden(s, message, args):
             result = {
                 "text": "I can only help with your selected account. Switch customers to view another demo account."
@@ -59,7 +71,7 @@ async def execute(session, turn, message, *, tool_name=None, arguments=None, cha
                     name = tool_name
                 else:
                     name, args = registry.parse(s, message)
-                    if settings.openrouter_api_key:
+                    if settings.openrouter_api_key and not refused:
                         try:
                             proposed = await llm_client.plan(s, message)
                             # Let the provider interpret free-form language. Keep guided commands
@@ -75,7 +87,10 @@ async def execute(session, turn, message, *, tool_name=None, arguments=None, cha
             if not s.current(turn):
                 return []
             with telemetry.span("dispatch"):
-                result = await registry.handle(s, name, args, message)
+                if refused and name in registry.ACTIONS | {"review_request", "help"}:
+                    result = {"text": "I won't submit a request."}
+                else:
+                    result = await registry.handle(s, name, args, message)
             outcome = "completed"
         cards = [x for x in [result.get("calculation"), *result.get("additional_calculations", [])] if x]
         text = result["text"]
@@ -94,9 +109,7 @@ async def execute(session, turn, message, *, tool_name=None, arguments=None, cha
             if "currency" in result:
                 s.currency = result["currency"]
             if s.pending_action_id and (
-                re.search(r"\b(cancel|decline|never mind|nevermind)\b", message, re.I)
-                or s.currency == "awaiting_usd"
-                or result.get("supersede")
+                refused or s.currency == "awaiting_usd" or result.get("supersede")
             ):
                 await guard.supersede(s, "Please review the new terms.")
             for card in cards:

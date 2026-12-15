@@ -1,8 +1,10 @@
 # Guided servicing performance
 
-**The latest run passed 260 of 260 Guided turns** on Dec 14, 2026 ([docs/benchmark.json](benchmark.json)). At 50 sessions, total p95 was **972.29 ms** (p99 **1,002.07 ms**) against a 1,500 ms local target, with zero errors, zero SQLite lock warnings, and all fault-recovery and action-race checks green. Prior runs (`951.44 ms` p95 in `benchmark-voice.json` and earlier load failures before the pool fix) remain archived below.
+**Call repair verification, Dec 14, 2026.** [The local Guided rerun](benchmark-call-audit.json) passed 260 of 260 turns. At 50 concurrent sessions the 200 turns completed in 946.80 ms at p95 and 997.90 ms at p99. No database locks or server errors occurred. The fault scenarios, duplicate approvals, OTP and lost-receipt checks passed. This benchmark exercises local text and simulated backends. For Gemini speech, see [live acceptance](LIVE.md).
 
-## Latest post-audit measurements (`docs/benchmark.json`)
+**The earlier run passed 260 of 260 Guided turns** on Dec 14, 2026 ([docs/benchmark.json](benchmark.json)). At 50 sessions, total p95 was **972.29 ms** (p99 **1,002.07 ms**) against a 1,500 ms local target, with zero errors, zero SQLite lock warnings, and all fault-recovery and action-race checks green. Prior runs (`951.44 ms` p95 in `benchmark-voice.json` and earlier load failures before the pool fix) remain archived below.
+
+## Previous post-audit measurements (`docs/benchmark.json`)
 
 | Concurrent sessions | Passed | Errors | First useful p50 / p95 (ms) | Total p50 / p95 (ms) | Total p99 (ms) |
 | ---: | ---: | ---: | ---: | ---: | ---: |

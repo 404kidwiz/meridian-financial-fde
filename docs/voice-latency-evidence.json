@@ -1,0 +1,522 @@
+{
+  "date": "2026-12-14",
+  "description": "Synthetic local gateway trials. Provider audio onset is measured at the client socket. Device acoustics are excluded.",
+  "live_push_to_talk": [
+    {
+      "setup_ms": 1129
+    },
+    {
+      "trial": "explain",
+      "checks": 2,
+      "cards": [
+        "payment_change"
+      ],
+      "card_generations": [
+        1
+      ],
+      "pcm_bytes": 300000,
+      "interrupted": false,
+      "evidence_ms": 575,
+      "first_pcm_ms": 2296,
+      "grounding_warning": false,
+      "voice_ms": {
+        "endpoint_to_tool": 534.43,
+        "transcript_wait": 0.0,
+        "dispatch": 38.88,
+        "endpoint_to_pcm": 2294.72,
+        "result_to_pcm": 1720.6
+      },
+      "signal": true,
+      "refreshed": false,
+      "generation": 1,
+      "audio_generation": 1,
+      "pass": true
+    },
+    {
+      "trial": "compare",
+      "checks": 2,
+      "cards": [
+        "scenario_comparison"
+      ],
+      "card_generations": [
+        2
+      ],
+      "pcm_bytes": 365760,
+      "interrupted": false,
+      "evidence_ms": 1123,
+      "correct_amount": true,
+      "correct_strategy": true,
+      "correct_savings": true,
+      "first_pcm_ms": 2669,
+      "grounding_warning": false,
+      "voice_ms": {
+        "endpoint_to_tool": 1090.63,
+        "transcript_wait": 0.1,
+        "dispatch": 30.88,
+        "endpoint_to_pcm": 2667.68,
+        "result_to_pcm": 1545.28
+      },
+      "signal": true,
+      "refreshed": false,
+      "generation": 2,
+      "audio_generation": 2,
+      "pass": true
+    },
+    {
+      "trial": "change",
+      "checks": 2,
+      "cards": [
+        "scenario_comparison"
+      ],
+      "card_generations": [
+        3
+      ],
+      "pcm_bytes": 340800,
+      "interrupted": false,
+      "evidence_ms": 1035,
+      "correct_followup": true,
+      "correct_strategy": true,
+      "correct_savings": true,
+      "first_pcm_ms": 1503,
+      "grounding_warning": false,
+      "voice_ms": {
+        "endpoint_to_tool": 970.75,
+        "transcript_wait": 0.09,
+        "dispatch": 62.5,
+        "endpoint_to_pcm": 1501.98,
+        "result_to_pcm": 468.01
+      },
+      "signal": true,
+      "refreshed": false,
+      "generation": 3,
+      "audio_generation": 3,
+      "pass": true
+    },
+    {
+      "trial": "latest",
+      "checks": 2,
+      "cards": [
+        "result"
+      ],
+      "card_generations": [
+        4
+      ],
+      "pcm_bytes": 348960,
+      "interrupted": false,
+      "evidence_ms": 633,
+      "first_pcm_ms": 1096,
+      "grounding_warning": false,
+      "voice_ms": {
+        "endpoint_to_tool": 630.88,
+        "transcript_wait": 0.0,
+        "dispatch": 0.45,
+        "endpoint_to_pcm": 1094.14,
+        "result_to_pcm": 462.18
+      },
+      "signal": true,
+      "refreshed": false,
+      "generation": 4,
+      "audio_generation": 4,
+      "pass": true
+    }
+  ],
+  "live_push_to_talk_interrupt": [
+    {
+      "mode": "push_to_talk",
+      "flush_ms": 1,
+      "verified_cards": [
+        "eligibility"
+      ],
+      "first_pcm_ms": 1787,
+      "passed": true
+    },
+    {
+      "mode": "push_to_talk",
+      "flush_ms": 1,
+      "verified_cards": [
+        "eligibility"
+      ],
+      "first_pcm_ms": 2806,
+      "passed": true
+    },
+    {
+      "mode": "push_to_talk",
+      "flush_ms": 1,
+      "verified_cards": [
+        "eligibility"
+      ],
+      "first_pcm_ms": 1815,
+      "passed": true
+    }
+  ],
+  "controlled_push_to_talk": {
+    "conditions_ms": {
+      "transcript_and_tool": 500,
+      "loans": 250,
+      "payments": 600,
+      "policies": 40
+    },
+    "endpoint": "button release to verified result sent to simulated provider",
+    "turns": [
+      {
+        "tool": "explain_payment",
+        "elapsed_ms": {
+          "before": [
+            1124.2,
+            1110.5,
+            1107.2,
+            1104.4,
+            1104.5
+          ],
+          "after": [
+            648.3,
+            607.0,
+            605.8,
+            602.3,
+            605.9
+          ]
+        },
+        "median_ms": {
+          "before": 1107.2,
+          "after": 605.9
+        },
+        "identical_payloads": true
+      },
+      {
+        "tool": "last_payment",
+        "elapsed_ms": {
+          "before": [
+            1110.5,
+            1111.2,
+            1108.8,
+            1109.7,
+            1105.4
+          ],
+          "after": [
+            608.3,
+            602.1,
+            605.4,
+            604.5,
+            606.2
+          ]
+        },
+        "median_ms": {
+          "before": 1109.7,
+          "after": 605.4
+        },
+        "identical_payloads": true
+      },
+      {
+        "tool": "simulate_prepayment",
+        "elapsed_ms": {
+          "before": [
+            761.3,
+            755.7,
+            758.9,
+            755.8,
+            769.1
+          ],
+          "after": [
+            550.4,
+            557.6,
+            551.1,
+            554.6,
+            544.8
+          ]
+        },
+        "median_ms": {
+          "before": 758.9,
+          "after": 551.1
+        },
+        "identical_payloads": true
+      }
+    ]
+  },
+  "browser_live": {
+    "device": {
+      "mode": "start",
+      "errors": 0,
+      "audio": 276480,
+      "words": true,
+      "handshake": 101,
+      "schedule_ms": 0.5,
+      "pass": true
+    },
+    "guide": {
+      "mode": "guide",
+      "errors": 0,
+      "audio": 372960,
+      "words": true,
+      "handshake": 101,
+      "schedule_ms": 0.2999999523162842,
+      "pass": true
+    },
+    "manual": {
+      "mode": "manual",
+      "errors": 0,
+      "audio": 376320,
+      "words": true,
+      "handshake": 101,
+      "schedule_ms": 1,
+      "pass": true
+    }
+  },
+  "public_preview_unchanged": {
+    "observed": 3,
+    "passed": 3,
+    "errors": [],
+    "first_pcm_ms": [
+      3294,
+      3409,
+      1704
+    ]
+  },
+  "offline_boundaries": [
+    {
+      "fixture": "explain",
+      "frames": 95,
+      "endpoint_ms": [
+        420
+      ]
+    },
+    {
+      "fixture": "compare",
+      "frames": 195,
+      "endpoint_ms": [
+        420
+      ]
+    },
+    {
+      "fixture": "change",
+      "frames": 96,
+      "endpoint_ms": [
+        440
+      ]
+    },
+    {
+      "fixture": "latest",
+      "frames": 64,
+      "endpoint_ms": [
+        420
+      ]
+    },
+    {
+      "fixture": "history",
+      "frames": 121,
+      "endpoint_ms": [
+        420
+      ]
+    },
+    {
+      "fixture": "interrupt",
+      "frames": 130,
+      "endpoint_ms": [
+        440
+      ]
+    },
+    {
+      "fixture": "payoff",
+      "frames": 124,
+      "endpoint_ms": [
+        420
+      ]
+    },
+    {
+      "fixture": "shorter",
+      "frames": 169,
+      "endpoint_ms": [
+        420
+      ]
+    },
+    {
+      "fixture": "fees",
+      "frames": 82,
+      "endpoint_ms": [
+        420
+      ]
+    },
+    {
+      "fixture": "currency",
+      "frames": 168,
+      "endpoint_ms": [
+        440
+      ]
+    },
+    {
+      "fixture": "amount_pause_320",
+      "frames": 157,
+      "endpoint_ms": [
+        420
+      ]
+    },
+    {
+      "fixture": "amount_pause_360",
+      "frames": 159,
+      "endpoint_ms": [
+        420
+      ]
+    },
+    {
+      "fixture": "amount_pause_380",
+      "frames": 160,
+      "endpoint_ms": [
+        420
+      ]
+    },
+    {
+      "fixture": "amount_pause_400",
+      "frames": 161,
+      "endpoint_ms": [
+        420
+      ]
+    }
+  ],
+  "exploratory_runs_excluded_from_benchmark": {
+    "short_prompt_attempt_1": {
+      "observed": 1,
+      "passed": 0,
+      "errors": [
+        "unexpected_interrupt"
+      ],
+      "first_pcm_ms": [
+        2289
+      ]
+    },
+    "short_prompt_attempt_2": {
+      "observed": 10,
+      "passed": 10,
+      "errors": [],
+      "first_pcm_ms": [
+        7531,
+        2154,
+        2019,
+        8529,
+        2465,
+        2296,
+        1986,
+        2137,
+        2296,
+        2160
+      ]
+    },
+    "faster_endpoint_stopped_for_guard_changes": {
+      "observed": 11,
+      "passed": 11,
+      "errors": [],
+      "first_pcm_ms": [
+        1762,
+        4221,
+        1990,
+        2039,
+        2056,
+        2290,
+        1928,
+        2136,
+        1780,
+        1720,
+        2311
+      ]
+    },
+    "faster_endpoint_stopped_after_pause_regression": {
+      "observed": 8,
+      "passed": 8,
+      "errors": [],
+      "first_pcm_ms": [
+        2288,
+        3183,
+        2025,
+        2128,
+        1548,
+        2290,
+        1988,
+        2056
+      ]
+    },
+    "local_interrupt_stopped_for_ack_guard": {
+      "observed": 11,
+      "passed": 11,
+      "errors": [],
+      "first_pcm_ms": [
+        2806,
+        3705,
+        2033,
+        1613,
+        1525,
+        2258,
+        1987,
+        2128,
+        1770,
+        2155,
+        2298
+      ]
+    },
+    "manual_before_decoder_tail": {
+      "observed": 4,
+      "passed": 4,
+      "errors": [],
+      "first_pcm_ms": [
+        1796,
+        2217,
+        1496,
+        5213
+      ]
+    },
+    "manual_interrupt_before_decoder_tail": {
+      "failures": 3,
+      "reason": "audio began before eligibility evidence",
+      "diagnostic": "The synthetic early payoff question ended before the final word in the observed input transcription."
+    },
+    "rejected_endpoint_360ms": [
+      {
+        "fixture": "amount_pause_340",
+        "before_ms": [
+          420
+        ],
+        "after_ms": [
+          360
+        ]
+      },
+      {
+        "fixture": "amount_pause_360",
+        "before_ms": [
+          420
+        ],
+        "after_ms": [
+          -1320,
+          360
+        ]
+      },
+      {
+        "fixture": "amount_pause_380",
+        "before_ms": [
+          420
+        ],
+        "after_ms": [
+          -1340,
+          360
+        ]
+      },
+      {
+        "fixture": "amount_pause_400",
+        "before_ms": [
+          420
+        ],
+        "after_ms": [
+          -1360,
+          360
+        ]
+      },
+      {
+        "fixture": "amount_pause_420",
+        "before_ms": [
+          -1320,
+          420
+        ],
+        "after_ms": [
+          -1380,
+          360
+        ]
+      }
+    ]
+  }
+}

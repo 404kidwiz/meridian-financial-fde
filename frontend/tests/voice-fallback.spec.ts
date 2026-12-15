@@ -35,8 +35,133 @@ test("simulated microphone denial leaves guided text usable", async ({
   await expect(page.getByRole("button", { name: "Retry call" })).toBeVisible();
   await page.getByRole("button", { name: "Type instead" }).click();
   await expect(page.getByLabel("Message Meridian")).toBeFocused();
+  await expect(
+    page.getByRole("button", { name: "Start guided demo" }),
+  ).toBeVisible();
+  await expect(page.getByRole("button", { name: "Retry call" })).toHaveCount(0);
   await page.getByText("Explain my payment").click();
   await expect(page.locator(".scenario")).toContainText("$908.90");
+});
+
+for (const target of ["Elena", "Cards"]) {
+  test(`expired voice session restarts in ${target} without reusing stale auth`, async ({
+    page,
+  }) => {
+    await page.addInitScript(() => {
+      Object.defineProperty(navigator.mediaDevices, "getUserMedia", {
+        value: async () =>
+          new AudioContext().createMediaStreamDestination().stream,
+      });
+    });
+    let connections = 0;
+    await page.routeWebSocket("**/ws/voice/**", (socket) => {
+      connections++;
+      socket.onMessage((data) => {
+        if (
+          typeof data !== "string" ||
+          JSON.parse(data).type !== "authenticate"
+        )
+          return;
+        if (connections === 1) void socket.close({ code: 4401 });
+        else socket.send(JSON.stringify({ type: "ready" }));
+      });
+    });
+    const button = (name: string) =>
+      page.getByRole("button", { name, exact: true });
+    const customer = page.getByLabel("Customer", { exact: true });
+    const checkTarget = async () => {
+      if (target === "Elena")
+        await expect(page.getByText("•••1094")).toBeVisible();
+      else
+        await expect(button("Cards")).toHaveAttribute("aria-pressed", "true");
+    };
+    await page.goto("/");
+    if (target === "Elena")
+      await customer.selectOption({ label: "Elena Rostova" });
+    else await button("Cards").click();
+    await checkTarget();
+    await button("Start call").click();
+    await expect(page.getByRole("alert")).toContainText("session ended");
+    await expect(button("Retry call")).toHaveCount(0);
+    const login = page.waitForRequest("**/api/auth/session");
+    await button("Start a new session").click();
+    expect(Boolean(await (await login).headerValue("authorization"))).toBe(
+      false,
+    );
+    await checkTarget();
+    expect(connections).toBe(1);
+    await button("Start call").click();
+    await expect(page.locator(".call")).toHaveAttribute(
+      "data-state",
+      "listening",
+    );
+    await button(target === "Elena" ? "End" : "Loans").click();
+    if (target === "Cards") {
+      await expect(button("Switch product")).toBeVisible();
+      await button("Cancel").click();
+      await expect(page.locator(".call")).toHaveAttribute(
+        "data-state",
+        "listening",
+      );
+      await button("Loans").click();
+      await button("Switch product").click();
+      await expect(button("Loans")).toHaveAttribute("aria-pressed", "true");
+    }
+    await expect(page.locator(".call")).toHaveAttribute("data-state", "idle");
+  });
+}
+
+test("a silent reply remains readable and the next turn stays in the same call", async ({
+  page,
+}) => {
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator.mediaDevices, "getUserMedia", {
+      value: async () =>
+        new AudioContext().createMediaStreamDestination().stream,
+    });
+  });
+  let opened = 0;
+  await page.routeWebSocket("**/ws/voice/**", (socket) => {
+    opened++;
+    socket.onMessage((data) => {
+      if (typeof data !== "string" || JSON.parse(data).type !== "authenticate")
+        return;
+      const turn = { turn_id: "first", generation: 1 };
+      const next = { turn_id: "next", generation: 2 };
+      for (const event of [
+        { type: "ready" },
+        {
+          ...turn,
+          type: "transcript_final",
+          role: "assistant",
+          text: "Verified answer",
+        },
+        { ...turn, type: "turn_complete", text_only: true },
+        { type: "status", phase: "reconnecting" },
+        { type: "ready" },
+        {
+          ...next,
+          type: "transcript_final",
+          role: "assistant",
+          text: "Next answer",
+        },
+        { ...next, type: "turn_complete" },
+      ])
+        socket.send(JSON.stringify(event));
+    });
+  });
+  await page.goto("/");
+  await page.getByRole("button", { name: "Start call" }).click();
+  await expect(page.getByText("Audio unavailable for this reply")).toHaveCount(
+    1,
+  );
+  await expect(page.getByText(/Verified answer/)).toBeVisible();
+  await expect(page.getByText(/Next answer/)).toBeVisible();
+  await expect(page.locator(".call")).toHaveAttribute(
+    "data-state",
+    "listening",
+  );
+  expect(opened).toBe(1);
 });
 
 test("a reconnecting call can end into text without losing the guided comparison", async ({

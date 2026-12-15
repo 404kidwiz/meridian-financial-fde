@@ -14,6 +14,8 @@ RUN uv sync --frozen --no-dev --no-install-project
 COPY workflows/ /workspace/workflows/
 COPY backend/app/ ./app/
 COPY --from=ui /workspace/frontend/dist/ /workspace/frontend/dist/
+# Keep packaged code root-owned and readable when built from a private checkout.
+RUN chmod -R a+rX,go-w /workspace/backend/app /workspace/workflows /workspace/frontend/dist
 ENV PATH="/workspace/backend/.venv/bin:$PATH" PYTHONDONTWRITEBYTECODE=1 DB_PATH=/data/meridian.sqlite PORT=8080
 USER meridian
 EXPOSE 8080

@@ -9,6 +9,8 @@ afterEach(() => {
 function fixture() {
   vi.useFakeTimers()
   const states: VoiceState[] = []
+  const reasons: (string | undefined)[] = []
+  const onSessionExpired = vi.fn()
   const events = vi.fn()
   const lookup = vi.fn()
   const tone = {
@@ -104,13 +106,19 @@ function fixture() {
     token: 'secret',
     onLevel,
     onHold,
-    onState: (s) => states.push(s),
+    onState: (s, reason) => {
+      states.push(s)
+      reasons.push(reason)
+    },
+    onSessionExpired,
     onEvent: events,
     onLookup: lookup,
   })
   return {
     client,
     states,
+    reasons,
+    onSessionExpired,
     events,
     sockets,
     contexts,
@@ -183,13 +191,40 @@ test('authenticate before capture, flush all playback and reject stale audio and
   expect(ws.close).toHaveBeenCalledOnce()
 })
 
-test('denied microphone keeps voice unavailable and never starts the socket', async () => {
-  const { client, getUserMedia, sockets, states } = fixture()
-  getUserMedia.mockRejectedValueOnce(new DOMException('Denied', 'NotAllowedError'))
+test.each([
+  ['NotAllowedError', 'Microphone access was denied'],
+  ['NotFoundError', 'No microphone found'],
+  ['NotReadableError', 'Another app'],
+  ['SecurityError', 'secure demo'],
+  ['UnknownError', 'Could not start voice'],
+])('%s gives specific guidance without opening a socket', async (name, hint) => {
+  const { client, getUserMedia, sockets, states, reasons, contexts } = fixture()
+  getUserMedia.mockRejectedValueOnce(new DOMException('Private device detail', name))
   await client.start()
   expect(states).toEqual(['connecting', 'unavailable'])
+  expect(reasons.at(-1)).toContain(hint)
+  expect(reasons.at(-1)).not.toContain('Private device detail')
+  expect(contexts[0].close).toHaveBeenCalledOnce()
   expect(sockets).toHaveLength(0)
 })
+
+test.each([
+  [4401, 'session ended', 1],
+  [4403, 'secure demo', 0],
+  [4400, 'connection ended', 0],
+] as const)(
+  'close %i releases the mic and never reconnects with stale auth',
+  async (code, hint, expired) => {
+    const { client, sockets, track, reasons, onSessionExpired } = fixture()
+    await client.start()
+    sockets[0].onclose({ code })
+    sockets[0].onclose({ code: 4401 })
+    expect(reasons.at(-1)).toContain(hint)
+    expect(track.stop).toHaveBeenCalledOnce()
+    expect(onSessionExpired).toHaveBeenCalledTimes(expired)
+    expect(sockets).toHaveLength(1)
+  },
+)
 
 async function connected() {
   const f = fixture()
@@ -201,6 +236,104 @@ async function connected() {
   send({ type: 'ready' })
   return { ...f, send, ws, status }
 }
+
+test('recovery gates capture and playback until ready resumes the same silent turn', async () => {
+  const { client, status, send, track, ws, source, states, lookup, events } = await connected()
+  status('pending', 4)
+  vi.advanceTimersByTime(150)
+  expect(lookup).toHaveBeenLastCalledWith('payments')
+  send({ type: 'status', phase: 'reconnecting', preserve_generation: 4 })
+  expect(track.enabled).toBe(false)
+  expect(lookup).toHaveBeenLastCalledWith(undefined)
+  events.mockClear()
+  send({ type: 'audio_start', generation: 4 })
+  ws.onmessage({ data: new ArrayBuffer(4) })
+  send({ type: 'transcript_final', generation: 5, role: 'assistant' })
+  expect(events).not.toHaveBeenCalled()
+  expect(states.at(-1)).toBe('reconnecting')
+  expect(source.start).not.toHaveBeenCalled()
+  send({ type: 'ready', preserve_generation: 4 })
+  expect(track.enabled).toBe(true)
+  expect(states.at(-1)).toBe('thinking')
+  ws.onmessage({ data: new ArrayBuffer(4) })
+  expect(source.start).not.toHaveBeenCalled()
+  send({ type: 'audio_start', generation: 4 })
+  ws.onmessage({ data: new ArrayBuffer(4) })
+  expect(source.start).toHaveBeenCalledOnce()
+  expect(states.at(-1)).toBe('speaking')
+  send({ type: 'turn_complete', generation: 4 })
+  source.onended()
+  expect(states.at(-1)).toBe('listening')
+  client.end()
+})
+
+test('failed recovery admits only a verified final answer and text-only completion once', async () => {
+  const { client, send, status, events, states, track } = await connected()
+  status('pending', 2)
+  send({ type: 'status', phase: 'reconnecting', preserve_generation: 2 })
+  events.mockClear()
+  const answer = { type: 'transcript_final', generation: 2, role: 'assistant', text: 'Answer' }
+  const complete = { type: 'turn_complete', generation: 2, text_only: true }
+  send({ ...answer, role: 'customer' })
+  send({ ...answer, type: 'transcript_partial' })
+  send({ ...answer, generation: 1 })
+  send({ ...complete, text_only: false })
+  send(answer)
+  send(complete)
+  send(answer)
+  send(complete)
+  expect(events.mock.calls).toEqual([[answer], [complete]])
+  expect(track.enabled).toBe(false)
+  expect(states.at(-1)).toBe('reconnecting')
+  send({ type: 'error', scope: 'connection' })
+  expect(states.at(-1)).toBe('unavailable')
+  client.end()
+})
+
+test.each([2, undefined])(
+  'a mismatched or missing ready marker (%s) retires the preserved turn',
+  async (marker) => {
+    const { client, status, send, states, events } = await connected()
+    status('pending', 3)
+    send({ type: 'status', phase: 'reconnecting', preserve_generation: 3 })
+    send({ type: 'ready', preserve_generation: marker })
+    events.mockClear()
+    send({ type: 'audio_start', generation: 3 })
+    expect(events).not.toHaveBeenCalled()
+    expect(states.at(-1)).toBe('listening')
+    client.end()
+  },
+)
+
+test.each(['obsolete', 'string', 'audio', 'complete', 'interrupted', 'typed', 'paused'])(
+  'recovery rejects invalid preservation (%s)',
+  async (scenario) => {
+    const { client, send, status, events, states, source, ws } = await connected()
+    status('pending', 3)
+    if (scenario === 'audio') send({ type: 'audio_start', generation: 3 })
+    if (scenario === 'complete') send({ type: 'turn_complete', generation: 3 })
+    const marker = scenario === 'obsolete' ? 2 : scenario === 'string' ? '3' : 3
+    send({ type: 'status', phase: 'reconnecting', preserve_generation: marker })
+    if (scenario === 'interrupted') send({ type: 'interrupt_flush', generation: 3 })
+    if (scenario === 'typed') {
+      client.textStarted()
+      client.textDone(4)
+    }
+    if (scenario === 'paused') {
+      client.setPaused(true)
+      client.setPaused(false)
+    }
+    events.mockClear()
+    send({ type: 'transcript_final', generation: 3, role: 'assistant' })
+    expect(events).not.toHaveBeenCalled()
+    send({ type: 'ready', preserve_generation: 3 })
+    send({ type: 'audio_start', generation: 3 })
+    ws.onmessage({ data: new ArrayBuffer(4) })
+    expect(source.start).not.toHaveBeenCalled()
+    expect(states.at(-1)).toBe('listening')
+    client.end()
+  },
+)
 
 test('a slow lookup has one local cue outside the real reply audio clock', async () => {
   const { client, send, status, lookup, track, source, tone, ws } = await connected()
@@ -292,6 +425,16 @@ test('interrupt_flush holds interrupted state for 120 ms before returning to lis
   vi.advanceTimersByTime(1)
   expect(states.at(-1)).toBe('listening')
   client.end()
+})
+
+test('a second failed handshake explains how to reach the secure demo', async () => {
+  const { client, sockets, reasons } = fixture()
+  await client.start()
+  sockets[0].onclose({ code: 1006 })
+  await vi.waitFor(() => expect(sockets).toHaveLength(2))
+  sockets[1].onclose({ code: 1006 })
+  expect(reasons.at(-1)).toContain('secure demo')
+  expect(sockets).toHaveLength(2)
 })
 
 test('automatic reconnect reuses unlocked AudioContext and only closes on end', async () => {

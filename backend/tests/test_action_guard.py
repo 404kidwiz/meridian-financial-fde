@@ -10,8 +10,11 @@ from pydantic import ValidationError
 from app.auth.jwt_guard import issue
 from app.mock_enterprise import chaos, db
 from app.platform_core import action_guard as guard
-from app.platform_core import connector_runtime, telemetry
+from app.platform_core import connector_runtime, orchestrator, telemetry
 from app.platform_core.state_store import SessionState, sessions
+from app.voice.session_controller import Call
+from app.voice.transport import Browser
+from google.genai.types import LiveServerMessage
 
 
 def _headers(session):
@@ -61,6 +64,44 @@ async def approval(client, monkeypatch):
     client.headers.update(_headers(session))
     yield session, client
     guard.reset_limits(session)
+
+
+@pytest.mark.parametrize("channel", ["voice", "text"])
+async def test_refusal_invalidates_existing_review_even_if_model_proposes_action(approval, channel):
+    session, client = approval
+    url, body = await _prepare(session)
+    turn = await orchestrator.begin_turn(session)
+    events = await orchestrator.execute(
+        session,
+        turn,
+        "Don't make a $1,000 extra payment to reduce term",
+        channel=channel,
+        tool_name="request_prepayment",
+        arguments={"currency": "USD", "raw_amount_text": "$1,000", "strategy": "reduce_term"},
+    )
+    assert not any(e["type"] == "pending_action" for e in events)
+    assert not session.pending_action_id
+    response = await _confirm(client, url, body)
+    assert response.status_code == 409 and response.json()["state"] == "superseded"
+    assert not await db.audits(session.tenant_id, session.customer_id)
+
+
+async def test_spoken_no_without_a_tool_retires_review_only_after_final_input(approval):
+    session, client = approval
+    url, body = await _prepare(session)
+    call = Call(session, Browser(None, session))
+    call.ready = True
+    try:
+        for text, finished in (("No", False), (", thanks.", True)):
+            await call.message(
+                LiveServerMessage(
+                    server_content={"input_transcription": {"text": text, "finished": finished}}
+                )
+            )
+            assert bool(session.pending_action_id) is not finished
+        assert (await _confirm(client, url, body)).status_code == 409
+    finally:
+        await call.close()
 
 
 async def test_boundary_concurrency_and_prior_session_receipt(approval, monkeypatch):

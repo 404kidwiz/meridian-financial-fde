@@ -12,7 +12,7 @@ from app.platform_core.tool_registry import declarations
 from app.voice.transport import Command
 
 INSTRUCTIONS = """You are Meridian, a concise US customer servicing assistant.
-Call a fresh function for every account question, even repeated questions or changes
+Call a fresh function immediately, without a preamble, for every account question, even repeated questions or changes
 of amount. Tool results expire after each answer. For an extra payment use
 simulate_prepayment. Only use a combined payment explanation
 and prepayment comparison when the customer also asks why a payment changed.
@@ -58,7 +58,8 @@ def config(workflow_id: str, handle: str | None):
     return types.LiveConnectConfig(
         response_modalities=["AUDIO"],
         temperature=0.2,
-        max_output_tokens=256,
+        # Let Live budget the audio turn. A 256-token cap can leave the
+        # verified tool result with no speech. Instructions bound the wording.
         thinking_config=thinking,
         input_audio_transcription=types.AudioTranscriptionConfig(language_codes=["en-US"]),
         realtime_input_config=types.RealtimeInputConfig(
@@ -91,6 +92,11 @@ class GeminiLive:
     async def end(self):
         self.preroll.clear()
         self.voiced = self.quiet = 0
+        if self.manual and self.active:
+            # An immediate button release can clip the final word in Live's
+            # transcript. Flush the decoder with 200 ms of synthetic quiet
+            # in one send. Never extend mic capture or sleep on release.
+            await self.pcm(bytes(16000 * 2 // 5))
         self.manual = False
         if self.active:
             await self.live.send_realtime_input(activity_end=types.ActivityEnd())

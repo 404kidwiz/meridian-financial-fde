@@ -22,6 +22,7 @@ class Settings(BaseSettings):
     ]
     allow_operator: bool = True
     demo_mode: bool = True
+    preview_limits: bool = False
 
 
 settings = Settings()
