@@ -1224,3 +1224,92 @@ async def test_inbound_audio_and_ptt_queue_full_triggers_backlog_recovery(call):
     await call.control({"type": "push_to_talk", "active": False})
     assert call.reason == "backlog" and not call.ready and call.rotate.is_set()
     await call.close()
+
+
+async def test_verification_resume_readback_queue_full_recovers_and_reads_ticket_once(
+    call, monkeypatch
+):
+    class StalledLive(FakeLive):
+        def __init__(self):
+            super().__init__()
+            self.blocked = asyncio.Event()
+            self.release = asyncio.Event()
+
+        async def send(self, command):
+            await super().send(command)
+            if command.kind == "audio":
+                self.blocked.set()
+                await self.release.wait()
+
+    stalled, fresh = StalledLive(), FakeLive()
+    attempts = []
+
+    @asynccontextmanager
+    async def connect(workflow, handle):
+        attempts.append(handle)
+        yield stalled if len(attempts) == 1 else fresh
+
+    execute = AsyncMock()
+    monkeypatch.setattr(gemini_live, "connect", connect)
+    monkeypatch.setattr(orchestrator, "execute", execute)
+    task = asyncio.create_task(call.run())
+    try:
+        assert (await next_event(call))["type"] == "ready"
+        assert (await asyncio.wait_for(stalled.sent.get(), 1)).kind == "context"
+        # Stall the upstream writer on one audio frame, then fill 63 of 64 queue slots with PCM.
+        call.audio(bytes(640))
+        await asyncio.wait_for(stalled.blocked.wait(), 1)
+        assert (await asyncio.wait_for(stalled.sent.get(), 1)).kind == "audio"
+        for _ in range(63):
+            call.audio(bytes(640))
+        assert call.queue.qsize() == 63 and not call.queue.full()
+
+        # Pause verification, then let the action ticket delta consume the 64th slot with context.
+        await call.control({"type": "verification", "paused": True})
+        assert call.paused and call.ready and call.queue.qsize() == 63
+        await call.delta({"ticket_id": "SR-106"})
+        assert call.queue.qsize() == 64 and call.queue.full()
+        assert call.ticket == "SR-106"
+
+        # Resuming triggers readback against the full queue: preserve ticket, unwind reply, recover.
+        await call.control({"type": "verification", "paused": False})
+        assert call.ticket == "SR-106"
+        assert "SR-106" not in call.read_tickets
+        assert call.reply is None and call.last_turn is None and call.timer is None
+        assert call.reason == "backlog" and not call.ready and call.rotate.is_set()
+        assert not call.stop.is_set()
+
+        # Backlog recovery rotates to a fresh stream and reads the ticket exactly once.
+        status, ready = await next_event(call), await next_event(call)
+        assert status["type"] == "status" and status["phase"] == "reconnecting"
+        assert ready["type"] == "ready"
+        assert (await asyncio.wait_for(fresh.sent.get(), 1)).kind == "context"
+        readback = await asyncio.wait_for(fresh.sent.get(), 1)
+        assert readback.kind == "readback" and "SR-106" in str(readback.data)
+        assert call.ticket is None and "SR-106" in call.read_tickets
+        assert stalled.sent.empty()
+
+        await fresh.frames.put(answer("Ticket SR-106"))
+        received = []
+        while len(received) < 10:
+            event = await next_event(call)
+            received.append(event)
+            if isinstance(event, dict) and event["type"] == "turn_complete":
+                break
+        assert any(isinstance(ev, bytes) for ev in received)
+        assert all(not isinstance(ev, dict) or ev["type"] not in ("error", "interrupt_flush") for ev in received)
+        assert received[-1]["type"] == "turn_complete" and received[-1]["text_only"] is False
+
+        # Re-delivering the same ticket delta never triggers a duplicate readback or action.
+        await call.delta({"ticket_id": "SR-106"})
+        assert (await asyncio.wait_for(fresh.sent.get(), 1)).kind == "context"
+        assert fresh.sent.empty()
+        assert attempts == [None, None]
+        execute.assert_not_awaited()
+        assert not call.session.pending_action_id
+        assert not call.stop.is_set()
+    finally:
+        stalled.release.set()
+        task.cancel()
+        await asyncio.gather(task, return_exceptions=True)
+        await call.close()

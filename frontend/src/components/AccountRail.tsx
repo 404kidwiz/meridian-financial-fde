@@ -15,12 +15,14 @@ export function AccountRail({
   reload,
   showRequest,
   isCard,
+  disabled = false,
 }: {
   snapshot?: Snapshot;
   error?: string;
   reload: () => void;
   showRequest: (id: string) => void;
   isCard: boolean;
+  disabled?: boolean;
 }) {
   const a = snapshot?.account;
   const recent = snapshot?.payments?.payments ?? [];
@@ -32,7 +34,9 @@ export function AccountRail({
       {error || (snapshot && !a) ? (
         <>
           <p role="alert">{error ?? "Account information is unavailable."}</p>
-          <Chip onClick={reload}>Retry account</Chip>
+          <Chip disabled={disabled} onClick={reload}>
+            Retry account
+          </Chip>
         </>
       ) : !a ? (
         <Skeleton />
@@ -139,7 +143,11 @@ export function AccountRail({
                 {!recent.length && (
                   <small>
                     Payment activity unavailable.{" "}
-                    <button className="link" onClick={reload}>
+                    <button
+                      className="link"
+                      disabled={disabled}
+                      onClick={reload}
+                    >
                       Refresh
                     </button>
                   </small>
@@ -165,7 +173,7 @@ export function AccountRail({
                 <small>No open requests</small>
               )
             ) : (
-              <button className="link" onClick={reload}>
+              <button className="link" disabled={disabled} onClick={reload}>
                 Refresh requests
               </button>
             )}

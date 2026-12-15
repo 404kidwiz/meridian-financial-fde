@@ -329,3 +329,186 @@ test("a refusal retires the proposal and only a new approved callback creates a 
   await expect(page.locator(".account .posted")).toHaveCount(1);
   await expect(page.locator(".inbox")).toHaveCount(0);
 });
+
+test("rapid customer and workflow switching serializes delayed snapshots without 503s or masking real outages", async ({
+  page,
+}) => {
+  const badResponses: string[] = [];
+  let inFlightSnapshots = 0;
+  let maxConcurrentSnapshots = 0;
+  let retiredDuringSnapshot = 0;
+  let failNextSnapshot = false;
+  let holdNextSnapshot: Promise<void> | null = null;
+  let onNextHeldSnapshot: (() => void) | null = null;
+
+  page.on("request", (req) => {
+    const url = req.url();
+    if (url.includes("/api/account/snapshot")) {
+      inFlightSnapshots++;
+      maxConcurrentSnapshots = Math.max(
+        maxConcurrentSnapshots,
+        inFlightSnapshots,
+      );
+    } else if (url.includes("/api/auth/session") && inFlightSnapshots > 0) {
+      retiredDuringSnapshot++;
+    }
+  });
+  page.on("response", (res) => {
+    const url = res.url();
+    if (url.includes("/api/account/snapshot")) {
+      inFlightSnapshots = Math.max(0, inFlightSnapshots - 1);
+    }
+    if (
+      (url.includes("/api/account/snapshot") ||
+        url.includes("/api/auth/session")) &&
+      res.status() >= 400
+    ) {
+      badResponses.push(`${res.status()} ${url}`);
+    }
+  });
+  page.on("requestfailed", (req) => {
+    if (req.url().includes("/api/account/snapshot")) {
+      inFlightSnapshots = Math.max(0, inFlightSnapshots - 1);
+    }
+  });
+  await page.route("**/api/account/snapshot*", async (route) => {
+    if (failNextSnapshot) {
+      failNextSnapshot = false;
+      await route.fulfill({
+        status: 503,
+        contentType: "application/json",
+        body: JSON.stringify({ detail: "Account unavailable" }),
+      });
+      return;
+    }
+    if (holdNextSnapshot) {
+      const gate = holdNextSnapshot;
+      const notify = onNextHeldSnapshot;
+      holdNextSnapshot = null;
+      onNextHeldSnapshot = null;
+      notify?.();
+      await gate;
+    }
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    const response = await route.fetch();
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    await route.fulfill({ response });
+  });
+
+  const customer = page.getByLabel("Customer", { exact: true });
+  const loansTab = page.getByRole("button", { name: "Loans", exact: true });
+  const cardsTab = page.getByRole("button", { name: "Cards", exact: true });
+  const account = page.locator(".account");
+
+  for (let cycle = 0; cycle < 10; cycle++) {
+    await customer.selectOption({ label: "Elena Rostova" });
+    await expect(customer).toHaveValue("cust_elena_02");
+    await customer.selectOption({ label: "Marcus Vance" });
+    await expect(customer).toHaveValue("cust_marcus_01");
+    await cardsTab.click();
+    await expect(cardsTab).toHaveAttribute("aria-pressed", "true");
+  }
+
+  await expect(customer).toBeEnabled();
+  await expect(customer).toHaveValue("cust_marcus_01");
+  await expect(cardsTab).toHaveAttribute("aria-pressed", "true");
+  await expect(account).toContainText("Apex Rewards Visa");
+  await expect(account).toContainText("•••4519");
+  await expect(account).toContainText("$4,280.00");
+  await expect(account).not.toContainText("•••8412");
+  await expect(account).not.toContainText("•••1094");
+  expect(badResponses).toEqual([]);
+  expect(maxConcurrentSnapshots).toBe(1);
+  expect(retiredDuringSnapshot).toBe(0);
+
+  await customer.selectOption({ label: "Elena Rostova" });
+  await expect(customer).toBeEnabled();
+  await expect(account).toContainText("•••1094");
+  await expect(account).toContainText("$16,264.81");
+  await expect(account).not.toContainText("•••4519");
+  await expect(cardsTab).toBeDisabled();
+  expect(badResponses).toEqual([]);
+
+  failNextSnapshot = true;
+  await customer.selectOption({ label: "Marcus Vance" });
+  await expect(customer).toBeEnabled();
+  await expect(account.getByRole("alert")).toContainText(
+    "We couldn’t load your account.",
+  );
+  await account.getByRole("button", { name: "Retry account" }).click();
+  await expect(account).toContainText("•••8412");
+  await expect(account).toContainText("$18,023.23");
+  await expect(account).not.toContainText("•••1094");
+
+  const armSnapshotGate = () => {
+    let snapshotRequested!: () => void;
+    const requested = new Promise<void>((resolve) => {
+      snapshotRequested = resolve;
+    });
+    let release!: () => void;
+    holdNextSnapshot = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    onNextHeldSnapshot = snapshotRequested;
+    return { requested, release };
+  };
+
+  const disputeChip = page.getByRole("button", { name: /Dispute a charge/ });
+  const cardsGate = armSnapshotGate();
+  await cardsTab.click();
+  await cardsGate.requested;
+  await expect(cardsTab).toHaveAttribute("aria-pressed", "true");
+  await expect(disputeChip).toBeVisible();
+  await expect(disputeChip).toBeDisabled();
+  await expect(customer).toBeDisabled();
+  cardsGate.release();
+  await expect(disputeChip).toBeEnabled();
+  await expect(customer).toBeEnabled();
+  await expect(account).toContainText("•••4519");
+
+  const startGuide = page.getByRole("button", { name: "Start guided demo" });
+  const loansGate = armSnapshotGate();
+  await loansTab.click();
+  await loansGate.requested;
+  await expect(loansTab).toHaveAttribute("aria-pressed", "true");
+  await expect(disputeChip).toBeDisabled();
+  await expect(startGuide).toHaveCount(0);
+  loansGate.release();
+  await expect(disputeChip).toBeEnabled();
+  await expect(startGuide).toBeVisible();
+  await expect(startGuide).toBeEnabled();
+  await expect(account).toContainText("•••8412");
+
+  let failNextElenaSession = true;
+  let retryPayload: Record<string, unknown> | undefined;
+  await page.route("**/api/auth/session", async (route) => {
+    const body = route.request().postDataJSON() as
+      | Record<string, unknown>
+      | undefined;
+    if (failNextElenaSession && body?.customer_id === "cust_elena_02") {
+      failNextElenaSession = false;
+      await route.fulfill({
+        status: 503,
+        contentType: "application/json",
+        body: JSON.stringify({ detail: "Demo capacity reached" }),
+      });
+      return;
+    }
+    retryPayload = body;
+    await route.continue();
+  });
+  await customer.selectOption({ label: "Elena Rostova" });
+  const alert = page.locator(".inline-note.red");
+  await expect(alert).toContainText("Demo capacity reached");
+  await alert.getByRole("button", { name: "Retry", exact: true }).click();
+  await expect(alert).toHaveCount(0);
+  await expect(customer).toBeEnabled();
+  await expect(customer).toHaveValue("cust_elena_02");
+  await expect(account).toContainText("•••1094");
+  await expect(account).toContainText("$16,264.81");
+  await expect(account).not.toContainText("•••8412");
+  expect(retryPayload).toMatchObject({
+    customer_id: "cust_elena_02",
+    workflow_id: "personal_loans",
+  });
+});

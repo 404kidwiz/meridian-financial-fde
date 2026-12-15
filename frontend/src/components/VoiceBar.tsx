@@ -120,10 +120,12 @@ export function VoiceBar({
   voice,
   onStop,
   startGuide,
+  disabled = false,
 }: {
   voice: ReturnType<typeof useVoice>;
   onStop: () => void;
   startGuide?: () => void;
+  disabled?: boolean;
 }) {
   const { state, client, levels } = voice;
   const [mute, setMute] = useState(false);
@@ -215,7 +217,11 @@ export function VoiceBar({
           {(voice.available || startGuide) && (
             <div className="call-options">
               {voice.available && (
-                <button className="btn" onClick={voice.start}>
+                <button
+                  className="btn"
+                  disabled={disabled}
+                  onClick={voice.start}
+                >
                   <Phone />
                   {state === "idle" ? "Start call" : "Retry call"}
                 </button>
@@ -228,6 +234,7 @@ export function VoiceBar({
                 startGuide && (
                   <button
                     className={voice.available ? "secondary" : "btn"}
+                    disabled={disabled}
                     onClick={startGuide}
                   >
                     <Play /> Start guided demo

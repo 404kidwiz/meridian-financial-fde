@@ -510,3 +510,112 @@ test('suspended AudioContext does not trigger 12s backlog disconnect and idle me
   expect(states.at(-1)).not.toBe('unavailable')
   client.end()
 })
+
+test.each([
+  'mute',
+  'verification',
+  'typing',
+  'reconnect_status',
+  'reconnect_socket',
+  'manual_switch',
+] as const)(
+  'capture epoch reset on %s clears 4 warm votes, held PCM, refs, and active tail before resume',
+  async (transition) => {
+    const { client, send, ws, capture, sockets } = await connected()
+    const setOutput = (level: number) => {
+      const meter = (client as any).player.meter
+      meter.getFloatTimeDomainData.mockImplementation((samples: Float32Array) =>
+        samples.fill(level),
+      )
+    }
+    setOutput(0.5)
+    send({ type: 'audio_start', generation: 1 })
+    ws.onmessage({ data: new ArrayBuffer(4) })
+
+    const currentEpoch = () => capture.port.postMessage.mock.calls.at(-1)?.[0]
+    let epoch = currentEpoch()
+    const before = ws.send.mock.calls.length
+
+    // Adapt coupling with 40 echo frames, then accumulate 4 warm speech votes (1 short of opening).
+    for (let n = 0; n < 40; n++) {
+      capture.port.onmessage({ data: { epoch, pcm: new ArrayBuffer(640), rms: 0.1 } })
+    }
+    const prePausePcm: ArrayBuffer[] = []
+    for (let n = 0; n < 4; n++) {
+      const pcm = new ArrayBuffer(640)
+      prePausePcm.push(pcm)
+      capture.port.onmessage({ data: { epoch, pcm, rms: 0.6 } })
+    }
+    expect(ws.send).toHaveBeenCalledTimes(before)
+
+    let activeWs = ws
+    if (transition === 'mute') {
+      client.setMuted(true)
+      vi.advanceTimersByTime(40)
+      client.setMuted(false)
+    } else if (transition === 'verification') {
+      client.setPaused(true)
+      vi.advanceTimersByTime(40)
+      client.setPaused(false)
+    } else if (transition === 'typing') {
+      client.textStarted()
+      vi.advanceTimersByTime(40)
+      client.textDone(2)
+    } else if (transition === 'reconnect_status') {
+      send({ type: 'status', phase: 'reconnecting' })
+      vi.advanceTimersByTime(40)
+      send({ type: 'ready' })
+    } else if (transition === 'reconnect_socket') {
+      sockets[0].onclose({ code: 1006 })
+      await vi.waitFor(() => expect(sockets).toHaveLength(2))
+      activeWs = sockets[1]
+      setOutput(0.5)
+      vi.advanceTimersByTime(40)
+      activeWs.onmessage({ data: JSON.stringify({ type: 'ready' }) })
+    } else if (transition === 'manual_switch') {
+      client.setPushToTalk(true)
+      vi.advanceTimersByTime(40)
+      client.setPushToTalk(false)
+    }
+
+    epoch = currentEpoch()
+    expect(epoch).toBeGreaterThan(0)
+    const sentBeforeResume = activeWs.send.mock.calls.length
+
+    if (transition === 'mute' || transition === 'manual_switch') {
+      // Playback is still active: 1 loud frame must NOT combine with the 4 pre-pause votes
+      // to open the gate or release pre-pause PCM.
+      const post1 = new ArrayBuffer(640)
+      capture.port.onmessage({ data: { epoch, pcm: post1, rms: 0.6 } })
+      expect(activeWs.send).toHaveBeenCalledTimes(sentBeforeResume)
+
+      // 4 more loud frames (5 post-resume votes) open normally with ONLY post-resume frames.
+      const postFrames = [post1]
+      for (let n = 0; n < 4; n++) {
+        const pcm = new ArrayBuffer(640)
+        postFrames.push(pcm)
+        capture.port.onmessage({ data: { epoch, pcm, rms: 0.6 } })
+      }
+      const sentPcm = activeWs.send.mock.calls
+        .slice(sentBeforeResume)
+        .map((call) => call[0])
+        .filter((arg): arg is ArrayBuffer => arg instanceof ArrayBuffer)
+      expect(sentPcm).toEqual(postFrames)
+      for (const stale of prePausePcm) expect(sentPcm).not.toContain(stale)
+    } else {
+      // Playback was flushed/stopped and only 40 ms (< 300 ms tail) elapsed:
+      // active tail must be cleared so the first post-resume frame passes straight through alone
+      // and never releases any pre-pause PCM.
+      const post1 = new ArrayBuffer(640)
+      capture.port.onmessage({ data: { epoch, pcm: post1, rms: 0.6 } })
+      const sentPcm = activeWs.send.mock.calls
+        .slice(sentBeforeResume)
+        .map((call) => call[0])
+        .filter((arg): arg is ArrayBuffer => arg instanceof ArrayBuffer)
+      expect(sentPcm).toEqual([post1])
+      for (const stale of prePausePcm) expect(sentPcm).not.toContain(stale)
+    }
+
+    client.end()
+  },
+)

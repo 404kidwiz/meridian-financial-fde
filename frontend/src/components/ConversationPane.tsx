@@ -48,22 +48,29 @@ export function JourneyChips({
   session,
   onAsk,
   compact = false,
+  disabled = false,
 }: {
   session: Session;
   onAsk: (w: Workflow, m: string) => void;
   compact?: boolean;
+  disabled?: boolean;
 }) {
   const buttons = prompts.map(
     ({ title, description, message, icon: Icon }, i) => {
       if (session.customer_id === elena && i !== 2) return null;
       const ask = () => onAsk(i === 3 ? cards : loans, message);
       return compact ? (
-        <Chip key={title} onClick={ask}>
+        <Chip key={title} disabled={disabled} onClick={ask}>
           <Icon />
           {title}
         </Chip>
       ) : (
-        <button key={title} className="journey" onClick={ask}>
+        <button
+          key={title}
+          className="journey"
+          disabled={disabled}
+          onClick={ask}
+        >
           <Icon />
           <span>
             <b>{title}</b>

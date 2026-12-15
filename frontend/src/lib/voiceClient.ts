@@ -133,6 +133,7 @@ export class VoiceClient {
     this.feedback.silence()
     this.epoch++
     this.level = 0
+    this.echo.idle()
     this.capture?.port.postMessage(this.recording ? this.epoch : 0)
     for (const track of this.stream?.getTracks() ?? []) track.enabled = this.recording
     this.emitLevel(0)

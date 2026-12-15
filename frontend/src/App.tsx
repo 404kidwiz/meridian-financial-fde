@@ -45,49 +45,65 @@ function App() {
   const [drawer, toggle] = useState(false);
   const [compact, setCompact] = useState(window.innerWidth < 1280);
   const [busy, setBusy] = useState(false);
+  const [retiring, setRetiring] = useState(false);
+  const [loadingAccount, setLoadingAccount] = useState(false);
   const [error, setError] = useState("");
   const [expired, setExpired] = useState(false);
   const [accountError, setAccountError] = useState("");
   const [snapshot, setSnapshot] = useState<Snapshot>();
   const [confirm, setConfirm] = useState<Switch>();
+  const [retryTarget, setRetryTarget] =
+    useState<Pick<Switch, "customer" | "workflow">>();
   const [selected, setSelected] = useState<Action>();
   const [notice, setNotice] = useState("");
   const [guided, setGuided] = useState(false);
 
   const active = useRef("");
   const accountVersion = useRef(0);
+  const switching = useRef(false);
+  const snapshotTasks = useRef(new Set<Promise<void>>());
   const request = useRef<AbortController | null>(null);
   const voice = useVoice(s, dispatch, expireSession);
   function expireSession() {
     active.current = "";
     request.current?.abort();
     voice.end();
+    setRetryTarget(undefined);
     setExpired(true);
     setError("The demo session ended. Start a new session to continue.");
   }
   const latest = turns.at(-1);
-  const load = async (session: Session) => {
+  const load = (session: Session) => {
     const version = ++accountVersion.current;
     setAccountError("");
-    try {
-      const result = await api<Snapshot>(
-        "/api/account/snapshot?workflow_id=" + session.workflow_id,
-        session.token,
-      );
-      if (
-        active.current === session.session_id &&
-        version === accountVersion.current
-      )
-        setSnapshot(result);
-    } catch (e) {
-      if (
-        active.current !== session.session_id ||
-        version !== accountVersion.current
-      )
-        return;
-      if (e instanceof ApiError && e.status === 401) expireSession();
-      else setAccountError("We couldn’t load your account.");
-    }
+    setLoadingAccount(true);
+    let task!: Promise<void>;
+    task = (async () => {
+      try {
+        const result = await api<Snapshot>(
+          "/api/account/snapshot?workflow_id=" + session.workflow_id,
+          session.token,
+        );
+        if (
+          active.current === session.session_id &&
+          version === accountVersion.current
+        )
+          setSnapshot(result);
+      } catch (e) {
+        if (
+          active.current !== session.session_id ||
+          version !== accountVersion.current
+        )
+          return;
+        if (e instanceof ApiError && e.status === 401) expireSession();
+        else setAccountError("We couldn’t load your account.");
+      } finally {
+        snapshotTasks.current.delete(task);
+        if (snapshotTasks.current.size === 0) setLoadingAccount(false);
+      }
+    })();
+    snapshotTasks.current.add(task);
+    return task;
   };
   const ask = async (message: string, session = s) => {
     if (!session || !message.trim() || session.session_id !== active.current)
@@ -150,15 +166,24 @@ function App() {
     reset,
     message,
   }: Switch) => {
+    if (switching.current) return;
+    switching.current = true;
+    setRetiring(true);
     setBusy(true);
     setGuided(false);
     setError("");
+    setRetryTarget(undefined);
     setConfirm(undefined);
     setNotice("");
     request.current?.abort();
     voice.end();
     dispatch({ type: "stop" });
     try {
+      // Wait for any in-flight snapshot on the previous session before retiring it.
+      if (snapshotTasks.current.size) {
+        ++accountVersion.current;
+        await Promise.allSettled([...snapshotTasks.current]);
+      }
       if (reset && s) await api("/api/demo/reset", s.token, {});
       const session = await api<Session>(
         "/api/auth/session",
@@ -166,6 +191,7 @@ function App() {
         { customer_id: customer, workflow_id: workflow, operator: true },
       );
       active.current = session.session_id;
+      setRetiring(false);
       setExpired(false);
       setSnapshot(undefined);
       setSelected(undefined);
@@ -175,19 +201,23 @@ function App() {
         session,
         preserve: !expired && !reset && s?.customer_id === customer,
       });
-      void load(session);
+      await load(session);
       if (message) void ask(message, session);
     } catch (e) {
       if (s && e instanceof ApiError && e.status === 401) {
         expireSession();
         return;
       }
+      // Retry only the safe customer/workflow session open — never replay resets or messages.
+      setRetryTarget({ customer, workflow });
       setError(
         e instanceof ApiError
           ? e.message
           : "Could not connect to Meridian. Check the local service and retry.",
       );
     } finally {
+      switching.current = false;
+      setRetiring(false);
       setBusy(false);
     }
   };
@@ -229,11 +259,13 @@ function App() {
             <>
               <p role="alert">{error}</p>
               <Chip
+                disabled={busy}
                 onClick={() =>
                   void switchSession(
-                    s
-                      ? { customer: s.customer_id, workflow: s.workflow_id }
-                      : defaultView,
+                    retryTarget ??
+                      (s
+                        ? { customer: s.customer_id, workflow: s.workflow_id }
+                        : defaultView),
                   )
                 }
               >
@@ -248,7 +280,7 @@ function App() {
     );
   const sessionId = s.session_id;
   const change = (customer: string, workflow: Workflow, message?: string) => {
-    if (busy) return;
+    if (busy || switching.current) return;
     if (customer === s.customer_id && workflow === s.workflow_id) {
       if (message) void ask(message);
       return;
@@ -262,6 +294,7 @@ function App() {
     dispatch({ type: "action", sessionId, action: a });
   };
   const showRequest = async (id: string) => {
+    if (switching.current) return;
     try {
       const receipt = await api<Action>(
         "/api/actions/" + encodeURIComponent(id),
@@ -428,6 +461,7 @@ function App() {
               <Chip onClick={() => setConfirm(undefined)}>Cancel</Chip>
               <button
                 className="btn"
+                disabled={busy}
                 onClick={() => void switchSession(confirm)}
               >
                 {confirm.reset
@@ -441,10 +475,15 @@ function App() {
           {error && (
             <div role="alert" className="inline-note red">
               {error}
-              <Chip onClick={() => void switchSession(defaultView)}>Retry</Chip>
+              <Chip
+                disabled={busy}
+                onClick={() => void switchSession(retryTarget ?? defaultView)}
+              >
+                Retry
+              </Chip>
             </div>
           )}
-          <div className="canvas">
+          <div className="canvas" inert={retiring}>
             <section className="stage">
               {walkthrough && !voice.available ? (
                 walkthrough
@@ -452,6 +491,7 @@ function App() {
                 <VoiceBar
                   key={"call" + sessionId}
                   voice={voice}
+                  disabled={busy}
                   startGuide={
                     !busy &&
                     !guided &&
@@ -496,13 +536,18 @@ function App() {
               <AccountRail
                 snapshot={snapshot}
                 error={accountError}
-                reload={() => void load(s)}
+                disabled={busy || loadingAccount}
+                reload={() => {
+                  if (!busy && !loadingAccount && !switching.current)
+                    void load(s);
+                }}
                 isCard={s.workflow_id === cards}
                 showRequest={(id) => void showRequest(id)}
               />
               {idle ? (
                 <JourneyChips
                   session={s}
+                  disabled={busy}
                   onAsk={(w, m) => change(s.customer_id, w, m)}
                 />
               ) : receipt ? (
@@ -557,6 +602,7 @@ function App() {
               <JourneyChips
                 compact
                 session={s}
+                disabled={busy}
                 onAsk={(w, m) => change(s.customer_id, w, m)}
               />
             )}

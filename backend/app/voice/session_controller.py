@@ -146,6 +146,7 @@ class Call:
         self.timer = None
         self.ticket = None
         self.read_tickets = set()
+        self.readback_pending = False
         self.setup_ms = 0
         self.endpoint: float | None = None
         self.ignore_output = False
@@ -244,26 +245,87 @@ class Call:
             self.ticket = ticket
             await self.readback()
 
+    async def _unwind_reply(
+        self,
+        reply: Reply,
+        prev_last_turn: TurnContext | None,
+        prev_ignore_output: bool,
+        prev_awaiting_replacement: bool,
+    ):
+        reply.reads.close()
+        if self.reply is reply:
+            self.reply = None
+        if self.last_turn is reply.turn:
+            self.last_turn = prev_last_turn
+        if self.reply is None:
+            self.ignore_output = (
+                prev_ignore_output or self.paused or self.text_active or not self.ready
+            )
+            self.awaiting_replacement = prev_awaiting_replacement
+        await orchestrator.interrupt(self.session, reply.turn.generation)
+
     async def readback(self):
-        if not self.ticket or not self.ready or self.text_active or self.paused or self.reply:
+        if (
+            self.readback_pending
+            or not self.ticket
+            or not self.ready
+            or self.text_active
+            or self.paused
+            or self.reply
+        ):
             return
-        ticket, self.ticket = self.ticket, None
-        self.read_tickets.add(ticket)
-        reply = await self.begin()
-        reply.ticket_readback = True
-        reply.input_done = True
-        self.command(
-            "readback",
-            [
-                content(
-                    "user",
-                    f"Read this verified service request ticket once: {ticket}. "
-                    "It was requested, not settled. Do not call a tool.",
+        if self.ticket in self.read_tickets:
+            self.ticket = None
+            return
+        ticket = self.ticket
+        prev_last_turn = self.last_turn
+        prev_ignore_output = self.ignore_output
+        prev_awaiting_replacement = self.awaiting_replacement
+        self.readback_pending = True
+        reply = None
+        recover_backlog = False
+        try:
+            reply = await self.begin()
+            if (
+                not self.ready
+                or self.text_active
+                or self.paused
+                or self.reply is not reply
+                or self.ticket != ticket
+                or ticket in self.read_tickets
+                or not self.session.current(reply.turn)
+            ):
+                await self._unwind_reply(
+                    reply, prev_last_turn, prev_ignore_output, prev_awaiting_replacement
                 )
-            ],
-            reply.turn.generation,
-        )
-        self.timer_for(reply)
+                return
+            reply.ticket_readback = True
+            reply.input_done = True
+            self.command(
+                "readback",
+                [
+                    content(
+                        "user",
+                        f"Read this verified service request ticket once: {ticket}. "
+                        "It was requested, not settled. Do not call a tool.",
+                    )
+                ],
+                reply.turn.generation,
+            )
+            self.ticket = None
+            self.read_tickets.add(ticket)
+            self.timer_for(reply)
+        except asyncio.QueueFull:
+            self.ready = False
+            if reply is not None:
+                await self._unwind_reply(
+                    reply, prev_last_turn, prev_ignore_output, prev_awaiting_replacement
+                )
+            recover_backlog = True
+        finally:
+            self.readback_pending = False
+        if recover_backlog:
+            self.recover("backlog")
 
     async def control(self, message: dict):
         kind = message.get("type")
