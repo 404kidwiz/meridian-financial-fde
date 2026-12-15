@@ -2,6 +2,8 @@
 
 See [final QA](FINAL-QA.md) for the most recent release checks, BrowserOS Neo evidence, recovery behavior and remaining limitations. The runs below are historical snapshots.
 
+**December 15 · reply audio cutting in and out.** A reviewer call on laptop audio reported the reply voice dropping in and out. A Cloud Run measurement ruled out network underruns: Gemini delivered PCM in 320–360 ms chunks at about 7.5× real time, so the browser queues seconds ahead (zero simulated gaps even with injected 30 ms delays). The cause was the hands-free barge-in path: the mic stays open during playback and the server starts a turn after 60 ms of detected speech, so residual speaker echo could interrupt the reply and Gemini then answered its own voice. A client [echo gate](../frontend/src/lib/echoGate.ts) now holds frames during playback unless they clearly exceed the learned echo path. Interruption sources are logged without transcripts. Physical-room confirmation is still pending; headphones or push-to-talk remain the most reliable setup.
+
 ## December 14, 2026 · voice latency retest
 
 **The 1.2-second target remains open.** [Five consecutive Gemini Live calls](voice-speed.jsonl) through the local gateway passed 50/50 functional checks. Each used ten synthetic questions. No outliers were removed. These checks use stricter signal and financial validation than the earlier call audit. Provider and network conditions varied between runs, so the change in median cannot be attributed to one code change.

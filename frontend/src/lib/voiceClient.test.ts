@@ -427,6 +427,26 @@ test('interrupt_flush holds interrupted state for 120 ms before returning to lis
   client.end()
 })
 
+test('hands-free speaker echo during a reply is held until the customer clearly speaks', async () => {
+  const { client, send, ws, capture } = await connected()
+  // The reply is playing at a steady level through the output meter.
+  const meter = (client as any).player.meter
+  meter.getFloatTimeDomainData.mockImplementation((samples: Float32Array) => samples.fill(0.5))
+  send({ type: 'audio_start', generation: 1 })
+  ws.onmessage({ data: new ArrayBuffer(4) })
+  const epoch = capture.port.postMessage.mock.calls.at(-1)?.[0]
+  const frame = (rms: number) => ({ data: { epoch, pcm: new ArrayBuffer(640), rms } })
+  const before = ws.send.mock.calls.length
+  for (let n = 0; n < 40; n++) capture.port.onmessage(frame(0.1))
+  expect(ws.send).toHaveBeenCalledTimes(before)
+  for (let n = 0; n < 5; n++) capture.port.onmessage(frame(0.6))
+  // The gate opens and replays its 200 ms onset ring in one burst.
+  expect(ws.send.mock.calls.length - before).toBe(10)
+  capture.port.onmessage(frame(0.6))
+  expect(ws.send.mock.calls.length - before).toBe(11)
+  client.end()
+})
+
 test('a second failed handshake explains how to reach the secure demo', async () => {
   const { client, sockets, reasons } = fixture()
   await client.start()

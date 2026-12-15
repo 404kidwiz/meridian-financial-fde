@@ -215,6 +215,9 @@ class Call:
             task.cancel()
         await orchestrator.interrupt(self.session, reply.turn.generation)
         telemetry.annotate(reply.turn.trace_id, {"interruption_source": source})
+        # No transcript or identifiers. Lets Cloud Logging show whether replies
+        # are being cut off by detected speech (often speaker echo) or the provider.
+        log.info("voice interrupt source=%s playing=%s", source, reply.audio)
         self.browser.emit(reply.turn.event("interrupt_flush", source=source))
         # Explicit local stops do not imply a Gemini interruption boundary.
         # Retire the whole upstream rather than misattribute its late audio.

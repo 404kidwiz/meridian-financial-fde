@@ -26,6 +26,16 @@ class PrivatePathFilter(logging.Filter):
 
 logging.getLogger("uvicorn.error").addFilter(PrivatePathFilter())
 
+# Application diagnostics (voice setup failures and interruption sources) carry
+# no transcripts or identifiers. Emit them to stderr so Cloud Logging keeps them.
+_app_log = logging.getLogger("meridian")
+if not _app_log.handlers:
+    _handler = logging.StreamHandler()
+    _handler.setFormatter(logging.Formatter("%(levelname)s %(name)s %(message)s"))
+    _app_log.addHandler(_handler)
+    _app_log.setLevel(logging.INFO)
+    _app_log.propagate = False
+
 # Some libraries include inbound text or upstream URLs in debug and failure logs.
 for logger in ("httpx", "httpcore", "openai", "google_genai", "google.genai", "websockets"):
     logging.getLogger(logger).setLevel(logging.CRITICAL)

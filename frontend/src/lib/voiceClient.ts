@@ -1,3 +1,4 @@
+import { EchoGate } from './echoGate'
 import { LookupFeedback } from './lookupFeedback'
 import { PcmPlayer } from './pcmPlayer'
 
@@ -74,6 +75,7 @@ export class VoiceClient {
   private backlogSince?: number
   private turnStarted = 0
   private waitTone = false
+  private echo = new EchoGate()
   private feedback = new LookupFeedback(
     (dependency) => this.callbacks.onLookup?.(dependency),
     // Hands-free must remain fully interruptible. Only chime with a closed mic.
@@ -234,8 +236,20 @@ export class VoiceClient {
         if (id !== this.connection || data.epoch !== this.epoch || !this.recording) return
         this.level = data.rms
         if (socket.readyState !== WebSocket.OPEN) return
-        if (socket.bufferedAmount > 32000) this.fail('The connection is too slow for voice.')
-        else socket.send(data.pcm)
+        // Push-to-talk is an explicit turn and already stopped playback.
+        const frames = this.manual
+          ? [data.pcm]
+          : this.echo.process(
+              data.pcm,
+              data.rms,
+              this.player?.playing ?? false,
+              this.player?.level() ?? 0,
+              performance.now(),
+            )
+        for (const pcm of frames) {
+          if (socket.bufferedAmount > 32000) return this.fail('The connection is too slow for voice.')
+          socket.send(pcm)
+        }
       }
       this.meter = window.setInterval(() => {
         if (id !== this.connection || !this.ready || this.paused) return
@@ -487,6 +501,7 @@ export class VoiceClient {
     window.removeEventListener('keyup', this.key)
     window.removeEventListener('blur', this.unhold)
     this.flush()
+    this.echo.idle()
     this.socket?.close()
     this.socket = undefined
     this.stream?.getTracks().forEach((track) => track.stop())
