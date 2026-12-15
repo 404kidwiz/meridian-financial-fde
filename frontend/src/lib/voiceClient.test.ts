@@ -166,6 +166,7 @@ test('authenticate before capture, flush all playback and reject stale audio and
   ended()
   expect(states.at(-1)).toBe('speaking')
   source.onended()
+  vi.advanceTimersByTime(300)
   expect(states.at(-1)).toBe('listening')
   client.setPaused(true)
   expect(track.enabled).toBe(false)
@@ -263,6 +264,7 @@ test('recovery gates capture and playback until ready resumes the same silent tu
   expect(states.at(-1)).toBe('speaking')
   send({ type: 'turn_complete', generation: 4 })
   source.onended()
+  vi.advanceTimersByTime(300)
   expect(states.at(-1)).toBe('listening')
   client.end()
 })
@@ -429,6 +431,7 @@ test('interrupt_flush holds interrupted state for 120 ms before returning to lis
 
 test('hands-free speaker echo during a reply is held until the customer clearly speaks', async () => {
   const { client, send, ws, capture } = await connected()
+  client.setVoiceInterrupt(true)
   // The reply is playing at a steady level through the output meter.
   const meter = (client as any).player.meter
   meter.getFloatTimeDomainData.mockImplementation((samples: Float32Array) => samples.fill(0.5))
@@ -522,6 +525,7 @@ test.each([
   'capture epoch reset on %s clears 4 warm votes, held PCM, refs, and active tail before resume',
   async (transition) => {
     const { client, send, ws, capture, sockets } = await connected()
+    client.setVoiceInterrupt(true)
     const setOutput = (level: number) => {
       const meter = (client as any).player.meter
       meter.getFloatTimeDomainData.mockImplementation((samples: Float32Array) =>
@@ -619,3 +623,77 @@ test.each([
     client.end()
   },
 )
+
+test('one welcome per call, no capture or synthetic customer turn, even after reconnect', async () => {
+  const { client, sockets, track, source, states, events } = fixture()
+  await client.start(new ArrayBuffer(24000))
+  const send = (data: object) => sockets[0].onmessage({ data: JSON.stringify(data) })
+  send({ type: 'ready' })
+  expect(states.at(-1)).toBe('greeting')
+  expect(track.enabled).toBe(false)
+  expect(source.start).toHaveBeenCalledOnce()
+  source.onended()
+  vi.advanceTimersByTime(299)
+  expect(track.enabled).toBe(false)
+  vi.advanceTimersByTime(1)
+  expect(track.enabled).toBe(true)
+  expect(states.at(-1)).toBe('listening')
+  send({ type: 'status', phase: 'reconnecting' })
+  send({ type: 'ready' })
+  expect(source.start).toHaveBeenCalledOnce()
+  expect(events.mock.calls.some(([e]) => e.role === 'customer')).toBe(false)
+  client.end()
+})
+
+test('speaker protection spans stream gaps, queued audio and the echo tail', async () => {
+  const { client, source, capture, track, ws, states, send } = await connected()
+  const epoch = capture.port.postMessage.mock.calls.at(-1)?.[0]
+  const sound = { data: { epoch, pcm: new ArrayBuffer(640), rms: 0.9 } }
+  send({ type: 'audio_start', generation: 1 })
+  ws.onmessage({ data: new ArrayBuffer(400) })
+  source.onended()
+  vi.advanceTimersByTime(450)
+  expect(track.enabled).toBe(false)
+  for (let i = 0; i < 24; i++) capture.port.onmessage(sound)
+  ws.onmessage({ data: new ArrayBuffer(400) })
+  send({ type: 'turn_complete', generation: 1 })
+  expect(track.enabled).toBe(false)
+  source.onended()
+  vi.advanceTimersByTime(299)
+  expect(track.enabled).toBe(false)
+  vi.advanceTimersByTime(1)
+  expect(states.at(-1)).toBe('listening')
+  expect(track.enabled).toBe(true)
+  capture.port.onmessage(sound)
+  expect(ws.send).not.toHaveBeenCalledWith(sound.data.pcm)
+  client.setVoiceInterrupt(true)
+  send({ type: 'audio_start', generation: 2 })
+  expect(track.enabled).toBe(true)
+  client.end()
+})
+
+test('ending or typing during the welcome cancels it without unlocking capture later', async () => {
+  const { client, sockets, track, source, states } = fixture()
+  await client.start(new ArrayBuffer(24000))
+  sockets[0].onmessage({ data: JSON.stringify({ type: 'ready' }) })
+  client.textStarted()
+  expect(source.stop).toHaveBeenCalledOnce()
+  client.end()
+  vi.advanceTimersByTime(5000)
+  expect(track.enabled).toBe(false)
+  expect(states.at(-1)).toBe('idle')
+})
+
+test('skipping the local greeting keeps the echo tail gated without rotating Gemini', async () => {
+  const { client, sockets, track, source, states } = fixture()
+  await client.start(new ArrayBuffer(24000))
+  sockets[0].onmessage({ data: JSON.stringify({ type: 'ready' }) })
+  client.interrupt()
+  expect(source.stop).toHaveBeenCalledOnce()
+  expect(track.enabled).toBe(false)
+  expect(sockets[0].send).not.toHaveBeenCalled()
+  vi.advanceTimersByTime(300)
+  expect(states.at(-1)).toBe('listening')
+  expect(track.enabled).toBe(true)
+  client.end()
+})

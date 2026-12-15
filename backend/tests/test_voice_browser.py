@@ -45,6 +45,8 @@ const { chromium, expect } = require('@playwright/test')
       value => document.querySelector('.call')?.dataset.state === value, state,
       {polling:'raf',timeout:7000})
     await button('Start call').click()
+    await phase('greeting')
+    await button('Interrupt by voice: Off').click()
     await phase('listening')
     await phase('speaking')
     await expect(page.getByText('Stopped',{exact:true})).toBeVisible()
@@ -149,6 +151,8 @@ def two_utterances(path):
     # real capture worklet and VAD, then leave time for uninterrupted playout.
     with wave.open(str(path), "wb") as out:
         out.setparams((1, 2, 16000, 0, "NONE", "not compressed"))
+        # Allow the bundled welcome and speaker tail to finish before talking.
+        out.writeframes(bytes(16000 * 2 * 4))
         for _ in range(2):
             samples = (
                 int(12000 * math.sin(2 * math.pi * (180 * t + 200 * t * t)))

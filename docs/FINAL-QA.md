@@ -2,7 +2,30 @@
 
 **Use the [guided walkthrough](PANEL.md) as the dependable interview route.** Live voice can demonstrate a follow-up on the same account. It still misses the 1.2-second audio goal. The browser checks below used synthetic speech and no room microphone.
 
-## December 15 release checks · application `8b2fc32`
+## December 15 · English welcome and speaker playback
+
+**What changed.** After authentication, the browser plays one short English welcome with the mic closed. Wait for **Listening**. In the default mode, the mic stays closed through gaps in speech, queue drain and a 300 ms echo tail. **Stop** ends a reply. To interrupt by speaking, use headphones and turn on **Interrupt by voice**. Both the welcome and the clarification are fixed, synthetic audio clips. The assistant uses Gemini Live for account answers.
+
+**Browser replay.** BrowserOS Neo used synthetic audio through the local server and real Gemini Live. Speech injected during the greeting and reply sent zero mic frames during protected playback. A separate “¿Qué?” while listening produced an English clarification. The next payment question received an English answer without a new session. A separate call with voice interruption enabled stopped one reply and returned early-payoff eligibility. These tests check software playback and capture. They cannot measure what a listener hears on a particular laptop.
+
+**Regression suite.** 312 backend tests, 95 frontend tests, 22 browser checks and four keyless API smoke checks passed. The suite covers interrupted playback, partial transcripts, calls that arrive before transcription, stale provider audio and the next question after a clarification.
+
+**Live timing.** Ten synthetic questions passed the content and audio checks via the local gateway. Median time from the end of input to the first response audio was 1,595.5 ms. Nearest-rank p95 was 2,660 ms. All nine expected cards arrived within 1,268 ms. A replacement question triggered the local interruption signal in 44 ms. The timing excludes the greeting, device output and room acoustics. The sample is small and the 1,200 ms first-audio goal remains open.
+
+| Retest | First audio (ms) | Card (ms) |
+| --- | ---: | ---: |
+| explain | 2,215 | 887 |
+| compare | 2,660 | 1,138 |
+| change | 1,388 | 1,003 |
+| latest | 1,509 | 1,127 |
+| history | 1,682 | 910 |
+| interrupt | 1,898 | 1,268 |
+| payoff | 1,503 | 961 |
+| shorter | 1,448 | 1,100 |
+| fees | 1,371 | 945 |
+| currency | 2,265 | — |
+
+## December 15 baseline · application `8b2fc32`
 
 **Local checks.** 301 backend tests (including opt-in Chrome capture), 91 frontend tests and 21 browser tests passed. Ruff, the production build, keyless Docker startup and four API smoke checks passed. The [Guided text benchmark](PERFORMANCE.md) passed 260/260 turns. Total p95 at 50 sessions was 968.34 ms.
 

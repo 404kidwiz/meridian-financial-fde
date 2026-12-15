@@ -1313,3 +1313,116 @@ async def test_verification_resume_readback_queue_full_recovers_and_reads_ticket
         task.cancel()
         await asyncio.gather(task, return_exceptions=True)
         await call.close()
+
+
+@pytest.mark.parametrize("text", ["¿Qué?", "Um", "Uh...", "Hola", "Qué"])
+async def test_noisy_or_spanish_fragment_cannot_change_language_or_start_lookup(call, monkeypatch, text):
+    execute = AsyncMock()
+    monkeypatch.setattr(orchestrator, "execute", execute)
+    await call.message(spoken(text))
+    await call.message(tool(name="next_payment"))
+    await asyncio.sleep(0.01)
+    await call.message(
+        message(
+            server_content={
+                "model_turn": {"parts": [{"inline_data": {"data": b"wrong", "mime_type": "audio/pcm"}}]}
+            }
+        )
+    )
+    await call.message(answer("Puedo ayudarle con su cuenta. Your next payment is $200."))
+    sent = events(call)
+    execute.assert_not_called()
+    audio = [e for e in sent if isinstance(e, bytes)]
+    assert len(audio) == 1 and 48000 < len(audio[0]) < 200000
+    replies = [e["text"] for e in sent if isinstance(e, dict) and e.get("role") == "assistant"]
+    assert replies and set(replies) == {"Could you repeat your question in English?"}
+    assert sent[-1]["type"] == "turn_complete"
+    await call.message(spoken("Which account?"))
+    await call.message(answer("Your loan account."))
+    assert b"ab" in events(call)
+
+
+def test_live_language_is_english_for_both_workflows():
+    for workflow in ["personal_loans", "credit_cards"]:
+        cfg = gemini_live.config(workflow, None)
+        assert cfg.speech_config.language_code == "en-US"
+        assert "English" in cfg.system_instruction
+
+
+async def test_premature_lookup_waits_for_the_fragment_before_selecting_an_account_answer(
+    call, monkeypatch
+):
+    execute = AsyncMock()
+    monkeypatch.setattr(orchestrator, "execute", execute)
+    await call.message(tool(name="next_payment"))
+    await asyncio.sleep(0)
+    await call.message(spoken("Um"))
+    result = await asyncio.wait_for(call.queue.get(), 1)
+    execute.assert_not_called()
+    assert result.data["response"]["error"] == "Could you repeat your question in English?"
+    await call.message(answer("You owe $200."))
+    assert b"ab" not in events(call)
+
+
+async def test_um_before_a_clear_question_does_not_block_it(call, monkeypatch):
+    execute = AsyncMock(return_value=[])
+    monkeypatch.setattr(orchestrator, "execute", execute)
+    await call.message(
+        message(server_content={"input_transcription": {"text": "Um", "finished": False}})
+    )
+    await call.message(tool(name="next_payment"))
+    await asyncio.sleep(0)
+    execute.assert_not_called()
+    await call.message(spoken(", when is my next payment?"))
+    await asyncio.wait_for(call.queue.get(), 1)
+    execute.assert_awaited_once()
+    await call.close()
+
+
+async def test_partial_fragment_does_not_close_input_before_correction(call):
+    await call.message(
+        message(server_content={"input_transcription": {"text": "Um", "finished": False}})
+    )
+    prelude = answer("Puedo ayudarle.")
+    prelude.server_content.turn_complete = False
+    await call.message(prelude)
+    assert not call.reply.input_done and not call.reply.audio
+    await call.message(spoken(", which account?"))
+    await call.message(answer("Your loan account."))
+    sent = events(call)
+    final = [e["text"] for e in sent if isinstance(e, dict) and e["type"] == "transcript_final"]
+    assert final == ["Um, which account?", "Your loan account."]
+
+
+async def test_clarification_ends_locally_while_live_is_still_speaking(call):
+    await call.message(spoken("Um"))
+    foreign = answer("Su cuenta")
+    foreign.server_content.turn_complete = False
+    await call.message(foreign)
+    sent = events(call)
+    assert sent[-1]["type"] == "turn_complete" and call.timer is None
+    await call.message(foreign)
+    await call.message(answer("Otra respuesta."))
+    assert events(call) == []
+    await call.message(spoken("Which account?"))
+    await call.message(answer("Your loan account."))
+    assert b"ab" in events(call)
+
+
+async def test_early_tool_for_next_turn_survives_discarded_clarification_boundary(call, monkeypatch):
+    await call.message(spoken("¿Qué?"))
+    discarded = answer("Ayuda")
+    discarded.server_content.turn_complete = False
+    await call.message(discarded)
+    await call.message(tool("discard", "next_payment"))
+    assert call.reply is None
+    await call.message(message(server_content={"turn_complete": True}))
+    execute = AsyncMock(return_value=[])
+    monkeypatch.setattr(orchestrator, "execute", execute)
+    await call.message(tool("fresh", "next_payment"))
+    await asyncio.sleep(0)
+    execute.assert_not_called()
+    await call.message(spoken("What is my next payment?"))
+    assert (await asyncio.wait_for(call.queue.get(), 1)).data["id"] == "fresh"
+    execute.assert_awaited_once()
+    await call.close()

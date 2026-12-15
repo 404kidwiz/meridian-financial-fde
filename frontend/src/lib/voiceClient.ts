@@ -1,10 +1,11 @@
-import { EchoGate } from './echoGate'
+import { EchoGate, ECHO_TAIL_MS } from './echoGate'
 import { LookupFeedback } from './lookupFeedback'
 import { PcmPlayer } from './pcmPlayer'
 
 export type VoiceState =
   | 'idle'
   | 'connecting'
+  | 'greeting'
   | 'listening'
   | 'user_speaking'
   | 'thinking'
@@ -53,6 +54,10 @@ export class VoiceClient {
   private meter?: number
   private timeout?: number
   private interruptTimer?: number
+  private tailTimer?: number
+  private welcome?: ArrayBuffer
+  private protectedPlayback = false
+  private voiceInterrupt = false
   private workletLoaded = false
   private epoch = 0
   private connection = 0
@@ -78,7 +83,7 @@ export class VoiceClient {
   private echo = new EchoGate()
   private feedback = new LookupFeedback(
     (dependency) => this.callbacks.onLookup?.(dependency),
-    // Hands-free must remain fully interruptible. Only chime with a closed mic.
+    // Only chime in push-to-talk with a closed mic.
     () =>
       this.waitTone &&
       this.manual &&
@@ -126,7 +131,14 @@ export class VoiceClient {
   }
 
   private get recording() {
-    return this.ready && !this.muted && !this.paused && !this.typing && (!this.manual || this.held)
+    return (
+      this.ready &&
+      !this.muted &&
+      !this.paused &&
+      !this.typing &&
+      !this.protectedPlayback &&
+      (!this.manual || this.held)
+    )
   }
 
   private gate() {
@@ -139,10 +151,30 @@ export class VoiceClient {
     this.emitLevel(0)
   }
 
-  async start() {
+  async start(welcome?: ArrayBuffer) {
     if (this.context) return
+    this.welcome = welcome
     this.retried = false
     await this.connect()
+  }
+
+  // A gap between PCM packets is not the end of a turn. Wait for both
+  // turn_complete and device queue drain, then discard the room echo tail.
+  private playbackDone() {
+    if (!this.protectedPlayback) return this.transition('listening')
+    clearTimeout(this.tailTimer)
+    this.tailTimer = window.setTimeout(() => {
+      this.tailTimer = undefined
+      this.protectedPlayback = false
+      this.gate()
+      this.transition('listening')
+    }, ECHO_TAIL_MS)
+  }
+
+  private protectPlayback(protect: boolean) {
+    if (this.protectedPlayback === protect) return
+    this.protectedPlayback = protect
+    this.gate()
   }
 
   private async connect() {
@@ -190,9 +222,8 @@ export class VoiceClient {
       this.player = new PcmPlayer(
         context,
         (generation) => {
-          if (id === this.connection && generation === this.generation && this.complete) {
-            this.transition('listening')
-          }
+          if (id !== this.connection || generation !== this.generation) return
+          if (this.state === 'greeting' || this.complete) this.playbackDone()
         },
         () => {
           this.backlogSince = undefined
@@ -248,7 +279,8 @@ export class VoiceClient {
               performance.now(),
             )
         for (const pcm of frames) {
-          if (socket.bufferedAmount > 32000) return this.fail('The connection is too slow for voice.')
+          if (socket.bufferedAmount > 32000)
+            return this.fail('The connection is too slow for voice.')
           socket.send(pcm)
         }
       }
@@ -313,6 +345,7 @@ export class VoiceClient {
   private receive(event: Record<string, any>) {
     const { type, generation, role, phase } = event
     if (type === 'ready') {
+      if (this.ready) return
       clearTimeout(this.timeout)
       const resume =
         this.preservedGeneration === event.preserve_generation &&
@@ -321,8 +354,17 @@ export class VoiceClient {
       this.preservedGeneration = undefined
       this.ready = true
       if (this.paused) this.send('verification', { paused: true })
-      this.gate()
-      this.transition(this.typing || resume ? 'thinking' : 'listening')
+      const welcome = this.welcome
+      this.welcome = undefined
+      if (welcome?.byteLength && !this.typing && !this.paused && !this.muted && !resume) {
+        // Local greeting only. No model turn, session revision or latency sample.
+        this.protectPlayback(true)
+        this.transition('greeting')
+        this.player?.push(welcome, this.generation)
+      } else {
+        this.gate()
+        this.transition(this.typing || resume ? 'thinking' : 'listening')
+      }
     } else if (type === 'status' && phase === 'reconnecting') {
       this.ready = false
       this.setHeld(false)
@@ -381,24 +423,27 @@ export class VoiceClient {
       } else if (type === 'audio_start') {
         this.feedback.clear()
         this.audio = true
+        this.protectPlayback(!this.voiceInterrupt && !this.manual)
         this.transition('speaking')
       } else if (type === 'turn_complete') {
         this.feedback.clear()
         this.complete = true
         this.audio = false
-        if (!this.player?.playing) this.transition('listening')
+        if (!this.player?.playing) this.playbackDone()
       }
     }
     this.callbacks.onEvent(event)
   }
 
-  private flush() {
+  private flush(keepProtected = false) {
+    clearTimeout(this.tailTimer)
+    this.tailTimer = undefined
     this.preservedGeneration = undefined
     this.clearInterruptTimer()
     this.feedback.clear(false)
     const now = performance.now()
     const queued = this.player?.flush() ?? 0
-    if (queued > 0)
+    if (queued > 0 && this.state !== 'greeting')
       this.send('metrics', {
         generation: this.generation,
         queue_depth_ms: queued,
@@ -407,17 +452,24 @@ export class VoiceClient {
     this.flushed = this.generation
     this.complete = this.audioScheduled = this.audio = false
     this.backlogSince = undefined
+    if (!keepProtected) this.protectPlayback(false)
     this.emitLevel(0)
   }
 
   interrupt() {
     if (!this.ready || this.paused) return
+    if (this.state === 'greeting') {
+      this.flush(true)
+      this.playbackDone()
+      return
+    }
     this.flush()
     this.send('interrupt')
     this.transition('listening')
   }
 
   textStarted() {
+    this.welcome = undefined
     this.typing = true
     this.flush()
     this.gate()
@@ -454,9 +506,16 @@ export class VoiceClient {
     if (!this.waitTone) this.feedback.silence()
   }
 
+  setVoiceInterrupt(enabled: boolean) {
+    this.voiceInterrupt = enabled
+    if (this.state === 'speaking' && this.tailTimer === undefined)
+      this.protectPlayback(!enabled && !this.manual)
+  }
+
   setPushToTalk(manual: boolean) {
     this.unhold()
     this.manual = manual
+    this.setVoiceInterrupt(this.voiceInterrupt)
     if (!manual) this.setWaitTone(false)
     this.gate()
   }
@@ -529,6 +588,8 @@ export class VoiceClient {
   end() {
     this.send('stop')
     this.release()
+    this.welcome = undefined
+    this.voiceInterrupt = false
     this.typing = this.muted = this.manual = this.paused = this.waitTone = false
     this.transition('idle')
   }

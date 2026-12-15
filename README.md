@@ -6,7 +6,7 @@ A servicing workspace for synthetic US loans and cards. Ask why a payment change
 
 For a one-minute review on a desktop or laptop, choose **Start guided demo**, then **Compare $2,000**. Look for three months and $404.40 saved. The demo uses synthetic data throughout.
 
-**To try voice**, use **Check audio** to test your speakers and mic locally. The mic check ends after eight seconds and sends no audio. Choose **Start call**, wait for **Listening** and say “What if I pay two thousand dollars instead?” Gemini receives microphone audio during the call. Use synthetic details only. If voice is busy, continue in text in the same session.
+**To try voice**, use **Check audio** to test your speakers and mic locally. The mic check ends after eight seconds and sends no audio. Choose **Start call**. Meridian greets you in English. Wait for **Listening** and say “What if I pay two thousand dollars instead?” By default, the mic pauses during playback. Choose **Stop** to cut a reply short or enable **Interrupt by voice** with headphones. Gemini receives microphone audio during the call. Use synthetic details only. If voice is busy, continue in text in the same session.
 
 The shared preview uses synthetic personas. Other reviewers may see tickets for the same persona. Use the local version for a clean recording, **Reset demo**, **Engineering** and policy changes.
 

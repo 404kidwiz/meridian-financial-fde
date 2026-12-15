@@ -36,7 +36,7 @@ Select **Prepare request → Review and confirm**. Check the masked account, $2,
 
 ### 3:15–4:30 · Interrupt a slow lookup
 
-Open **Engineering → Failures → Slow payments**. Close the drawer. Start a fresh call and ask **“Show failed payments in the last six months.”** When the checking status appears, interrupt with **“Actually, am I eligible for early payoff?”** Wait for the eligibility evidence, then end the call.
+Open **Engineering → Failures → Slow payments**. Close the drawer. Start a fresh call with headphones, enable **Interrupt by voice**, wait for **Listening** and ask **“Show failed payments in the last six months.”** When the checking status appears, interrupt with **“Actually, am I eligible for early payoff?”** Wait for the eligibility evidence, then end the call.
 
 > “The old read was still running when Marcus changed his mind. The gateway retired that turn. Even a late response has to match the current generation before it can update the screen.”
 
@@ -58,7 +58,7 @@ Choose **Dispute a charge** for Marcus. Inspect the $489 Apex Cloud Digital tran
 
 Show **Engineering → Audit** and the [December 15 release checks](FINAL-QA.md). The [December 14 retest](FINAL-QA.md#historical-submission-retest) used an earlier build. Keep the standard ten questions separate from repeated currency checks.
 
-> “All ten questions in the latest live test passed. Median time to first audio was 1.834 seconds against our 1.2-second goal. All nine evidence cards arrived within 1.304 seconds. When we interrupted a slow lookup, the client received the flush signal in 46 milliseconds. That measures cancellation inside the app. A listener may hear a longer delay.”
+> “All ten questions in the December 15 call retest passed. Median time to first audio was 1.596 seconds against our 1.2-second goal. All nine evidence cards arrived within 1.268 seconds. When we interrupted a slow lookup, the client received the flush signal in 44 milliseconds. That measures cancellation inside the app. A listener may hear a longer delay.”
 
 Open the two workflow manifests side by side.
 

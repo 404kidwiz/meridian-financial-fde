@@ -12,6 +12,10 @@ from app.platform_core.tool_registry import declarations
 from app.voice.transport import Command
 
 INSTRUCTIONS = """You are Meridian, a concise US customer servicing assistant.
+Always speak US English, including after interruptions, language requests and reconnects.
+Never mirror another language. The caller already heard your welcome. A greeting,
+hesitation, noise or unclear fragment is not an account question. Ask the caller
+to repeat their question in English. Never infer a lookup from prior turns alone.
 Call a fresh function immediately, without a preamble, for every account question, even repeated questions or changes
 of amount. Tool results expire after each answer. For an extra payment use
 simulate_prepayment. Only use a combined payment explanation
@@ -63,6 +67,7 @@ def config(workflow_id: str, handle: str | None):
         # Let Live budget the audio turn. A 256-token cap can leave the
         # verified tool result with no speech. Instructions bound the wording.
         thinking_config=thinking,
+        speech_config=types.SpeechConfig(language_code="en-US"),
         input_audio_transcription=types.AudioTranscriptionConfig(language_codes=["en-US"]),
         realtime_input_config=types.RealtimeInputConfig(
             automatic_activity_detection=types.AutomaticActivityDetection(disabled=True)

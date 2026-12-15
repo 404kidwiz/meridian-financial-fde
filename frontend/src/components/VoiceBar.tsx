@@ -13,23 +13,38 @@ import {
   Route,
 } from "lucide-react";
 import { VoiceClient, type VoiceState } from "../lib/voiceClient";
+import welcome from "../lib/welcome.pcm?url&inline";
 import { checking } from "../lib/format";
 import type { Session, WireEvent } from "../lib/api";
 import type { reducer } from "../state/session";
 import { AudioCheck } from "./AudioCheck";
 const names: Record<VoiceState, string> = {
   idle: "Talk to Meridian",
-  connecting: "Connecting…",
+  connecting: "Connecting to Meridian…",
+  greeting: "Hi, I’m Meridian. How can I help?",
   listening: "Listening",
   user_speaking: "Go ahead",
   thinking: "Preparing your answer",
-  speaking: "Speaking · talk anytime to interrupt",
+  speaking: "Speaking · mic paused",
   interrupted: "Stopped",
   muted: "Muted",
   paused_for_verification: "Voice paused for verification",
   reconnecting: "Reconnecting…",
   unavailable: "Voice unavailable, keep typing",
 };
+
+// Decode the bundled 24 kHz mono PCM16 before entering the connecting state.
+// If the asset is malformed, a live call can still proceed without the intro.
+function welcomeAudio() {
+  try {
+    if (!welcome.startsWith("data:") || !welcome.includes(";base64,")) return;
+    const bytes = atob(welcome.split(",")[1]);
+    if (!bytes.length || bytes.length % 2) return;
+    return Uint8Array.from(bytes, (c) => c.charCodeAt(0)).buffer;
+  } catch {
+    return undefined;
+  }
+}
 
 export function useVoice(
   session: Session | undefined,
@@ -50,6 +65,7 @@ export function useVoice(
       client.current.end();
       client.current = null;
     }
+    const pcm = welcomeAudio();
     const sessionId = session.session_id;
     stateRef.current = "connecting";
     setReason(undefined);
@@ -83,7 +99,7 @@ export function useVoice(
       },
     });
     client.current = connection;
-    void connection.start();
+    void connection.start(pcm);
   };
   const end = () => {
     client.current?.end();
@@ -130,6 +146,7 @@ export function VoiceBar({
   const { state, client, levels } = voice;
   const [mute, setMute] = useState(false);
   const [manual, setManual] = useState(false);
+  const [voiceInterrupt, setVoiceInterrupt] = useState(false);
   const [tone, setTone] = useState(false);
   const [seconds, setSeconds] = useState(0);
   const [samples, record] = useState(Array<number>(39).fill(0));
@@ -152,6 +169,7 @@ export function VoiceBar({
     if (!connected) {
       setSeconds(0);
       setManual(false);
+      setVoiceInterrupt(false);
       setTone(false);
       setMute(false);
       record(Array<number>(39).fill(0));
@@ -163,7 +181,7 @@ export function VoiceBar({
       1000,
     );
     return () => clearInterval(timer);
-  }, [connected]);
+  }, [connected, voice.active]);
   useEffect(() => {
     if (
       ["unavailable", "paused_for_verification", "reconnecting"].includes(state)
@@ -267,9 +285,12 @@ export function VoiceBar({
                   key={i}
                   style={{
                     height:
-                      (["listening", "speaking", "user_speaking"].includes(
-                        state,
-                      )
+                      ([
+                        "greeting",
+                        "listening",
+                        "speaking",
+                        "user_speaking",
+                      ].includes(state)
                         ? Math.round(v * 96)
                         : 0) + 6,
                   }}
@@ -279,7 +300,7 @@ export function VoiceBar({
           )}
           <div className="speaking">
             <span className="pill blue">
-              {state === "speaking" ? (
+              {state === "speaking" || state === "greeting" ? (
                 <AudioLines />
               ) : state === "muted" || state === "paused_for_verification" ? (
                 <MicOff />
@@ -287,27 +308,31 @@ export function VoiceBar({
                 <Mic />
               )}
               <span>
-                {!lookup && names[state]}
+                {!lookup &&
+                  (state === "speaking" && voiceInterrupt && !manual
+                    ? "Speaking · talk to interrupt"
+                    : names[state])}
                 <span role="status">{lookup ? checking(lookup) : ""}</span>
               </span>
             </span>
             <span className="timer">{timer}</span>
           </div>
           <div className="controls">
-            {state === "speaking" && (
+            {(state === "speaking" || state === "greeting") && (
               <button
                 className="compact"
                 onClick={() => {
                   client.current?.interrupt();
-                  onStop();
+                  if (state !== "greeting") onStop();
                 }}
               >
                 <Square />
-                Stop
+                {state === "greeting" ? "Skip" : "Stop"}
               </button>
             )}
             <button
               className="compact"
+              disabled={!connected}
               aria-pressed={mute}
               onClick={() => {
                 setMute(!mute);
@@ -316,18 +341,6 @@ export function VoiceBar({
             >
               <MicOff />
               {mute ? "Unmute" : "Mute"}
-            </button>
-            <button
-              className="compact"
-              aria-pressed={manual}
-              onClick={() => {
-                setManual(!manual);
-                setTone(false);
-                client.current?.setPushToTalk(!manual);
-              }}
-            >
-              <Keyboard />
-              Push-to-talk: {manual ? "On" : "Off"}
             </button>
             <button
               className="compact red"
@@ -339,6 +352,35 @@ export function VoiceBar({
               <PhoneOff />
               End
             </button>
+          </div>
+          <div className="controls">
+            <button
+              className="compact"
+              disabled={!connected}
+              aria-pressed={manual}
+              onClick={() => {
+                setManual(!manual);
+                setTone(false);
+                client.current?.setPushToTalk(!manual);
+              }}
+            >
+              <Keyboard />
+              Push-to-talk: {manual ? "On" : "Off"}
+            </button>
+            {!manual && (
+              <button
+                className="compact"
+                disabled={!connected}
+                aria-pressed={voiceInterrupt}
+                title="Use headphones to talk over replies. Leave off on speakers to avoid echo."
+                onClick={() => {
+                  setVoiceInterrupt(!voiceInterrupt);
+                  client.current?.setVoiceInterrupt(!voiceInterrupt);
+                }}
+              >
+                Interrupt by voice: {voiceInterrupt ? "On" : "Off"}
+              </button>
+            )}
             {manual && (
               <div className="controls">
                 <button

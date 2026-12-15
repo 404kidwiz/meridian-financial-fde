@@ -1,6 +1,6 @@
 # Live provider acceptance
 
-The [December 15 release checks](FINAL-QA.md) include the latest ten-question Gemini call and local browser tests. The measurements below describe earlier versions.
+The [December 15 release checks](FINAL-QA.md) include the ten-question Gemini check and a synthetic speaker-overlap replay and local browser tests. The measurements below describe earlier versions.
 
 **December 15 baseline `c2c2138` · intermittent reply audio.** A reviewer heard replies cut in and out on laptop audio. In one Cloud Run trace, Gemini delivered 320–360 ms chunks at about 7.5× real time. Simulated playback showed no gaps even with 30 ms of added delay. That trace cannot exclude network or device issues on the original call. A second possible cause is speaker echo triggering the 60 ms speech detector. We reproduced false interruptions with delayed synthetic playback, then retested the [echo gate](../frontend/src/lib/echoGate.ts) with and without a caller. Physical speaker and headphone checks remain open. For a panel demo, use headphones or push-to-talk.
 

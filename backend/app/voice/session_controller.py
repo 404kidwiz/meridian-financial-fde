@@ -8,6 +8,7 @@ import re
 import time
 from contextlib import AsyncExitStack, suppress
 from dataclasses import dataclass, field
+from pathlib import Path
 
 from google.genai.types import FunctionCall, LiveServerMessage
 
@@ -30,6 +31,8 @@ REQUIRES_TRANSCRIPT = AMOUNT_TOOLS | tool_registry.ACTIONS | {"review_request", 
 PROJECTION_READS = {"simulate_prepayment", "compare_payment"}
 USD_READBACK = "What amount in USD should I use?"
 MAX_QUESTION_BYTES = 6 * 48000  # Six seconds of mono PCM16 at 24 kHz.
+CLARIFICATION = "Could you repeat your question in English?"
+CLARIFICATION_PCM = Path(__file__).with_name("clarify.pcm").read_bytes()
 active_calls: dict[str, "Call"] = {}
 log = logging.getLogger("meridian.voice")
 
@@ -87,6 +90,7 @@ class Reply:
     fetching_read: bool = False
     silent_retried: bool = False
     ticket_readback: bool = False
+    clarifying: bool = False
     evidence: list = field(default_factory=list)
     verified_text: str = ""
     verified_read: bool = False
@@ -98,6 +102,15 @@ class Reply:
 
 def elapsed_ms(start: float) -> float:
     return round((time.monotonic() - start) * 1000, 2)
+
+
+def _unclear_fragment(text: str) -> bool:
+    # Whole utterances only. Preserve corrections such as "Um, $2,000 instead",
+    # clear yes/no replies and financial terms in other dialects.
+    words = re.findall(r"\w+", text.casefold())
+    return bool(words) and all(
+        re.fullmatch(r"u+h*m*|h+m+|huh|er+m*|qu[eé]|hola|c[oó]mo|espa[nñ]ol", word) for word in words
+    )
 
 
 def _usd_question(text: str) -> bool:
@@ -150,6 +163,7 @@ class Call:
         self.setup_ms = 0
         self.endpoint: float | None = None
         self.ignore_output = False
+        self.draining_clarification = False
         self.awaiting_replacement = False
         self.pending_interrupt_ack = False
         self.tool_lock = asyncio.Lock()
@@ -201,12 +215,14 @@ class Call:
         self.awaiting_replacement = False
         self.last_turn = turn
         self.ignore_output = False
+        self.draining_clarification = False
         return self.reply
 
     async def flush(self, local=False, source="controller"):
         self.timer_for(None)
         reply, self.reply = self.reply, None
         self.ignore_output = True
+        self.draining_clarification = False
         self.pending_interrupt_ack = reply is not None and source in {"speech", "push_to_talk"}
         if not reply:
             return
@@ -422,8 +438,23 @@ class Call:
                 reply.timings.setdefault("endpoint_to_tool", elapsed_ms(self.endpoint))
             reply.reads.start(call.name)
             waiting = time.monotonic()
-            if call.name in REQUIRES_TRANSCRIPT or reply.replacement:
+            # Live can request the last lookup before its ASR packet arrives.
+            # Do not turn silence or a hesitation into an account answer.
+            if (
+                call.name in REQUIRES_TRANSCRIPT
+                or reply.replacement
+                or _unclear_fragment(reply.customer)
+                or (call.name in ACCOUNT_READS and not reply.customer.strip())
+            ):
                 await self.verified_input(reply, call.name)
+            if (
+                reply.clarifying
+                or _unclear_fragment(reply.customer)
+                or (call.name in ACCOUNT_READS and not reply.customer.strip())
+            ):
+                reply.clarifying = True
+                self.respond(reply, call, {"error": CLARIFICATION})
+                return
             if (
                 call.name in tool_registry.ACTIONS | {"review_request"}
                 and not reply.final_input.is_set()
@@ -644,6 +675,10 @@ class Call:
             return
         inp = sc.input_transcription if sc else None
         if self.ignore_output and not (inp and inp.text):
+            # Only the discarded clarification may release its own gate at
+            # turn_complete. After an interrupt we still require new input.
+            if self.draining_clarification and sc and sc.turn_complete:
+                self.ignore_output = self.draining_clarification = False
             return
         if inp and inp.text:
             self.ignore_output = False
@@ -654,10 +689,10 @@ class Call:
         reply = self.reply or await self.begin()
         if not self.session.current(reply.turn):
             return
-        if inp:
+        if inp and not reply.input_done:
             reply.transcription_finished = inp.finished
             if inp.text:
-                if not reply.customer and not reply.input_done:
+                if not reply.customer and not reply.input_done and not _unclear_fragment(inp.text):
                     reply.reads.start()
                 reply.last_transcript = time.monotonic()
                 reply.customer += inp.text
@@ -725,11 +760,28 @@ class Call:
                 if reply.audio or chunks or any(blob.data):
                     chunks.append(blob.data)
         output = sc.output_transcription and sc.output_transcription.text
+        # A brief misrecognition can prime Live to change languages or resume
+        # a previous lookup. Replace the entire utterance, including PCM that
+        # arrives before its output transcript. Never finalize a partial "Um"
+        # while the caller can still complete their actual question.
+        if (
+            not reply.audio
+            and not reply.verified_text
+            and not reply.ticket_readback
+            and _unclear_fragment(reply.customer)
+            and (chunks or output or sc.turn_complete)
+        ):
+            if reply.transcription_finished is False and not sc.turn_complete:
+                return
+            reply.clarifying = True
+        if reply.clarifying:
+            chunks, output = [CLARIFICATION_PCM], CLARIFICATION
         # Live occasionally reuses a prior answer without calling a tool.
         # Only recover an unambiguous read or a currency clarification. Neither
         # may use an inferred amount, execute an action or replay a proposal.
         if (
             not reply.discarded_turn
+            and not reply.clarifying
             and not reply.calls
             and not reply.verified_text
             and not reply.audio
@@ -790,6 +842,14 @@ class Call:
             # duration, so a slow stream gets no extra watchdog allowance.
             reply.playout_until = max(reply.playout_until, time.monotonic()) + len(pcm) / 48000
             self.browser.emit(pcm, reply.turn.generation)
+        if reply.clarifying:
+            # Our local clip is complete. Do not keep capture closed for the
+            # duration of Live's discarded speech or arm a stall watchdog.
+            # Ignore its remaining output until its boundary or fresh input.
+            self.finish(reply)
+            self.ignore_output = self.draining_clarification = not sc.turn_complete
+            await self.readback()
+            return
         if sc.generation_complete and reply.audio and not sc.turn_complete:
             reply.generation_done = True
             self.timer_for(reply)

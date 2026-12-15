@@ -227,11 +227,12 @@ Server messages from plan P0.2, browser connection events and the explicit contr
 | State | Entered on | Visual | Copy |
 |---|---|---|---|
 | `idle` | Page load, after **End** | Mic icon and **Start call** in the left voice panel | "Start call" |
-| `connecting` | **Start call** clicked | Pill with a static spinner icon | "Connecting…" |
-| `listening` | `ready`; or `turn_complete` **and** the playback queue is empty | Brand pill, microphone level bars | "Listening" |
+| `connecting` | **Start call** clicked | Pill with a static spinner icon | "Connecting to Meridian…" |
+| `greeting` | First authenticated `ready` | Spoken welcome, level bars and Skip. Capture stays closed. | "Hi, I’m Meridian. How can I help?" |
+| `listening` | After the greeting or a completed reply, once playback and its echo tail finish | Brand pill, microphone level bars | "Listening" |
 | `user_speaking` | First `transcript_partial` with role customer | Brighter bars, provisional customer row in the pane | "Go ahead" |
 | `thinking` | `transcript_final` with role customer; or a text turn sent during a call | Static dot; `StatusLine` names a dependency after 350ms | "Checking your payments" |
-| `speaking` | `audio_start` with the current generation | Playback level bars and a Stop button | "Speaking · talk anytime to interrupt" |
+| `speaking` | `audio_start` with the current generation | Playback level bars and a Stop button | "Speaking · mic paused" by default, "Speaking · talk to interrupt" when enabled |
 | `interrupted` | `interrupt_flush` | `--warning` border for 120ms | "Stopped" |
 | `muted` | **Mute** pressed (client stops sending microphone audio) | Muted pill, crossed mic icon | "Muted" |
 | `paused_for_verification` | `ConfirmDialog` or `OtpDialog` opens | Crossed mic and timer with level bars removed | "Voice paused for verification" |
@@ -246,7 +247,7 @@ Server messages from plan P0.2, browser connection events and the explicit contr
 - `muted` → current underlying call state on unmute. Mute gates input independently of playback and overrides Hold to talk.
 - `reconnecting` returns to the current call mode only on authenticated `ready`. Preserve mute, manual capture and verification pause. Use the bounded recovery in plan P0.2. Failed recovery or a text-only answer after the audio timeout shows `unavailable` with the reason and keeps the last verified answer.
 - **Push-to-talk:**
-  - Off by default (full duplex).
+  - Off by default. The mic opens automatically between replies. **Interrupt by voice** enables full duplex with echo detection for headphones. Keep it off on speakers.
   - Show a single [lookup message](docs/screenshots/voice-checking.png) if a dependency is still pending about 500 ms after the lookup began. Clear it on completion, interruption, text entry, reconnection or reply audio.
   - Offer **Wait tone** only in push-to-talk mode. The opt-in cue lasts 90 ms and requires closed capture. It never counts as response audio.
   - When on, the client sends audio only while **Hold to talk** is pressed, or while Space is held with focus outside editable fields, buttons and dialogs, with the microphone unmuted and verification closed.

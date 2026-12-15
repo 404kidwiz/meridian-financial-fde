@@ -276,3 +276,56 @@ test("slow voice lookups have one cancellable progress message and a gated wait 
   await call.getByRole("button", { name: "End", exact: true }).click();
   await expect(call).toHaveAttribute("data-state", "idle");
 });
+
+test("speaker mode keeps capture closed across the greeting, playback gaps and echo tail", async ({
+  page,
+}) => {
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator.mediaDevices, "getUserMedia", {
+      value: async () => {
+        const stream = new AudioContext().createMediaStreamDestination().stream;
+        const [track] = stream.getAudioTracks();
+        Object.defineProperty(window, "captureEnabled", {
+          get: () => track.enabled,
+        });
+        return stream;
+      },
+    });
+  });
+  let emit!: (event: Record<string, unknown> | Buffer) => void;
+  await page.routeWebSocket("**/ws/voice/**", (socket) => {
+    emit = (event) =>
+      socket.send(
+        Buffer.isBuffer(event)
+          ? event
+          : JSON.stringify({ generation: 1, turn_id: "demo", ...event }),
+      );
+    socket.onMessage((data) => {
+      if (typeof data === "string" && JSON.parse(data).type === "authenticate")
+        socket.send(JSON.stringify({ type: "ready" }));
+    });
+  });
+  await page.goto("/");
+  const call = page.locator(".call");
+  const enabled = () =>
+    page.evaluate(() => Reflect.get(window, "captureEnabled"));
+  await page.getByRole("button", { name: "Start call" }).click();
+  await expect(call).toHaveAttribute("data-state", "greeting");
+  await expect(call).toContainText("Hi, I’m Meridian. How can I help?");
+  expect(await enabled()).toBe(false);
+  await call.getByRole("button", { name: "Skip" }).click();
+  await expect(call).toHaveAttribute("data-state", "listening");
+  expect(await enabled()).toBe(true);
+  emit({ type: "audio_start" });
+  emit(Buffer.alloc(4800, 1));
+  await expect(call).toHaveAttribute("data-state", "speaking");
+  // A 100 ms buffer and 300 ms tail have both elapsed, but more PCM is coming.
+  await page.waitForTimeout(500);
+  expect(await enabled()).toBe(false);
+  emit(Buffer.alloc(24000, 1));
+  emit({ type: "turn_complete" });
+  expect(await enabled()).toBe(false);
+  await expect(call).toHaveAttribute("data-state", "listening");
+  expect(await enabled()).toBe(true);
+  await call.getByRole("button", { name: "End", exact: true }).click();
+});
