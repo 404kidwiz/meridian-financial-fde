@@ -1,10 +1,39 @@
-# Meridian release checks · December 14, 2026
+# Meridian release checks · December 15, 2026
 
 **Use the [guided walkthrough](PANEL.md) as the dependable interview route.** Live voice can demonstrate a follow-up on the same account. It still misses the 1.2-second audio goal. The browser checks below used synthetic speech and no room microphone.
 
-## Submission retest
+## December 15 release checks · application `8b2fc32`
 
-Application commit `0c5be70` passed 35 of 35 automated live checks. [Per-turn measurements and earlier diagnostic failures](voice-submission.json) cover three overlapping calls to real Gemini Live through the local server. The comparison below separates the standard mix from the extra currency checks.
+**Local checks.** 301 backend tests (including opt-in Chrome capture), 91 frontend tests and 21 browser tests passed. Ruff, the production build, keyless Docker startup and four API smoke checks passed. The [Guided text benchmark](PERFORMANCE.md) passed 260/260 turns. Total p95 at 50 sessions was 968.34 ms.
+
+**Recovery checks.** Ten rapid customer and product changes completed without snapshot errors. An injected outage showed an error and recovered on retry. A failed switch to Elena retried the requested customer. A delayed card snapshot kept the dispute shortcut disabled until the account was ready. A full outbound queue during verification now preserves the pending ticket for a single readback on recovery. Buffered microphone frames are discarded across mute, typing, reconnect, push-to-talk and verification boundaries.
+
+**Hands-free audio.** Synthetic playback with six leakage levels and three delays triggered 0/18 false interruptions after the fix, down from 6/18. All 18 mixes with speech preserved caller onset. Eight speech starts from 20 to 300 ms after playback also retained their onset. A second sweep covered 210 consecutive replies, 210 legitimate interruptions and 56 end-of-playback starts. These bench tests exclude speaker hardware, room acoustics and browser echo cancellation.
+
+**Live Gemini.** One call used ten synthetic questions through the local WebSocket gateway. All ten passed the automated content and audio checks. Median first PCM was 1,834 ms and nearest-rank p95 was 5,395 ms. No turn met 1,200 ms. All nine expected cards arrived within 1,304 ms. The currency prompt requested USD without a card. The client received the local interruption signal 46 ms after sending replacement input. That timing excludes speaker output. Run `scripts/voice_trials.py --live` with the [local setup](LIVE.md) to repeat the call.
+
+| Trial | First audio (ms) | Card (ms) |
+| --- | ---: | ---: |
+| explain | 2,244 | 1098 |
+| compare | 3,886 | 1304 |
+| change | 1,819 | 1079 |
+| latest | 1,645 | 1127 |
+| history | 1,590 | 996 |
+| interrupt | 1,849 | 1260 |
+| payoff | 5,395 | 1284 |
+| shorter | 1,698 | 1099 |
+| fees | 1,523 | 1032 |
+| currency | 2,402 | — |
+
+**BrowserOS Neo with live providers through the local server.** The guided tour verified both loan comparisons, cancellation, a USD clarification, Elena’s four-of-six restriction and the $489 card transaction. A separate run checked all six text streams for exactly one completion apiece. All 40 account snapshots succeeded during rapid switching. Two synthetic calls verified the $2,000 follow-up and an interruption to check early payoff. No ticket was created in these browser sessions.
+
+**What failed before the final run.** A denied microphone could leave the message box unfocused during initial load. After the fix, the isolated test passed three times and passed again in Docker. One earlier Chrome test printed success but timed out on process exit. Both subsequent full backend runs finished normally with the original timeout.
+
+The following December 14 measurements are historical. The recording predates this release.
+
+## Historical submission retest
+
+Historical December 14, 2026 application commit `0c5be70` passed 35 of 35 automated live checks. [Per-turn measurements and earlier diagnostic failures](voice-submission.json) cover three overlapping calls to real Gemini Live through the local server. The comparison below separates the standard mix from the extra currency checks.
 
 | Call | Verified turns | First audio median / p95 | Cards within 3 seconds |
 | --- | ---: | ---: | ---: |
@@ -13,7 +42,7 @@ Application commit `0c5be70` passed 35 of 35 automated live checks. [Per-turn me
 | Currency corrections, second call | 13/13 | 2.51 / 5.91 s | 8/8 |
 | All three calls | 35/35 | 2.84 / 5.91 s | 23/24 |
 
-The standard call interrupted the slow lookup in 43 ms. First audio measures the end of synthetic input to the first non-silent PCM at the client. No turn met 1.2 seconds. The median local dispatch was 30 ms across all three calls. The gateway holds the short USD question for transcript validation, which can delay playback. These overlapping calls deliberately oversample currency corrections. The earlier ten-minute endurance test below used a different build and question mix.
+The standard call interrupted the slow lookup in 43 ms, measured from replacement input dispatch to local `interrupt_flush`, with no acoustic or echo-cancellation guarantees. First audio measures the end of synthetic input to the first non-silent PCM at the client. No turn met 1.2 seconds. The median local dispatch was 30 ms across all three calls. The gateway holds the short USD question for transcript validation, which can delay playback. These overlapping calls deliberately oversample currency corrections. The earlier ten-minute endurance test below used a different build and question mix.
 
 **What the checks prove.** Ten additional spoken ₹20,000 questions each requested USD without an estimate or a proposal. Each explicit $2,000 correction retained the shorter-term preference and matched both expected savings figures of $404.40 and $206.56. The mixed bill and ₹50,000 question showed only the verified payment breakdown and asked for USD by voice. A separate four-turn live OpenRouter check verified the rate and fee, blocked a bare number, then accepted an explicit USD correction. No request was prepared in these tests.
 
@@ -21,17 +50,17 @@ The standard call interrupted the slow lookup in 43 ms. First audio measures the
 
 **How to read the data.** The standard call uses the [ten synthetic questions](../scripts/voice_trials.py) in order. The additional calls pair the same rupee question with “What if I pay two thousand US dollars instead?” and include other read-only questions between pairs. The corrected amount is 200,000 cents and the expected strategy is `reduce_term` in those calls. The original ten-question script expects both options after its separate $5,000 comparison. The file records all 35 final turns, plus summary counts and the two failed turns from the development probes. It omits audio, transcripts, session identifiers and credentials. Percentiles use nearest rank.
 
-**Clean checkout.** The isolated clone passed 298 backend tests plus the separately enabled Chrome capture test, all 40 frontend unit tests, type checking, production build and Ruff lint and format checks. A new keyless Docker volume passed four API checks and 20 Chrome tests, then was removed. The independent reviewer reran 160 focused tests and repeated the transcript timing check five times. The 350 ms assertion now measures transcript readiness separately from the simulated connector delay.
+**Historical clean checkout (`0c5be70`).** The isolated clone passed 298 backend tests plus the separately enabled Chrome capture test (299 total), all 40 frontend unit tests, type checking, production build and Ruff lint and format checks. A new keyless Docker volume passed four API checks and 20 Chrome tests, then was removed. The independent reviewer reran 160 focused tests and repeated the transcript timing check five times. The 350 ms assertion now measures transcript readiness separately from the simulated connector delay.
 
 **Audio setup.** [Check audio in BrowserOS Neo](screenshots/neo-check-audio.jpg) detected a synthetic signal and released its track after eight seconds. Automated tests also covered denial, late permission, Escape and local tone playback without opening a call. Room echo, hardware quality and headset versus laptop speaker playback still require a physical rehearsal.
 
-### Preview verification
+### Historical preview verification (`0c5be70` · `00008`)
 
-All 81 files supplied to Cloud Build matched application commit `0c5be70` byte for byte. The new revision `meridian-demo-00008-raf` in `us-west1` passed loan, card and mixed currency text checks before receiving 100% of traffic. A request for operator access returned servicing permissions only. The trace endpoint returned HTTP 403. On the candidate, the payment explanation, $5,000 comparison and $2,000 correction all passed the live voice checks. Their first audio arrived at 2,768, 2,331 and 1,693 ms respectively.
+All 81 files supplied to Cloud Build matched historical commit `0c5be70` byte for byte. That December 14 revision `meridian-demo-00008-raf` in `us-west1` passed loan, card and mixed currency text checks before receiving 100% of traffic (superseded by December 15 baseline `c2c2138` on revision `meridian-demo-00009-s6x` at 100% traffic). A request for operator access returned servicing permissions only. The trace endpoint returned HTTP 403. On the candidate, the payment explanation, $5,000 comparison and $2,000 correction all passed the live voice checks. Their first audio arrived at 2,768, 2,331 and 1,693 ms respectively.
 
 On the [public preview](https://meridian-demo-k3trjsynja-uw.a.run.app/), OpenRouter passed the same text checks after promotion. [BrowserOS Neo](screenshots/neo-usd-correction.jpg) then used a temporary synthetic input in the live browser. The first turn asked for USD after a ₹20,000 question. The $2,000 correction showed three months saved, $404.40 in projected interest savings for a shorter term and $206.56 for the lower payment. The browser scheduled 2.39 and 5.05 seconds of reply audio with a non-silent signal through a running 48 kHz context and returned to Listening each time. The call was ended and the page reloaded to remove test instrumentation. No financial request was submitted.
 
-## Earlier recovery release
+## Earlier recovery release (historical)
 
 ### What failed in BrowserOS Neo
 

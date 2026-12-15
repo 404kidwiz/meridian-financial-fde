@@ -1,11 +1,11 @@
 # Meridian security review
 
-**December 14, 2026 · Cleared for a private, synthetic demonstration.** The review covered the application source and a keyless test environment. It did not cover public hosting, production identity, provider retention or a physical audio device.
+**Historical review · December 14, 2026.** The review covered the application source and a keyless test environment for a private, synthetic demonstration. It excluded public hosting, production identity, provider retention and physical audio devices. See the [December 15 release checks](FINAL-QA.md) for later regression tests.
 
 ## Findings resolved in the local build
 
 1. **Session expiry during confirmation.** An account or policy lookup could outlive a session that was valid when the HTTP request began. Before the fix, a test that expired the session during this lookup received HTTP 200. The [approval guard](../backend/app/platform_core/action_guard.py#L238) now checks expiry after loading the action, including when it [reacquires the session lock](../backend/app/platform_core/action_guard.py#L502). The [regression test](../backend/tests/test_release_safety.py#L55) requires HTTP 401 and zero calls to the submission connector. Already claimed writes retain their recovery path.
-2. **Voice transcript visibility.** The controller previously forwarded raw transcript text to the browser. It now [redacts partial and final captions](../backend/app/voice/session_controller.py#L162-L170) for both speakers and suppresses trailing digits in partial captions. A [simulated stream](../backend/tests/test_release_safety.py#L91) checks that a split numeric code and a complete email address stay out of caption events while the final dollar amount remains visible. This is pattern matching. An incomplete email fragment, spoken number words or an unexpected format may still be visible.
+2. **Voice transcript visibility.** The controller previously forwarded raw transcript text to the browser. It now [redacts partial and final captions](../backend/app/voice/session_controller.py#L163-L171) for both speakers and suppresses trailing digits in partial captions. A [simulated stream](../backend/tests/test_release_safety.py#L91) checks that a split numeric code and a complete email address stay out of caption events while the final dollar amount remains visible. This is pattern matching. An incomplete email fragment, spoken number words or an unexpected format may still be visible.
 
 ## What the reviewer can verify
 
@@ -14,11 +14,11 @@
 | Session ownership | [JWT validation](../backend/app/auth/jwt_guard.py#L32) matches server-held claims. The [voice route](../backend/app/api/voice_routes.py#L47) checks origin, rejects URL parameters and authenticates the first frame. [Mock requests](../backend/app/mock_enterprise/context.py#L26) require a separate internal secret and account scope. | [The issuer](../backend/app/api/auth_routes.py#L36-L37) lets a local reviewer choose an allowlisted persona. Anyone with access can request operator privileges if enabled. |
 | Approval and verification | Only [HTTP confirmation and verification](../backend/app/api/action_routes.py#L36) can submit. Signed terms bind the account, scenario and policy. Monetary actions [above $1,000](../backend/app/platform_core/action_guard.py#L105) require the on-screen code. Three incorrect entries exhaust the customer budget for five minutes. | The [simulated inbox](../backend/app/platform_core/action_guard.py#L412) is on the same device. It demonstrates the flow without proving possession of a second factor. Attempt limits live in one worker. |
 | Replay protection | [SQLite uniqueness](../backend/app/mock_enterprise/db.py#L25) covers action IDs and tenant, customer, operation and idempotency key. [Servicing](../backend/app/mock_enterprise/db.py#L170) matches the immutable terms and writes the receipt and creation audit transactionally. | Replay protection applies to the original action. A separately approved new action is a new request. A ticket represents a simulated request only. |
-| Data and transport | [Response controls](../backend/app/main.py#L69) disable caching and suppress validation inputs. [Trace records](../backend/app/platform_core/telemetry.py#L17) use a session pseudonym. [OpenRouter](../backend/app/platform_core/llm_client.py#L54-L55) receives filtered text. | [Gemini](../backend/app/voice/gemini_live.py#L107-L132) receives microphone audio before transcription. Caption filtering cannot sanitize audio. Never speak a code or use real customer details. |
+| Data and transport | [Security middleware and response controls](../backend/app/main.py#L78-L92) enforce POST origin checks, disable caching, set security headers and suppress validation inputs. [Trace records](../backend/app/platform_core/telemetry.py#L17) use a session pseudonym. [OpenRouter](../backend/app/platform_core/llm_client.py#L54-L55) receives filtered text. | [Gemini](../backend/app/voice/gemini_live.py#L107-L132) receives microphone audio before transcription. Caption filtering cannot sanitize audio. Never speak a code or use real customer details. |
 
-## Local release checks
+## Historical local release checks (December 14, 2026)
 
-The focused suite passed **56 tests** in an isolated copy of the backend and workflow files without the project environment file. Ruff passed on both the guard and the new safety tests. Run from the backend directory in a clean source extraction.
+At this checkpoint **56 focused tests** passed in an isolated copy of the backend and workflow files without the project environment file. Ruff passed on the guard and safety tests. Run from the backend directory in a clean source extraction.
 
 ```bash
 uv sync --frozen

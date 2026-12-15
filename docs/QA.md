@@ -1,8 +1,9 @@
 # Independent QA Report
 
-See [final QA](FINAL-QA.md) for the current submission release totals (`299` backend, `40` frontend, `20` browser, `35/35` live submission voice checks, and Cloud Run preview evidence). The sections below retain historical checkpoints.
+See the [December 15 release checks](FINAL-QA.md) for current test counts and limits. The rest of this document records the December 14 checkpoint, including the earlier submission retest on `0c5be70`.
 
-**Date:** December 14, 2026  
+**Historical checkpoint date** · December 14, 2026
+
 **Scope:** Keyless local and Docker demo, including browser usability, action safety, failure recovery, authentication, and PII handling.
 
 ## Voice latency release

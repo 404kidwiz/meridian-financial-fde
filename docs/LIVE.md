@@ -1,10 +1,10 @@
 # Live provider acceptance
 
-See [final QA](FINAL-QA.md) for the most recent release checks, BrowserOS Neo evidence, recovery behavior and remaining limitations. The runs below are historical snapshots.
+The [December 15 release checks](FINAL-QA.md) include the latest ten-question Gemini call and local browser tests. The measurements below describe earlier versions.
 
-**December 15 · reply audio cutting in and out.** A reviewer call on laptop audio reported the reply voice dropping in and out. A Cloud Run measurement ruled out network underruns: Gemini delivered PCM in 320–360 ms chunks at about 7.5× real time, so the browser queues seconds ahead (zero simulated gaps even with injected 30 ms delays). The cause was the hands-free barge-in path: the mic stays open during playback and the server starts a turn after 60 ms of detected speech, so residual speaker echo could interrupt the reply and Gemini then answered its own voice. A client [echo gate](../frontend/src/lib/echoGate.ts) now holds frames during playback unless they clearly exceed the learned echo path. Interruption sources are logged without transcripts. Physical-room confirmation is still pending; headphones or push-to-talk remain the most reliable setup.
+**December 15 baseline `c2c2138` · intermittent reply audio.** A reviewer heard replies cut in and out on laptop audio. In one Cloud Run trace, Gemini delivered 320–360 ms chunks at about 7.5× real time. Simulated playback showed no gaps even with 30 ms of added delay. That trace cannot exclude network or device issues on the original call. A second possible cause is speaker echo triggering the 60 ms speech detector. We reproduced false interruptions with delayed synthetic playback, then retested the [echo gate](../frontend/src/lib/echoGate.ts) with and without a caller. Physical speaker and headphone checks remain open. For a panel demo, use headphones or push-to-talk.
 
-## December 14, 2026 · voice latency retest
+## December 14, 2026 · voice latency retest (historical)
 
 **The 1.2-second target remains open.** [Five consecutive Gemini Live calls](voice-speed.jsonl) through the local gateway passed 50/50 functional checks. Each used ten synthetic questions. No outliers were removed. These checks use stricter signal and financial validation than the earlier call audit. Provider and network conditions varied between runs, so the change in median cannot be attributed to one code change.
 
@@ -17,7 +17,7 @@ See [final QA](FINAL-QA.md) for the most recent release checks, BrowserOS Neo ev
 | Slowest card | 5,101 ms | 6,152 ms | ≤3,000 ms |
 | Slowest interruption flush | 214 ms | 46 ms | ≤300 ms |
 
-Interruption flushes took 45, 46, 42, 43, 44 ms on the local socket. These measure the time from the first replacement frame to cancellation at the client. They exclude device playback. On the automatic speech path the median time from endpoint to tool was 879 ms. Local dispatch took 39 ms. The verified result to first audio took 509 ms across 50 measured responses. Across 50 complete traces, subtracting each turn’s dispatch time from its endpoint-to-audio time still leaves a median of 1,565 ms. This diagnostic excludes the entire wait for the speech boundary.
+Interruption flushes took 45, 46, 42, 43, 44 ms on the local socket, measured from replacement input dispatch to local `interrupt_flush`. They exclude device playback and provide no acoustic or echo-cancellation guarantees. On the automatic speech path the median time from endpoint to tool was 879 ms. Local dispatch took 39 ms. The verified result to first audio took 509 ms across 50 measured responses. Across 50 complete traces, subtracting each turn’s dispatch time from its endpoint-to-audio time still leaves a median of 1,565 ms. This diagnostic excludes the entire wait for the speech boundary.
 
 ### What changed
 
@@ -48,7 +48,7 @@ The hosted model and its network path dominate the delay. On the 6,152 ms compar
 
 At the time of this retest the public preview was on the prior revision. Three read-only public smoke questions produced the expected results. The local build passed the Chrome synthetic-device call and the $5,000 to $2,000 follow-up in both modes. A real microphone, echo cancellation and physical speaker onset still need device testing.
 
-## December 14, 2026 · call failure audit
+## December 14, 2026 · call failure audit (historical)
 
 Chrome reproduced a dropped call on the original public preview and the local build. Both returned the payment-change card and a final transcript. Neither sent reply audio before the gateway exited. On the preview, the gateway returned the card at 10.842 seconds and the connection error at 19.231 seconds after test start. This failure occurred after successful setup. An earlier revision had separately rejected the default model’s unsupported thinking configuration.
 
@@ -77,7 +77,7 @@ All [four Chrome calls](voice-preview-audit.json) returned a verified card, sche
 
 No turn reached 1,200 ms. The median time from endpoint to tool was 857 ms across 50 turns, local dispatch took 38 ms, and the median tool response to first audio interval was 578 ms across 48 measured intervals. The offline report intentionally exits nonzero for missed timing targets. The earlier failed runs below remain available.
 
-## December 14, 2026 · voice latency release (pre-fix baseline)
+## December 14, 2026 · voice latency release (historical pre-fix baseline)
 
 **Hosted acceptance failed.** The [five-call test](voice-latency.jsonl) stopped on question two of call three. Meridian returned the correct $5,000 card at 1,954 ms, but no reply audio arrived before the connection closed. The verified text fallback is covered by a [dedicated test](../backend/tests/test_voice_controller.py). The trace does not distinguish a silent provider response from a stall. No approval, OTP or payment was attempted.
 

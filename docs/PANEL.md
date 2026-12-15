@@ -56,9 +56,9 @@ Choose **Dispute a charge** for Marcus. Inspect the $489 Apex Cloud Digital tran
 
 ### 6:30–8:00 · Defend the measurements and offer a change
 
-Show **Engineering → Audit**, then the [submission retest](FINAL-QA.md#submission-retest). Keep the standard ten questions separate from the repeated currency tests.
+Show **Engineering → Audit** and the [December 15 release checks](FINAL-QA.md). The [December 14 retest](FINAL-QA.md#historical-submission-retest) used an earlier build. Keep the standard ten questions separate from repeated currency checks.
 
-> “All ten standard questions passed. Median time to first audio was 2.47 seconds against our 1.2-second goal. The slow lookup stopped in 43 milliseconds when I changed intent. The extra tests caught two issues with currency corrections. After the fixes, all ten corrected amounts produced the right projections.”
+> “All ten questions in the latest live test passed. Median time to first audio was 1.834 seconds against our 1.2-second goal. All nine evidence cards arrived within 1.304 seconds. When we interrupted a slow lookup, the client received the flush signal in 46 milliseconds. That measures cancellation inside the app. A listener may hear a longer delay.”
 
 Open the two workflow manifests side by side.
 
@@ -75,6 +75,6 @@ Open the two workflow manifests side by side.
 | Does speech always match the card? | The server calculates the card and passes verified terms to the model. The tests check card amounts, strategy, savings, audio and grounding warnings. They cannot certify every spoken word. |
 | Is the code real MFA? | The same-screen code simulates step-up. Real servicing needs independent verification. Keep codes out of speech and transcripts. |
 | Is the platform fully declarative? | The manifests select approved handlers, dependencies and policies. A new calculation needs Python and tests. An additional product also needs identity, account and interface support. |
-| What did you measure at load? | [Guided text](PERFORMANCE.md) reached a 946.8 ms total p95 at 50 concurrent sessions. That result excludes model inference. [The scaling drill](INTERVIEW.md#5-size-1000-conversations) covers media bandwidth and shared state. |
+| What did you measure at load? | [Guided text](PERFORMANCE.md) reached a 968.34 ms total p95 at 50 concurrent sessions. That result excludes model inference. [The scaling drill](INTERVIEW.md#5-size-1000-conversations) covers media bandwidth and shared state. |
 
 For an unexpected requirement, clarify the customer, the exact boundary and what happens to existing approvals. Then use the closest [live-edit drill](INTERVIEW.md).
