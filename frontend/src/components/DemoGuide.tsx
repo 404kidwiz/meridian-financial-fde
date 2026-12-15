@@ -8,13 +8,14 @@ import { requestText } from "./EvidenceCard";
 type Props = {
   turn: Turn;
   action?: Action;
+  operator: boolean;
   send: (message: string) => void;
   end: () => void;
 };
 
 // Follow the current server result even when a reviewer uses the mic or
 // the regular card controls. The guide never approves or submits an action.
-function cue(turn: Turn, action?: Action) {
+function cue(turn: Turn, action: Action | undefined, operator: boolean) {
   if (!turn.final)
     return { label: "Demo guide", text: "Checking your account…" };
   if (action?.operation === "request_prepayment") {
@@ -45,7 +46,9 @@ function cue(turn: Turn, action?: Action) {
   )
     return {
       label: "Guide paused",
-      text: "Continue with the controls below or reset the demo to start over.",
+      text: operator
+        ? "Continue with the controls below or reset the demo to start over."
+        : "Continue with the controls below or reload the page to start over.",
     };
   if (scenario.amount_cents !== 200000)
     return {
@@ -65,9 +68,9 @@ function cue(turn: Turn, action?: Action) {
   };
 }
 
-export function DemoGuide({ turn, action, send, end }: Props) {
+export function DemoGuide({ turn, action, operator, send, end }: Props) {
   const panel = useRef<HTMLElement>(null);
-  const step = cue(turn, action);
+  const step = cue(turn, action, operator);
   const message = step.message;
   useLayoutEffect(() => {
     panel.current?.focus({ preventScroll: true });

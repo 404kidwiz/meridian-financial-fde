@@ -386,6 +386,7 @@ function App() {
     <DemoGuide
       turn={latest}
       action={action}
+      operator={s.operator}
       send={ask}
       end={() => {
         setGuided(false);
