@@ -6,8 +6,9 @@ from decimal import Decimal
 from .evidence import SMALL, TENS, words
 
 FOREIGN = re.compile(
-    r"₹|€|£|¥|\b(?:rupees?|inr|lakhs?|crores?|rs|eur|gbp|cad|aud|nzd|hkd|sgd|mxn|php|"
-    r"euros?|pounds?|yen|pesos?|(?:canadian|australian|new zealand|hong kong|singapore)\s+dollars?)\b"
+    # Codes can touch digits on either side, as in INR2000 and 5000CAD.
+    r"₹|€|£|¥|(?:\b|(?<=\d))(?:rupees?|inr|lakhs?|crores?|rs|eur|gbp|cad|aud|nzd|hkd|sgd|mxn|php|"
+    r"euros?|pounds?|yen|pesos?|indian|canadian|australian|new zealand|hong kong|singapore)(?:\b|(?=\d))"
     r"|\b(?:ca?|au?|nz|hk|sg|mx)\$",
     re.IGNORECASE,
 )
@@ -29,7 +30,10 @@ STRATEGY_TOOLS = AMOUNT_TOOLS - {"review_charge", "request_dispute"}
 def amount(text: str) -> int | None:
     """Return None for omitted amounts and -1 for invalid or ambiguous amounts."""
     text = re.sub(r"\b(?:current|last|previous|this|that) one\b", "", text.lower().strip())
-    if re.search(r"[-−]\s*\$?\s*\d|\b(?:minus|negative|million|billion)\b|\(\s*\$?\d", text):
+    if re.search(
+        r"[-−]\s*\$?\s*\d|\b(?:minus|negative|million|billion|grand|k|half|quarter)\b|\(\s*\$?\d",
+        text,
+    ):
         return -1
     numbers = NUMBER.findall(text)
     if re.search(r"\d", text):
@@ -84,6 +88,20 @@ def strategy(text: str) -> str | None:
     if term and payment or re.search(r"\b(both|compare)\b", text):
         return "both"
     return "reduce_term" if term else "reduce_payment" if payment else None
+
+
+def asks_about_increase(text: str) -> bool:
+    """Separate an existing bill change from a hypothetical change after prepaying."""
+    return bool(
+        re.search(
+            r"\b(?:emi|payment|installment)\s+(?:(?:has|is|was)\s+)?"
+            r"(?:increased|went up|gone up|changed|higher|different)\b"
+            r"|\bwhy (?:did|does) (?:my |the )?(?:monthly )?(?:emi|payment|installment) "
+            r"(?:increase|go up|change)\b",
+            text,
+            re.IGNORECASE,
+        )
+    )
 
 
 def denied(session, text: str) -> bool:

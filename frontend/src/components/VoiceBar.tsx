@@ -16,6 +16,7 @@ import { VoiceClient, type VoiceState } from "../lib/voiceClient";
 import { checking } from "../lib/format";
 import type { Session, WireEvent } from "../lib/api";
 import type { reducer } from "../state/session";
+import { AudioCheck } from "./AudioCheck";
 const names: Record<VoiceState, string> = {
   idle: "Talk to Meridian",
   connecting: "Connecting…",
@@ -240,6 +241,7 @@ export function VoiceBar({
               <MicOff /> {names.unavailable}
             </small>
           )}
+          {voice.available && <AudioCheck />}
         </>
       ) : (
         <>

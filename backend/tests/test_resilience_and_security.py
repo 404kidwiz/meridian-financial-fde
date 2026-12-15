@@ -279,7 +279,9 @@ async def test_concurrent_login_expired_sweep_and_full_tenant_demo_reset(client)
 async def test_openrouter_empty_tool_args_defaults_to_empty_object(client, monkeypatch):
     monkeypatch.setattr(settings, "openrouter_api_key", "test")
     stub = SimpleNamespace(
-        chat=SimpleNamespace(completions=SimpleNamespace(create=lambda **kw: asyncio.sleep(0, Stream("last_payment", ""))))
+        chat=SimpleNamespace(
+            completions=SimpleNamespace(create=lambda **kw: asyncio.sleep(0, Stream("last_payment", "")))
+        )
     )
     monkeypatch.setattr(llm_client, "client", stub)
     s, h = await login(client)

@@ -53,7 +53,7 @@ async def reset(s=Depends(operator_session)):
         await action_guard.supersede(s, "Demo reset")
         await mocks.reset(s)
         action_guard.reset_limits(s)
-        s.last_scenario = s.currency = s.last_completed_turn_id = None
+        s.last_scenario = s.currency = s.currency_strategy = s.last_completed_turn_id = None
         s.history.clear()
         s.text_degraded = False
         for item in scoped(s):

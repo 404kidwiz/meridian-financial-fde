@@ -60,6 +60,7 @@ class SessionState:
     last_completed_turn_id: str | None = None
     last_scenario: ScenarioContext | None = None
     currency: str | None = None
+    currency_strategy: str | None = None
     pending_action_id: str | None = None
     pending_proposal: dict | None = None
     retired: bool = False

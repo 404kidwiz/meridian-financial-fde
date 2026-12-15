@@ -108,6 +108,8 @@ async def execute(session, turn, message, *, tool_name=None, arguments=None, cha
                 s.last_scenario = result["last_scenario"]
             if "currency" in result:
                 s.currency = result["currency"]
+                if s.currency != "awaiting_usd" or "currency_strategy" in result:
+                    s.currency_strategy = result.get("currency_strategy")
             if s.pending_action_id and (
                 refused or s.currency == "awaiting_usd" or result.get("supersede")
             ):
@@ -128,7 +130,10 @@ async def execute(session, turn, message, *, tool_name=None, arguments=None, cha
             with telemetry.span("synthesis"):
                 warning = telemetry.grounding_warning(text, [*cards, proposal])
                 trace.data["grounding_warning"] = warning
-                events.append(turn.event("delta", text=text))
+                delta = turn.event("delta", text=text)
+                if voice and result.get("currency") == "awaiting_usd":
+                    delta["ask_usd"] = True
+                events.append(delta)
             if any(x.get("missing_fields") for x in cards):
                 outcome = "partial"
             s.last_completed_turn_id = turn.turn_id

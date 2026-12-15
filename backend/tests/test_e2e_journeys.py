@@ -71,6 +71,36 @@ class Journey:
         return result.raise_for_status().json()
 
 
+async def test_mixed_currency_explains_verified_bill_and_retires_previous_request(client):
+    flow = await Journey(client).login()
+    old = (await flow.turn("Request a $5,000 prepayment to reduce payment"))["pending_action"]
+    reply = await flow.turn(
+        "My EMI increased this month. Why? And if I make a ₹50,000 prepayment today, "
+        "how much interest would I save?"
+    )
+    assert reply["payment_change"]["rate_change_cents"] == 620
+    assert reply["payment_change"]["fee_cents"] == 3500
+    assert "USD" in reply["delta"]["text"] and "EMI" in reply["delta"]["text"]
+    assert "scenario_comparison" not in reply and "pending_action" not in reply
+    assert (await flow.approve(old)).is_error
+    assert "scenario_comparison" not in await flow.turn("What if 2000?")
+    corrected = (await flow.turn("What if $2,000?"))["scenario_comparison"]
+    assert corrected["strategy"] == "both" and corrected["amount_cents"] == 200000
+    assert (await flow.snapshot())["servicing"]["requests"] == []
+
+
+async def test_currency_retry_retains_only_the_requested_strategy(client):
+    flow = await Journey(client).login()
+    for prompt in ("₹20,000 extra, would that reduce my tenure?", "What if 2000?"):
+        reply = await flow.turn(prompt)
+        assert "USD" in reply["delta"]["text"]
+        assert "scenario_comparison" not in reply and "pending_action" not in reply
+    corrected = await flow.turn("Two thousand US dollars instead")
+    assert corrected["scenario_comparison"]["strategy"] == "reduce_term"
+    assert corrected["scenario_comparison"]["reduce_term"]["interest_saved_cents"] == 40440
+    assert "pending_action" not in corrected
+
+
 async def test_explain_compare_and_submit_once(client):
     flow = await Journey(client).login()
     comparison = await flow.turn("Why did my EMI increase and what if I pay $5,000?")

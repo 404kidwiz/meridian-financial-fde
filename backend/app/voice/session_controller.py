@@ -26,7 +26,10 @@ SETTLED_TRANSCRIPT_TIMEOUT = 0.15
 ACCOUNT_READS = frozenset(
     {"early_payoff", "last_payment", "failed_payments", "explain_payment", "next_payment"}
 )
-REQUIRES_TRANSCRIPT = AMOUNT_TOOLS | tool_registry.ACTIONS | {"review_request"}
+REQUIRES_TRANSCRIPT = AMOUNT_TOOLS | tool_registry.ACTIONS | {"review_request", "clarify_currency"}
+PROJECTION_READS = {"simulate_prepayment", "compare_payment"}
+USD_READBACK = "What amount in USD should I use?"
+MAX_QUESTION_BYTES = 6 * 48000  # Six seconds of mono PCM16 at 24 kHz.
 active_calls: dict[str, "Call"] = {}
 log = logging.getLogger("meridian.voice")
 
@@ -56,6 +59,8 @@ def context(session: SessionState, history=False):
         "workflow": session.workflow_id,
         "account_suffix": session.active_account_id[-4:],
         "scenario": session.last_scenario,
+        "awaiting_usd": session.currency == "awaiting_usd",
+        "requested_strategy": session.currency_strategy,
         "revision": session.revision,
         "pending_review": bool(session.pending_action_id),
     }
@@ -85,6 +90,7 @@ class Reply:
     evidence: list = field(default_factory=list)
     verified_text: str = ""
     verified_read: bool = False
+    usd_audio: bytearray | None = None
     selected_call_id: str | None = None
     calls: dict[str, asyncio.Task] = field(default_factory=dict)
     canceled: set[str] = field(default_factory=set)
@@ -92,6 +98,14 @@ class Reply:
 
 def elapsed_ms(start: float) -> float:
     return round((time.monotonic() - start) * 1000, 2)
+
+
+def _usd_question(text: str) -> bool:
+    """Allow only the requested question, with pronunciation and punctuation variants."""
+    normalized = re.sub(r"[.,?!]", "", text.lower()).strip()
+    return bool(
+        re.fullmatch(r"what amount in (?:us dollars|usd|u s dollars|u s d) should i use", normalized)
+    )
 
 
 def _settled_read_only(session: SessionState, reply: Reply, name: str) -> bool:
@@ -346,7 +360,9 @@ class Call:
                 # An interrupted intent can return under a new ID before the
                 # replacement transcript settles. Select only after the wait.
                 intent = tool_registry.parse(self.session, reply.customer)[0]
-                narrower = intent == "simulate_prepayment" and call.name == "compare_payment"
+                narrower = (intent == "simulate_prepayment" and call.name == "compare_payment") or (
+                    intent == "clarify_currency" and call.name in AMOUNT_TOOLS
+                )
                 if (
                     not reply.final_input.is_set()
                     or not reply.customer.strip()
@@ -366,7 +382,20 @@ class Call:
                 watcher = asyncio.create_task(self.status(reply))
                 try:
                     dispatch = time.monotonic()
-                    name = call.name
+                    name, args = call.name, call.args or {}
+                    if refresh and name in PROJECTION_READS:
+                        # Re-parse only after transcript stability. Never infer an
+                        # amount from history or promote a correction to an action.
+                        parsed, args = tool_registry.parse(self.session, reply.customer)
+                        if (
+                            not reply.final_input.is_set()
+                            or parsed not in PROJECTION_READS
+                            or not USD.search(reply.customer)
+                            or (amount(reply.customer) or 0) <= 0
+                        ):
+                            name, args = "clarify_currency", {}
+                        else:
+                            name = parsed
                     # Only the customer can add a rate explanation to a projection.
                     # Both tools share the same amount and strategy validation.
                     if name == "compare_payment" and reply.final_input.is_set():
@@ -382,7 +411,7 @@ class Call:
                             if reply.final_input.is_set() or call.name not in AMOUNT_TOOLS
                             else "",
                             tool_name=name,
-                            arguments=call.args or {},
+                            arguments=args,
                             channel="voice",
                         )
                     reply.timings["dispatch"] = elapsed_ms(dispatch)
@@ -422,7 +451,14 @@ class Call:
                             result[kind] = value
                     if kind == "delta":
                         result["answer"] = result.get("answer", "") + event["text"]
+                        if event.get("ask_usd"):
+                            # Show the trusted answer immediately. Only the short
+                            # question can be spoken, even on a mixed bill inquiry.
+                            self.emit(reply, "delta", text=event["text"])
+                            reply.usd_audio = bytearray()
                 reply.verified_text = result.get("answer", "")
+                if reply.usd_audio is not None:
+                    result = {"answer": USD_READBACK}
                 reply.verified_read = (
                     name in ACCOUNT_READS | {"simulate_prepayment", "compare_payment"}
                     and bool(result.get("calculations"))
@@ -433,7 +469,10 @@ class Call:
                     # unsupported answer before requesting one fresh readback.
                     await asyncio.wait_for(reply.discarded_turn.wait(), ANSWER_TIMEOUT)
                     if self.reply is reply and self.session.current(turn):
-                        text = telemetry.redact(reply.verified_text) or "I couldn't verify this answer."
+                        text = (
+                            telemetry.redact(result.get("answer", ""))
+                            or "I couldn't verify this answer."
+                        )
                         self.command(
                             "readback",
                             [
@@ -613,7 +652,8 @@ class Call:
                     chunks.append(blob.data)
         output = sc.output_transcription and sc.output_transcription.text
         # Live occasionally reuses a prior answer without calling a tool.
-        # Only recover unambiguous read-only intents with no amount or action.
+        # Only recover an unambiguous read or a currency clarification. Neither
+        # may use an inferred amount, execute an action or replay a proposal.
         if (
             not reply.discarded_turn
             and not reply.calls
@@ -625,14 +665,36 @@ class Call:
             and (output or chunks)
         ):
             name, _ = tool_registry.parse(self.session, reply.customer)
-            if name in ACCOUNT_READS:
-                self.finalize_input(reply)
+            projection = name in PROJECTION_READS and (amount(reply.customer) or 0) > 0
+            if name in ACCOUNT_READS or name == "clarify_currency" or projection:
+                if not projection:
+                    self.finalize_input(reply)
                 reply.discarded_turn = asyncio.Event()
                 self.launch(reply, FunctionCall(id="local_refresh", name=name, args={}), refresh=True)
         if reply.discarded_turn and not reply.discarded_turn.is_set():
             if sc.turn_complete:
                 reply.discarded_turn.set()
             return
+        if reply.usd_audio is not None:
+            # A post-tool model reply can still invent a conversion. Hold this
+            # short utterance until its transcript matches the approved question.
+            if reply.audio:
+                chunks, output = [], None
+            else:
+                reply.assistant += output or ""
+                output = None
+                for chunk in chunks:
+                    if len(reply.usd_audio) <= MAX_QUESTION_BYTES:
+                        reply.usd_audio.extend(chunk[: MAX_QUESTION_BYTES + 1 - len(reply.usd_audio)])
+                valid = 0 < len(reply.usd_audio) <= MAX_QUESTION_BYTES and _usd_question(reply.assistant)
+                if not (sc.turn_complete or (sc.generation_complete and valid)):
+                    return
+                if not valid:
+                    self.text_fallback(reply)
+                    await self.readback()
+                    return
+                chunks = [bytes(reply.usd_audio)]
+                reply.usd_audio.clear()
         if output:
             self.finalize_input(reply)
             self.timer_for(reply)

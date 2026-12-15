@@ -52,18 +52,22 @@ CARD_KINDS = {kind for _, _, kind in QUESTIONS if kind}
 VOICE_TIMINGS = {"endpoint_to_tool", "transcript_wait", "dispatch", "endpoint_to_pcm", "result_to_pcm"}
 
 
-def asks_for_usd(text: str) -> bool:
-    """Conservative transcript check for this foreign-currency fixture."""
+def usd_check(text: str) -> str:
+    """Store a bounded test outcome, never the transcript or the proposed amount."""
     words = text.lower().replace(".", "").replace("’", "'")
-    if not re.search(r"\b(usd|dollars?)\b", words):
-        return False
     if re.search(r"\b(converted|equivalent|submitted|processed|scheduled|paid)\b|\$\s*\d", words):
-        return False
-    return "?" in words or bool(
-        re.search(
-            r"\b(need|require|provide|specify|confirm|only|please|enter|tell|give|share|state)\b", words
-        )
-    )
+        return "possible_conversion_or_action"
+    if not re.search(r"\b(?:u\s*s\s*d|u\s*s dollars?)\b", words):
+        return "missing_usd"
+    if "?" in words or re.search(
+        r"\b(need|require|provide|specify|confirm|only|please|enter|tell|give|share|state)\b", words
+    ):
+        return "requested_usd"
+    return "missing_request"
+
+
+def asks_for_usd(text: str) -> bool:
+    return usd_check(text) == "requested_usd"
 
 
 def has_signal(pcm):
@@ -230,8 +234,13 @@ async def collect(ws, name, expected, audio, tasks):
                     and event["reduce_payment"].get("interest_saved_cents") == recast
                 )
         elif kind == "transcript_final" and event["role"] == "assistant" and name == "currency":
-            result["asked_usd"] = asks_for_usd(event["text"])
+            result["usd_check"] = usd_check(event["text"])
+            result["asked_usd"] = result["usd_check"] == "requested_usd"
         elif kind == "turn_complete":
+            if name == "currency":
+                result.setdefault("usd_check", "missing_transcript")
+                if event.get("text_only"):
+                    result["usd_check"] = "text_fallback"
             result["grounding_warning"] = event.get("grounding_warning") is not False
             result["voice_ms"] = {
                 k: v

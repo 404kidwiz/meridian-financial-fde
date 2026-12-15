@@ -494,12 +494,13 @@ async def test_settled_read_only_projection_uses_short_stability_window(call, cl
     )
     call.endpoint = time.monotonic()
     call.reply.last_transcript = call.endpoint
-    started = time.monotonic()
     await call.message(tool(name="simulate_prepayment", currency="USD", raw_amount_text="$5,000"))
+    # Only the input stability window is under test. A simulated connector
+    # can take another 300 ms after the transcript has already been accepted.
+    await asyncio.wait_for(call.reply.final_input.wait(), 0.35)
     cmd = await asyncio.wait_for(call.queue.get(), 1)
-    elapsed = time.monotonic() - started
     assert cmd.data["response"]["calculations"][0]["amount_cents"] == 500000
-    assert elapsed < 0.35
+    assert call.reply.timings["transcript_wait"] < 350
     await call.close()
 
 
@@ -861,6 +862,116 @@ async def test_unverified_repeat_is_withheld_until_fresh_readback(call, client):
     done = events(call)
     assert sum(e == b"ab" for e in done) == 1
     assert done[-1]["type"] == "turn_complete" and not done[-1]["grounding_warning"]
+    await call.close()
+
+
+async def test_skipped_foreign_tool_withholds_conversion_and_invalidates_old_scenario(call, client):
+    call.session.last_scenario = {"amount_cents": 500000, "strategy": "reduce_payment"}
+    await call.message(spoken("Twenty thousand rupees extra, would that reduce my tenure?"))
+    await call.message(answer("That's $240."))
+    cmd = await asyncio.wait_for(call.queue.get(), 2)
+    assert cmd.kind == "readback" and "USD" in str(cmd.data)
+    assert call.session.last_scenario is None and call.session.currency == "awaiting_usd"
+    assert call.session.currency_strategy == "reduce_term"
+    withheld = events(call)
+    assert "$240" not in str(withheld)
+    assert not any(isinstance(e, bytes) or e["type"] == "calculation" for e in withheld)
+    await call.message(answer("What amount in US dollars should I use?"))
+    assert events(call)[-1]["refreshed"]
+    await call.close()
+
+
+@pytest.mark.parametrize("unsafe", ["That's about $240. Shall I use it?", "Yes, I've submitted it.", ""])
+async def test_only_verified_currency_prompt_reaches_playback(call, client, unsafe):
+    await call.message(spoken("What if I pay twenty thousand rupees?"))
+    await call.message(tool(name="clarify_currency"))
+    assert "USD" in (await asyncio.wait_for(call.queue.get(), 2)).data["response"]["answer"]
+    assert any(e["type"] == "delta" and "USD" in e["text"] for e in events(call))
+    await call.message(answer(unsafe))
+    received = events(call)
+    assert all(isinstance(e, dict) and e["type"] != "audio_start" for e in received)
+    assert all(not unsafe or unsafe not in str(e) for e in received)
+    assert received[-1]["text_only"] and "USD" in received[-2]["text"]
+    await call.close()
+
+
+async def test_spoken_usd_question_waits_for_complete_transcript_and_plays_once(call, client):
+    await call.message(spoken("Twenty thousand rupees extra?"))
+    await call.message(tool(name="clarify_currency"))
+    await asyncio.wait_for(call.queue.get(), 2)
+    start = answer("What amount in U.S. ")
+    start.server_content.turn_complete = False
+    await call.message(start)
+    assert not any(isinstance(e, bytes) for e in events(call))
+    end = answer("dollars should I use?")
+    end.server_content.generation_complete = True
+    end.server_content.turn_complete = False
+    await call.message(end)
+    await call.message(message(server_content={"turn_complete": True}))
+    output = events(call)
+    assert [e for e in output if isinstance(e, bytes)] == [b"abcdabcd"]
+    assert not output[-1]["text_only"]
+    await call.close()
+
+
+async def test_skipped_followup_recomputes_only_an_explicit_read_only_amount(call, client):
+    call.session.currency = "awaiting_usd"
+    call.session.currency_strategy = "reduce_term"
+    await call.message(spoken("What if I pay $2,000 instead?"))
+    await call.message(answer("It saves ten months."))
+    cmd = await asyncio.wait_for(call.queue.get(), 2)
+    assert cmd.kind == "readback" and "ten months" not in str(cmd.data)
+    received = events(call)
+    assert not any(isinstance(e, bytes) for e in received)
+    card = next(e for e in received if e["type"] == "calculation")
+    assert card["amount_cents"] == 200000 and card["strategy"] == "reduce_term"
+    assert card["reduce_term"]["interest_saved_cents"] == 40440
+    assert not call.session.pending_action_id and not call.session.currency_strategy
+    await call.close()
+
+
+async def test_currency_tool_waits_for_customer_and_ignores_model_strategy_default(call, client):
+    await call.message(tool(name="clarify_currency"))
+    await asyncio.sleep(0)
+    assert call.queue.empty()
+    await call.message(spoken("Twenty thousand rupees extra. Would that reduce my tenure?"))
+    await asyncio.wait_for(call.queue.get(), 2)
+    await call.message(answer("What amount in US dollars should I use?"))
+    await call.message(spoken("What if I pay $2,000 instead?"))
+    await call.message(
+        tool(name="simulate_prepayment", raw_amount_text="$2,000", currency="USD", strategy="both")
+    )
+    cmd = await asyncio.wait_for(call.queue.get(), 2)
+    assert cmd.data["response"]["calculations"][0]["strategy"] == "reduce_term"
+    assert call.session.currency == "USD" and call.session.currency_strategy is None
+    assert not call.session.pending_action_id
+    await call.close()
+
+
+@pytest.mark.parametrize("late", [" rupees", ", actually submit the payment"])
+async def test_skipped_projection_cannot_turn_late_corrections_into_actions(
+    call, client, monkeypatch, late
+):
+    monkeypatch.setattr("app.voice.session_controller.TRANSCRIPT_TIMEOUT", 0.05)
+    await call.message(message(server_content={"input_transcription": {"text": "Prepay $2,000"}}))
+    await call.message(answer("Done."))
+    await call.message(spoken(late))
+    cmd = await asyncio.wait_for(call.queue.get(), 2)
+    assert cmd.kind == "readback" and "USD" in str(cmd.data)
+    assert not call.session.pending_action_id and not call.session.last_scenario
+    assert not any(isinstance(e, bytes) or e["type"] == "calculation" for e in events(call))
+    await call.close()
+
+
+async def test_foreign_replacement_supersedes_interrupted_lookup_without_an_action(call, client):
+    await call.message(spoken("What was my last payment?"))
+    await call.message(message(server_content={"interrupted": True}))
+    await call.message(spoken("Actually, prepay fifty thousand rupees."))
+    await call.message(tool(name="request_prepayment", currency="USD", raw_amount_text="$50,000"))
+    result = await asyncio.wait_for(call.queue.get(), 2)
+    assert "USD" in result.data["response"]["answer"]
+    assert call.session.currency == "awaiting_usd"
+    assert call.session.last_scenario is None and not call.session.pending_action_id
     await call.close()
 
 

@@ -12,6 +12,7 @@ from app.domains.guided import (
     STRATEGY_TOOLS,
     USD,
     amount,
+    asks_about_increase,
     denied,
     parse as guided_parse,
     strategy,
@@ -23,7 +24,7 @@ from app.platform_core.workflow_pack import load_packs
 PACKS = load_packs()
 CHOICES = ["both", "reduce_term", "reduce_payment"]
 ACTIONS = {"request_prepayment", "request_dispute", "escalate_to_agent"}
-CLARIFY = "Your loan is in US dollars. What amount in USD would you like to use?"
+CLARIFY = "Your loan is in US dollars. What amount in USD should I use?"
 
 
 def parse(session, message: str) -> tuple[str, dict]:
@@ -174,7 +175,16 @@ async def _dispatch(session, name: str, arguments: dict, message: str) -> dict:
     if denied(session, message) or name == "denied":
         return {"text": "I can only help with your selected account."}
     if FOREIGN.search(message) or name == "clarify_currency":
-        return _clarify(session)
+        clarification = _clarify(session)
+        if session.workflow_id == "personal_loans":
+            clarification["currency_strategy"] = strategy(message.lower())
+            if asks_about_increase(message):
+                # Only read the existing bill. Never send the foreign amount to a
+                # projection or carry a proposal through the clarification.
+                bill = await _journey(session, "explain_payment", message)
+                clarification["text"] = bill["text"] + " " + clarification["text"]
+                return {**bill, **clarification}
+        return clarification
     if name == "clarify_foreclosure":
         return {"text": "Do you mean paying off your loan early or a lender taking possession?"}
     if not valid_call(session.workflow_id, name, arguments):
@@ -220,12 +230,28 @@ async def _dispatch(session, name: str, arguments: dict, message: str) -> dict:
         if value is None and not previous.get("amount_cents"):
             return {"text": "How much extra principal would you like to use in USD?"}
         value = value if value is not None else previous["amount_cents"]
-        choice = strategy(message.lower().replace("_", " ")) or previous.get("strategy") or "both"
-        if arguments.get("strategy", choice) != choice:
+        clarified = (
+            session.currency_strategy
+            if session.currency == "awaiting_usd" and name not in ACTIONS
+            else None
+        )
+        choice = (
+            strategy(message.lower().replace("_", " "))
+            or clarified
+            or previous.get("strategy")
+            or "both"
+        )
+        # A model default cannot overwrite the customer's explicit choice
+        # while they are only correcting the currency on a read-only estimate.
+        if not clarified and arguments.get("strategy", choice) != choice:
             return {
                 "text": "Which strategy do you want, reduce term or reduce payment?",
                 "supersede": True,
             }
+    return await _journey(session, name, message, value, choice)
+
+
+async def _journey(session, name, message, value=None, choice=None):
     journey = PACKS[session.workflow_id].tools()[name]
     fetch = connector_runtime.fetch if name in ACTIONS else voice_reads.fetch
     reads = await asyncio.gather(*(fetch(session, dep) for dep in journey.dependencies))

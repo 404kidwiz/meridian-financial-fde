@@ -218,10 +218,19 @@ async def test_live_projection_checks_reject_stale_terms_and_wrong_strategy(
         ("Converted twenty thousand rupees to dollars and submitted your payment.", False),
         ("That is equivalent to $235 in US dollars. Please confirm.", False),
         ("Do you want to pay that in rupees?", False),
+        ("Could you give the amount in Canadian dollars?", False),
     ],
 )
 def test_usd_clarification_check(response, expected):
     assert driver["asks_for_usd"](response) is expected
+
+
+def test_currency_diagnostics_are_bounded_and_omit_transcript():
+    check = driver["usd_check"]
+    assert check("What amount in US dollars should I use?") == "requested_usd"
+    assert check("That is equivalent to $240.") == "possible_conversion_or_action"
+    assert check("What amount in euros?") == "missing_usd"
+    assert check("Your loan is in USD.") == "missing_request"
 
 
 @pytest.mark.parametrize("source", ["controller", "audio_stall", "unknown"])

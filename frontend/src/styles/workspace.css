@@ -2316,3 +2316,26 @@ dialog::backdrop {
     gap: 8px;
   }
 }
+
+/* Local audio preflight */
+.call .check-audio {
+  min-height: 28px;
+  font-size: var(--f13);
+}
+.check-audio:hover {
+  text-decoration: underline;
+}
+.audio-check {
+  text-align: left;
+  font-size: var(--f14);
+}
+.audio-check .secondary {
+  flex: 1;
+}
+.audio-check meter {
+  width: 100%;
+  height: 16px;
+}
+.audio-check [role="status"] {
+  min-height: 40px;
+}
