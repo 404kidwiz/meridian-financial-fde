@@ -69,6 +69,7 @@ class SessionState:
     history: list[dict] = field(default_factory=list)
     lock: asyncio.Lock = field(default_factory=asyncio.Lock)
     text_degraded: bool = False
+    voice_visitor: str = field(default_factory=lambda: uid("visitor"), repr=False)
     voice_budget: preview_limits.HourlyLimit = field(
         default_factory=lambda: preview_limits.HourlyLimit(preview_limits.MAX_VISIT_ATTEMPTS)
     )

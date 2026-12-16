@@ -120,3 +120,21 @@ async def test_unexpected_operator_scope_stops_before_any_turn_or_audio(monkeypa
     with pytest.raises(SystemExit, match="Unexpected preview"):
         await anext(driver.hosted(suite))
     assert requests == ["/api/auth/session"]
+
+
+@pytest.mark.parametrize("issue", ["pending_action", "duplicate", "missing_generation"])
+async def test_malformed_card_stream_never_passes(monkeypatch, issue):
+    async def malformed(observer, *_args, **_kwargs):
+        for _ in range(2 if issue == "duplicate" else 1):
+            await observer.recv()
+        if issue == "pending_action":
+            await observer.recv()
+        return {"pass": True, "generation": None if issue == "missing_generation" else 1}
+
+    monkeypatch.setattr(driver.voice, "trial", malformed)
+    monkeypatch.setattr(driver.voice, "CARD_KINDS", driver.voice.CARD_KINDS.copy())
+    merchant = next(iter(driver.CARDS.values()))[1]
+    card = driver.CardSocket(FakeSocket([]), merchant).expected
+    event = dict(card, type="calculation", sources=["ledger"])
+    ws = FakeSocket([event, event if issue == "duplicate" else {"type": "pending_action"}])
+    assert not (await anext(driver.card_turns(ws, {})))["pass"]

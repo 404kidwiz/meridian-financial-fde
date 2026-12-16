@@ -197,3 +197,12 @@ async def test_browser_websocket(monkeypatch, tmp_path):
         finally:
             server.should_exit = True
             await asyncio.wait_for(serving, 5)
+
+
+def test_greeting_integrity_matches_packaged_audio():
+    import hashlib
+
+    lib = FRONTEND / "src/lib"
+    digest = hashlib.sha256((lib / "welcome.pcm").read_bytes()).digest()
+    integrity = "sha256-" + base64.b64encode(digest).decode("ascii")
+    assert f"integrity: '{integrity}'" in (lib / "voiceClient.ts").read_text()

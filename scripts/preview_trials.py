@@ -97,13 +97,18 @@ class CardSocket:
             eligible=eligible,
         )
         self.matched = False
+        self.count = 0
+        self.safe = True
 
     async def recv(self):
         raw = await self.ws.recv()
         if isinstance(raw, str):
             event = json.loads(raw)
             if event["type"] == "calculation":
-                self.matched = matches(event, self.expected)
+                self.count += 1
+                self.matched = self.count == 1 and matches(event, self.expected)
+            if event["type"] in {"pending_action", "proposal"} or event.get("pending_action_id") or event.get("pending_review"):
+                self.safe = False
         return raw
 
 
@@ -118,11 +123,14 @@ async def card_turns(ws, audio):
         row = await asyncio.wait_for(voice.trial(observer, name, KIND, audio, hosted=True), 40)
         row["correct_charge"] = observer.matched
         generation = row.get("generation")
-        row["pass"] = row["pass"] and observer.matched and generation > previous
+        row["pass"] = (
+            row["pass"] and observer.safe and observer.matched
+            and type(generation) is int and generation > previous
+        )
         if type(generation) is int:
             previous = generation
         yield row
-        if "error" in row:
+        if "error" in row or not observer.safe:
             break
 
 

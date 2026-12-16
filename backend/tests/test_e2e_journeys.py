@@ -442,3 +442,13 @@ async def test_charge_date_and_merchant_must_match_same_transaction(client):
     for merchant in ("Northline Café", "North Line Cafe", "North Line Café"):
         selected = await flow.turn(f"Review my {merchant} purchase")
         assert selected["transaction_review"]["transaction_id"] == "TXN-CC-7718"
+
+
+@pytest.mark.parametrize("invalid", ["12/5", "Review the -$27 charge"])
+async def test_rejected_card_selector_forgets_previous_purchase(client, invalid):
+    flow = await Journey(client).login(workflow="credit_cards")
+    assert "transaction_review" in await flow.turn("Review the $489 charge")
+    assert "pending_action" not in await flow.turn(invalid)
+    state = await client.get("/api/sessions/" + flow.session["session_id"], headers=flow.headers)
+    assert state.raise_for_status().json()["last_scenario"] is None
+    assert "pending_action" not in await flow.turn("Dispute it")

@@ -369,3 +369,11 @@ def test_card_actions_unknown_names_and_amounts_stay_native(text):
     card = SessionState(workflow_id="credit_cards", active_account_id="CC-4519")
     card.last_scenario = {"transaction_id": "TXN-CC-7721", "intent": "review_charge"}
     assert quick_read.select(card, text) is None
+
+
+def test_followup_card_lookup_accepts_resolved_usd_only():
+    card = SessionState(workflow_id="credit_cards", active_account_id="CC-4519", currency="USD")
+    question = "Please review the Harbor Market charge"
+    assert quick_read.select(card, question)[0] == "review_charge"
+    card.currency = "awaiting_usd"
+    assert quick_read.select(card, question) is None

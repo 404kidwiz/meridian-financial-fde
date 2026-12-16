@@ -56,16 +56,20 @@ def select(session: SessionState, text: str) -> tuple[str, dict] | None:
         or session.pending_action_id
         or session.retired
         or refuses_action(text)
-        or (session.workflow_id == "personal_loans" and _UNSAFE.search(text.replace("’", "'")))
         or telemetry.redact(text) != text
         or orchestrator.forbidden(session, text, {})
     ):
+        return None
+    guard = text.replace("’", "'")
+    if session.workflow_id == "credit_cards":
+        guard = re.sub(r"^(?:please )?review\b", "", guard, count=1, flags=re.I)
+    if _UNSAFE.search(guard):
         return None
     name, args = tool_registry.parse(session, text)
     if session.workflow_id == "credit_cards":
         if (
             name == "review_charge"
-            and not session.currency
+            and session.currency != "awaiting_usd"
             and _card_lookup(text)
             and tool_registry.valid_call(session.workflow_id, name, args)
         ):

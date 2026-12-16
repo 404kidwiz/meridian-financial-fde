@@ -240,3 +240,24 @@ def test_reserved_attempt_does_not_debit_visit_and_window_expires(monkeypatch):
     assert not limits.start_voice(visit)
     now += 3600
     assert limits.start_voice(visit)
+
+
+def test_preview_reload_preserves_only_voice_allowance(voice_client, monkeypatch):
+    monkeypatch.setattr(limits, "MAX_VISIT_ATTEMPTS", 1)
+    url = "/api/auth/session"
+    first = voice_client.post(url, json={})
+    cookie = "__Secure-meridian-voice"
+    flags = first.headers["set-cookie"].lower()
+    assert all(k in flags for k in ("secure", "httponly", "samesite=strict", "max-age=3600", "path=" + url))
+    original = sessions[first.json()["session_id"]]
+    assert limits.start_voice(original.voice_budget)
+    marker = first.cookies[cookie]
+    assert marker not in first.text and original.session_id not in marker
+    headers = {"cookie": f"{cookie}={marker}"}
+    refreshed = voice_client.post(url, headers=headers, json={"workflow_id": "credit_cards"})
+    new = sessions[refreshed.json()["session_id"]]
+    assert new.tenant_id != original.tenant_id and new.session_id != original.session_id
+    assert new.voice_budget is original.voice_budget and not new.voice_budget.available()
+    forged = voice_client.post(url, headers={"cookie": f"{cookie}=unknown"}, json={})
+    assert forged.cookies[cookie] not in (marker, "unknown")
+    assert sessions[forged.json()["session_id"]].voice_budget.available()

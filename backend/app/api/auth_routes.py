@@ -1,6 +1,6 @@
 import time
 from typing import Literal
-from fastapi import APIRouter, Depends, HTTPException, Request
+from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from pydantic import BaseModel, ConfigDict
 from app.auth.jwt_guard import authenticate, current_session, issue
 from app.config import settings
@@ -10,6 +10,7 @@ from app.platform_core.state_store import MAX_SESSIONS, SessionState, sessions, 
 from app.voice.session_controller import push_context_delta
 
 router = APIRouter()
+VOICE_COOKIE = "__Secure-meridian-voice"
 
 
 class Login(BaseModel):
@@ -34,7 +35,7 @@ async def retire(s, *, ignore_retired: bool = False):
 
 
 @router.post("/api/auth/session")
-async def login(body: Login, request: Request):
+async def login(body: Login, request: Request, response: Response):
     person = seed.CUSTOMERS.get(body.customer_id)
     if not person or not settings.demo_mode:
         raise HTTPException(403, "Demo persona unavailable")
@@ -72,8 +73,21 @@ async def login(body: Login, request: Request):
         active_account_id=account,
         operator=body.operator and settings.allow_operator,
     )
-    if auth:
-        s.voice_budget = previous.voice_budget
+    # A refresh gets a new tenant. The opaque cookie can recover only an
+    # existing rate bucket, never authentication, account state or a ticket.
+    owner = previous if auth else None
+    if settings.preview_limits and not auth:
+        marker = request.cookies.get(VOICE_COOKIE)
+        if marker:
+            owner = next((v for v in sessions.values() if v.voice_visitor == marker), None)
+    if owner is not None:
+        s.voice_budget = owner.voice_budget
+        s.voice_visitor = owner.voice_visitor
+    if settings.preview_limits:
+        response.set_cookie(
+            VOICE_COOKIE, s.voice_visitor, max_age=3600, path="/api/auth/session",
+            secure=True, httponly=True, samesite="strict",
+        )
     sessions[s.session_id] = s
     return dict(
         token=issue(s),
