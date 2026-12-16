@@ -331,3 +331,41 @@ async def test_long_speech_and_manual_input_stay_native():
     await provider.send(Command("end_audio", {}))
     provider.route_read.assert_not_called()
     recognize.assert_not_called()
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "Review the four hundred eighty nine dollar charge.",
+        "Show me my North Line Café purchase.",
+        "Check the Harbor Market transaction.",
+        "Look up the $27.50 charge",
+    ],
+)
+def test_explicit_card_reads_never_route_to_a_write(text):
+    card = SessionState(workflow_id="credit_cards", active_account_id="CC-4519")
+    name, args = quick_read.select(card, text)
+    assert name == "review_charge" and args["currency"] == "USD"
+    card.pending_action_id = "review"
+    assert quick_read.select(card, text) is None
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "Dispute the Harbor Market charge",
+        "Show this charge",
+        "Review the Apex charge",
+        "Find the $489 charge from Open",
+        "Show the $489 charge and submit it",
+        "Check the $489 or $164 purchase",
+        "Check my 489 charge",
+        "Review the 500 yen charge",
+        "Find the $489 dollar charge on Elena's card",
+        "Check the Harbor Market charge and confirm",
+    ],
+)
+def test_card_actions_unknown_names_and_amounts_stay_native(text):
+    card = SessionState(workflow_id="credit_cards", active_account_id="CC-4519")
+    card.last_scenario = {"transaction_id": "TXN-CC-7721", "intent": "review_charge"}
+    assert quick_read.select(card, text) is None

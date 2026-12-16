@@ -277,7 +277,7 @@ class GeminiLive:
 
 @asynccontextmanager
 async def connect(workflow_id: str, handle: str | None):
-    recognize = await asyncio.to_thread(read_model.load) if workflow_id == "personal_loans" else None
+    recognize = await asyncio.to_thread(read_model.load) if workflow_id in {"personal_loans", "credit_cards"} else None
     async with (
         # The SDK defaults to v1, which does not expose BidiGenerateContent.
         genai.Client(
