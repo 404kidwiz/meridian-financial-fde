@@ -1,6 +1,6 @@
 # Meridian Financial
 
-**Handoff on hold.** The [December 16 audit](docs/ANTIGRAVITY-AUDIT.md) scored the deployed preview 68/100. The loan median missed by 11.5 ms and four card voice lookups lacked transaction evidence. Follow-up fixes are local.
+**Handoff on hold.** The [December 16 audit](docs/ANTIGRAVITY-AUDIT.md) scored the deployed preview 68/100. All 65 live checks passed functionally. Loan voice missed the median target by 24.5 ms and the p95 target by 287 ms.
 
 A servicing workspace for synthetic US loans and cards. Ask why a payment changed, compare options and submit a request with explicit approval. All amounts are illustrative. No money moves.
 
@@ -100,9 +100,9 @@ For a read using an existing policy and source, register its handler in [workflo
 | `make test` | Isolated Python suite, browser client unit tests and production frontend build |
 | `make smoke` | Read-only loan and card questions against a running keyless API on port 8000 |
 | `cd backend && uv run --frozen python ../scripts/voice_trials.py --report ../docs/voice-gemini-latency.jsonl` | Recheck the 50 local gateway trials offline. Both first-audio targets passed. |
-| `cd backend && uv run --frozen python ../scripts/voice_trials.py --report ../docs/voice-cloud-run-2026-12-16.jsonl` | Recheck the [latest 50 public voice trials](docs/FINAL-QA.md) offline. The report checks function, audio, evidence and interruption timing. |
-| `cd backend && uv run --frozen python ../scripts/preview_trials.py cards --report ../docs/cards-cloud-run-2026-12-16.jsonl` | Grade the ten synthetic card lookups offline. |
-| `cd backend && uv run --frozen python ../scripts/preview_trials.py planner --report ../docs/planner-cloud-run-2026-12-16.jsonl` | Grade the five free-form text checks offline. |
+| `cd backend && uv run --frozen python ../scripts/voice_trials.py --report ../docs/voice-cloud-run-retest-2026-12-16.jsonl` | Recheck the [latest 50 public voice trials](docs/FINAL-QA.md) offline. The report exits nonzero because both first-audio targets were missed. |
+| `cd backend && uv run --frozen python ../scripts/preview_trials.py cards --report ../docs/cards-cloud-run-retest-2026-12-16.jsonl` | Grade the ten synthetic card lookups offline. |
+| `cd backend && uv run --frozen python ../scripts/preview_trials.py planner --report ../docs/planner-cloud-run-retest-2026-12-16.jsonl` | Grade the five free-form text checks offline. |
 | `cd backend && uv run --frozen python ../scripts/replay_card_reads.py` | Local Mac replay of ten synthetic card reads using say, ffmpeg and the English model. No provider credentials needed. |
 | `make benchmark` | Isolated external HTTP driver, 1/10/50 sessions, faults and action races. Replaces docs/benchmark.json. |
 | `cd frontend && pnpm test:e2e` | Local Chrome against keyless Vite. Resets synthetic accounts. Use `BASE_URL=http://127.0.0.1:8080 pnpm test:e2e` for Docker. |

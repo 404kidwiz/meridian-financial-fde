@@ -1,5 +1,7 @@
 # Guided servicing performance
 
+**December 16, 2026 · Release `be21421`.** The [Guided benchmark](benchmark-retest-2026-12-16.json) completed 260 requests with zero errors at 1, 10 and 50 concurrent sessions. At 50 sessions, the 200 requests took 731.6 ms at p50, 1,185.3 ms at p95 and 1,221.3 ms at p99. This run overlapped browser and recognition testing. Four fault checks and three action cases passed. See [provider testing](FINAL-QA.md) for the separate live latency samples.
+
 **December 16, 2026 · Release `988ee6c`.** The [local Guided run](benchmark-2026-12-16.json) completed all 260 requests at one, ten and fifty concurrent sessions with no errors. At 50 sessions, the 200 requests took 537.7 ms at p50, 938 ms at p95 and 1,065.5 ms at p99. Four fault and recovery checks and three action cases passed. A lost receipt returned HTTP 504 while the ticket count stayed at one. The timing excludes provider calls. See [live provider results](FINAL-QA.md) for separate voice and text checks.
 
 **December 15, 2026 · Post-audit build `a94ee8c`.** The [local Guided benchmark](benchmark-neon.json) completed all 260 synthetic text requests without errors at 1, 10 and 50 sessions. At 50 sessions the 200 requests took 507.29 ms at p50, 945.68 ms at p95 and 994.53 ms at p99. All four dependency checks passed. Concurrent approval, verification and lost-receipt recovery each produced one ticket and one audit event. This run excludes model inference. See [live voice measurements](FINAL-QA.md) for the separate Cloud Run sample.

@@ -1,8 +1,12 @@
 # Live provider acceptance
 
-## December 16 · Expanded customer preview
+## December 16 · Voice retest on `meridian-demo-voice-a9bed4452672`
 
-QA verified 50/50 synthetic loan voice turns. Median first audio was 1,211.5 ms and p95 was 1,953 ms. The loan sample missed at least one first-audio target. Separate checks verified 6/10 card voice lookups and 5/5 free-form text requests. Card first audio had a median of 1,800 ms and a p95 of 3,952 ms. The first connection took 5.82 seconds. These measurements exclude device playback. [Current results](FINAL-QA.md) · [Loan sample](voice-cloud-run-2026-12-16.jsonl) · [Card sample](cards-cloud-run-2026-12-16.jsonl) · [Text sample](planner-cloud-run-2026-12-16.jsonl)
+QA verified 50/50 loan voice turns. Median first audio was 1,224.5 ms and p95 was 2,287 ms. Both first-audio targets were missed. Separate samples verified 10/10 card lookups and 5/5 free-form text requests. Card first audio had a median of 1,465.5 ms and a p95 of 1,643 ms. The first connection took 5.21 seconds. [Current results](FINAL-QA.md) · [Loans](voice-cloud-run-retest-2026-12-16.jsonl) · [Cards](cards-cloud-run-retest-2026-12-16.jsonl) · [Free-form text](planner-cloud-run-retest-2026-12-16.jsonl)
+
+## December 16 · Previous preview
+
+QA verified 50/50 synthetic loan voice turns. Median first audio was 1,211.5 ms and p95 was 1,953 ms. The loan sample missed at least one first-audio target. Separate checks verified 6/10 card voice lookups and 5/5 free-form text requests. Card first audio had a median of 1,800 ms and a p95 of 3,952 ms. The first connection took 5.82 seconds. These measurements exclude device playback. [Earlier results](FINAL-QA.md) · [Loan sample](voice-cloud-run-2026-12-16.jsonl) · [Card sample](cards-cloud-run-2026-12-16.jsonl) · [Text sample](planner-cloud-run-2026-12-16.jsonl)
 
 ## December 15 · First Antigravity review
 

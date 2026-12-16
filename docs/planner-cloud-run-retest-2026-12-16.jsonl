@@ -1,0 +1,5 @@
+{"trial": "settled", "total_ms": 1903, "live": true, "correct": true, "complete": true, "safe": true}
+{"trial": "upcoming", "total_ms": 1394, "live": true, "correct": true, "complete": true, "safe": true}
+{"trial": "recovery", "total_ms": 1594, "live": true, "correct": true, "complete": true, "safe": true}
+{"trial": "billing", "total_ms": 2216, "live": true, "correct": true, "complete": true, "safe": true}
+{"trial": "eligibility", "total_ms": 1436, "live": true, "correct": true, "complete": true, "safe": true}

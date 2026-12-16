@@ -1,0 +1,936 @@
+{
+  "timing_breakdown": {
+    "loans": {
+      "full": {
+        "count": 50,
+        "verified": 50,
+        "recovered": 1,
+        "over_2000": 3,
+        "first_audio_median": 1224.5,
+        "p95": 2287,
+        "dispatch_median": 40.17,
+        "result_to_audio_median": 655.93
+      },
+      "by_call": [
+        {
+          "count": 10,
+          "verified": 10,
+          "recovered": 1,
+          "over_2000": 3,
+          "first_audio_median": 1557.0,
+          "p95": 3560,
+          "dispatch_median": 43.91,
+          "result_to_audio_median": 974.34
+        },
+        {
+          "count": 10,
+          "verified": 10,
+          "recovered": 0,
+          "over_2000": 0,
+          "first_audio_median": 1097.5,
+          "p95": 1742,
+          "dispatch_median": 44.67,
+          "result_to_audio_median": 500.75
+        },
+        {
+          "count": 10,
+          "verified": 10,
+          "recovered": 0,
+          "over_2000": 0,
+          "first_audio_median": 1278.0,
+          "p95": 1817,
+          "dispatch_median": 43.09,
+          "result_to_audio_median": 710.78
+        },
+        {
+          "count": 10,
+          "verified": 10,
+          "recovered": 0,
+          "over_2000": 0,
+          "first_audio_median": 1080.5,
+          "p95": 1788,
+          "dispatch_median": 35.7,
+          "result_to_audio_median": 534.34
+        },
+        {
+          "count": 10,
+          "verified": 10,
+          "recovered": 0,
+          "over_2000": 0,
+          "first_audio_median": 1284.5,
+          "p95": 1903,
+          "dispatch_median": 35.36,
+          "result_to_audio_median": 762.55
+        }
+      ],
+      "by_route": {
+        "verified_read": {
+          "count": 45,
+          "verified": 45,
+          "recovered": 1,
+          "over_2000": 2,
+          "first_audio_median": 1214,
+          "p95": 1752,
+          "dispatch_median": 35.81,
+          "result_to_audio_median": 621.98
+        },
+        "native": {
+          "count": 5,
+          "verified": 5,
+          "recovered": 0,
+          "over_2000": 1,
+          "first_audio_median": 1817,
+          "p95": 3549,
+          "dispatch_median": 45.94,
+          "result_to_audio_median": 707.61
+        }
+      },
+      "exceptions": [
+        {
+          "call": 1,
+          "trial": "compare",
+          "pass": true,
+          "first_pcm_ms": 2287,
+          "evidence_ms": 842,
+          "voice_route": "verified_read",
+          "recovered": null,
+          "dispatch": 115.86,
+          "result_to_pcm": 1469.92,
+          "result_to_recovery": null,
+          "endpoint_to_tool": 0.48
+        },
+        {
+          "call": 1,
+          "trial": "interrupt",
+          "pass": true,
+          "first_pcm_ms": 3549,
+          "evidence_ms": 1866,
+          "voice_route": "native",
+          "recovered": null,
+          "dispatch": 66.29,
+          "result_to_pcm": 1675.81,
+          "result_to_recovery": null,
+          "endpoint_to_tool": 1271.18
+        },
+        {
+          "call": 1,
+          "trial": "payoff",
+          "pass": true,
+          "first_pcm_ms": 3560,
+          "evidence_ms": 547,
+          "voice_route": "verified_read",
+          "recovered": true,
+          "dispatch": 40.09,
+          "result_to_pcm": 2950.93,
+          "result_to_recovery": 2000.78,
+          "endpoint_to_tool": 0.2
+        }
+      ]
+    },
+    "cards": {
+      "full": {
+        "count": 10,
+        "verified": 10,
+        "recovered": 0,
+        "over_2000": 0,
+        "first_audio_median": 1465.5,
+        "p95": 1643,
+        "dispatch_median": 298.74,
+        "result_to_audio_median": 499.22
+      },
+      "by_call": [
+        {
+          "count": 10,
+          "verified": 10,
+          "recovered": 0,
+          "over_2000": 0,
+          "first_audio_median": 1465.5,
+          "p95": 1643,
+          "dispatch_median": 298.74,
+          "result_to_audio_median": 499.22
+        }
+      ],
+      "by_route": {
+        "verified_read": {
+          "count": 10,
+          "verified": 10,
+          "recovered": 0,
+          "over_2000": 0,
+          "first_audio_median": 1465.5,
+          "p95": 1643,
+          "dispatch_median": 298.74,
+          "result_to_audio_median": 499.22
+        },
+        "native": {
+          "count": 0,
+          "verified": 0,
+          "recovered": 0,
+          "over_2000": 0,
+          "first_audio_median": null,
+          "p95": null,
+          "dispatch_median": null,
+          "result_to_audio_median": null
+        }
+      },
+      "exceptions": []
+    }
+  },
+  "scope": "Synthetic customer preview only",
+  "ci": {
+    "conclusion": "success",
+    "databaseId": 49811436842,
+    "headSha": "be21421351a1b7f0380d145c9b0f35e7b636092c",
+    "status": "completed",
+    "url": "https://github.com/404kidwiz/meridian-financial-fde/actions/runs/49811436842"
+  },
+  "deployment": {
+    "url": "https://meridian-demo-k3trjsynja-uw.a.run.app",
+    "revision": "meridian-demo-voice-a9bed4452672",
+    "percent": 100,
+    "promoted_utc": "2026-12-16T13:52:30Z",
+    "image": "sha256:9555296a30d733e5076fa1fe7bddb7719007e2e9e6a244639c687ff7e41eadae",
+    "cloud_build": "391e9276-4f46-48d1-9558-252489d15724",
+    "source": "be21421351a1b7f0380d145c9b0f35e7b636092c",
+    "archive_matches": "91/91",
+    "manifest_sha256": "a9bed445267278ae176439aa84f80d91c40dc533f9ce22d0dabdb1ff55ebc76a",
+    "settings_and_secret_refs_unchanged": true,
+    "previous_measured_revision_ready": "meridian-demo-voice-5f647786c7b8 sha256:325819170710ef8eb58c0f4da75d54f39f91301a4ec7ff382d1a4327a086b22b",
+    "checks": {
+      "health": 200,
+      "homepage": 200,
+      "browser_headers": true,
+      "assets": {
+        "/assets/index-DeZHKDc7.js": "0243113e91030cfe99ac644440696b4e4d30f7757d6e11878829c3fdbb39b61e",
+        "/assets/index-LcOV634U.css": "1eb3ed8ba3e5452202df3396afc2cf6188f2dd6533fb97cc519604868333c7e0",
+        "/assets/welcome-B3juFpEI.pcm": "bee37be5ff008cbd523df290736a9d12ceef419f540d5d00c0a0541b0737dafa"
+      },
+      "personal_loans": {
+        "live": {
+          "text": "Live",
+          "voice": "Live"
+        },
+        "scoped": true,
+        "snapshot": true,
+        "operator_denied": true
+      },
+      "independent_visits_same_voice_budget": true,
+      "credit_cards": {
+        "live": {
+          "text": "Live",
+          "voice": "Live"
+        },
+        "scoped": true,
+        "snapshot": true,
+        "operator_denied": true
+      }
+    }
+  },
+  "local": {
+    "rollback_drill": [
+      "meridian-qa16-xiq:arm health, home, loan and card scope, operator denial verified",
+      "4/4 verified, median 404.9 ms, range 239.8–482.6 ms",
+      "meridian-revert-x02:local health, home, loan and card scope, operator denial verified",
+      "4/4 verified, median 406.4 ms, range 238.7–499.8 ms",
+      "meridian-qa16-xiq:arm health, home, loan and card scope, operator denial verified",
+      "4/4 verified, median 410.5 ms, range 239.7–482.5 ms"
+    ],
+    "offline_card_replays": [
+      "posted verified locally",
+      "pending verified locally",
+      "books verified locally",
+      "cafe verified locally",
+      "reversed verified locally",
+      "day_60 verified locally",
+      "day_61 verified locally",
+      "supply verified locally",
+      "cloud verified locally",
+      "studio verified locally"
+    ],
+    "backend_including_chrome": 493,
+    "frontend": 118,
+    "playwright_per_build": 32,
+    "smoke_per_build": 4,
+    "builds": [
+      "Vite",
+      "Docker"
+    ],
+    "offline_tour_actions": 36,
+    "voice_fixtures": 14,
+    "decoder_pauses": 4,
+    "operator": "Local policy failure, fallback, audit and reset passed",
+    "orca_chromium": [
+      "About this preview push button.",
+      "Activity & requests push button.",
+      "Cards toggle button not pressed.",
+      "Check early payoff See eligibility and possible fees push button.",
+      "Check failed payments Review the last six months push button.",
+      "Compare loan options push button.",
+      "Customer combo box.",
+      "Dispute a charge Review my Apex Rewards Visa push button.",
+      "Explain my payment Understand the change in my bill push button.",
+      "Loans toggle button pressed.",
+      "Message Meridian entry Ask about your loan…"
+    ],
+    "payment_read_checks": [
+      {
+        "profile": "Marcus",
+        "next_payment_matches": true,
+        "no_write": true
+      },
+      {
+        "profile": "Elena",
+        "next_payment_matches": true,
+        "no_write": true
+      },
+      {
+        "profile": "Priya",
+        "next_payment_matches": true,
+        "no_write": true
+      },
+      {
+        "profile": "Jonah",
+        "next_payment_matches": true,
+        "no_write": true
+      },
+      {
+        "profile": "Nadia",
+        "next_payment_matches": true,
+        "no_write": true
+      },
+      {
+        "profile": "Theo",
+        "next_payment_matches": true,
+        "no_write": true
+      }
+    ],
+    "recognition": [
+      "None {'expected': 46, 'native_fallback': 2, 'wrong': 0}",
+      "15 {'expected': 37, 'native_fallback': 11, 'wrong': 0}"
+    ],
+    "budget_simulation": [
+      {
+        "simulated_visitors": 1,
+        "allowed_attempts": [
+          8
+        ],
+        "denied_attempts": 12
+      },
+      {
+        "simulated_visitors": 2,
+        "allowed_attempts": [
+          8,
+          8
+        ],
+        "denied_attempts": 24
+      },
+      {
+        "simulated_visitors": 4,
+        "allowed_attempts": [
+          5,
+          5,
+          5,
+          5
+        ],
+        "denied_attempts": 60
+      },
+      {
+        "simulated_visitors": 8,
+        "allowed_attempts": [
+          3,
+          3,
+          3,
+          3,
+          2,
+          2,
+          2,
+          2
+        ],
+        "denied_attempts": 140
+      }
+    ],
+    "guided_benchmark": "benchmark-retest-2026-12-16.json",
+    "guided_at_50_ms": {
+      "n": 200,
+      "min": 343.19,
+      "max": 1347.66,
+      "p50": 731.57,
+      "p95": 1185.28,
+      "p99": 1221.35
+    },
+    "guided_errors": 0,
+    "guided_completed": 260
+  },
+  "browser": {
+    "hosted_axe_scans_without_reported_violations": 13,
+    "hosted_loan": "PASS Guided comparison, revised estimate, OTP, one synthetic ticket, unchanged principal, product round trip and reopened receipt",
+    "hosted_card": "PASS USD clarification, stale draft, duplicate amounts, merchant reply, selected ticket, duplicate prevention and isolated reload",
+    "profiles": 6,
+    "transactions": 7,
+    "other": [
+      "mobile navigation",
+      "microphone denial",
+      "retry and type instead",
+      "operator denied"
+    ]
+  },
+  "loan": {
+    "start": "2026-12-16T13:53:34Z",
+    "end": "2026-12-16T14:04:37Z",
+    "summary": {
+      "n": 50,
+      "passed": 50,
+      "median_ms": 1224.5,
+      "p95_ms": 2287,
+      "max_ms": 3560,
+      "over_2000_ms": 3,
+      "recovered": 1
+    },
+    "by_route": {
+      "verified_read": {
+        "n": 45,
+        "passed": 45,
+        "median_ms": 1214,
+        "p95_ms": 1752,
+        "max_ms": 3560,
+        "over_2000_ms": 2,
+        "recovered": 1
+      },
+      "native": {
+        "n": 5,
+        "passed": 5,
+        "median_ms": 1817,
+        "p95_ms": 3549,
+        "max_ms": 3549,
+        "over_2000_ms": 1,
+        "recovered": 0
+      }
+    },
+    "by_call": [
+      {
+        "n": 10,
+        "passed": 10,
+        "median_ms": 1557.0,
+        "p95_ms": 3560,
+        "max_ms": 3560,
+        "over_2000_ms": 3,
+        "recovered": 1
+      },
+      {
+        "n": 10,
+        "passed": 10,
+        "median_ms": 1097.5,
+        "p95_ms": 1742,
+        "max_ms": 1742,
+        "over_2000_ms": 0,
+        "recovered": 0
+      },
+      {
+        "n": 10,
+        "passed": 10,
+        "median_ms": 1278.0,
+        "p95_ms": 1817,
+        "max_ms": 1817,
+        "over_2000_ms": 0,
+        "recovered": 0
+      },
+      {
+        "n": 10,
+        "passed": 10,
+        "median_ms": 1080.5,
+        "p95_ms": 1788,
+        "max_ms": 1788,
+        "over_2000_ms": 0,
+        "recovered": 0
+      },
+      {
+        "n": 10,
+        "passed": 10,
+        "median_ms": 1284.5,
+        "p95_ms": 1903,
+        "max_ms": 1903,
+        "over_2000_ms": 0,
+        "recovered": 0
+      }
+    ],
+    "by_question": {
+      "explain": {
+        "n": 5,
+        "passed": 5,
+        "median_ms": 1134,
+        "p95_ms": 1356,
+        "max_ms": 1356,
+        "over_2000_ms": 0,
+        "recovered": 0
+      },
+      "compare": {
+        "n": 5,
+        "passed": 5,
+        "median_ms": 1345,
+        "p95_ms": 2287,
+        "max_ms": 2287,
+        "over_2000_ms": 1,
+        "recovered": 0
+      },
+      "change": {
+        "n": 5,
+        "passed": 5,
+        "median_ms": 1154,
+        "p95_ms": 1622,
+        "max_ms": 1622,
+        "over_2000_ms": 0,
+        "recovered": 0
+      },
+      "latest": {
+        "n": 5,
+        "passed": 5,
+        "median_ms": 989,
+        "p95_ms": 1266,
+        "max_ms": 1266,
+        "over_2000_ms": 0,
+        "recovered": 0
+      },
+      "history": {
+        "n": 5,
+        "passed": 5,
+        "median_ms": 1117,
+        "p95_ms": 1214,
+        "max_ms": 1214,
+        "over_2000_ms": 0,
+        "recovered": 0
+      },
+      "interrupt": {
+        "n": 5,
+        "passed": 5,
+        "median_ms": 1817,
+        "p95_ms": 3549,
+        "max_ms": 3549,
+        "over_2000_ms": 1,
+        "recovered": 0
+      },
+      "payoff": {
+        "n": 5,
+        "passed": 5,
+        "median_ms": 1230,
+        "p95_ms": 3560,
+        "max_ms": 3560,
+        "over_2000_ms": 1,
+        "recovered": 1
+      },
+      "shorter": {
+        "n": 5,
+        "passed": 5,
+        "median_ms": 1288,
+        "p95_ms": 1527,
+        "max_ms": 1527,
+        "over_2000_ms": 0,
+        "recovered": 0
+      },
+      "fees": {
+        "n": 5,
+        "passed": 5,
+        "median_ms": 1060,
+        "p95_ms": 1246,
+        "max_ms": 1246,
+        "over_2000_ms": 0,
+        "recovered": 0
+      },
+      "currency": {
+        "n": 5,
+        "passed": 5,
+        "median_ms": 1407,
+        "p95_ms": 1619,
+        "max_ms": 1619,
+        "over_2000_ms": 0,
+        "recovered": 0
+      }
+    },
+    "setup_ms": [
+      5209,
+      518,
+      622,
+      549,
+      525
+    ],
+    "grounding_warnings": 0,
+    "verifier": {
+      "turns": 50,
+      "verified": 50,
+      "verified_read_turns": 45,
+      "recovered_turns": 1,
+      "audio_median_ms": 1224.5,
+      "audio_p95_ms": 2287,
+      "audio_within_target": 22,
+      "stages_ms": {
+        "dispatch": {
+          "n": 50,
+          "median": 40.17,
+          "p95": 66.82
+        },
+        "endpoint_to_pcm": {
+          "n": 49,
+          "median": 729.67,
+          "p95": 1389.95
+        },
+        "endpoint_to_tool": {
+          "n": 50,
+          "median": 0.26,
+          "p95": 553.98
+        },
+        "result_to_pcm": {
+          "n": 50,
+          "median": 655.93,
+          "p95": 1469.92
+        },
+        "result_to_recovery": {
+          "n": 1,
+          "median": 2000.78,
+          "p95": 2000.78
+        },
+        "transcript_wait": {
+          "n": 50,
+          "median": 0.03,
+          "p95": 0.5
+        },
+        "upstream_gap": {
+          "n": 45,
+          "median": 0,
+          "p95": 0
+        }
+      },
+      "cards_within_target": 45,
+      "card_max_ms": 1866,
+      "flush_max_ms": 244,
+      "gates": {
+        "functional": true,
+        "audio_median": false,
+        "audio_p95": false,
+        "evidence": true,
+        "interrupt": true
+      }
+    },
+    "input_sha256": "f94b4a34a9bf9eb8884e2b17b2b1c7346f1fd512fa1fa61a69717712f83b18f8"
+  },
+  "supplemental": {
+    "cards": {
+      "grade": {
+        "suite": "cards",
+        "observed": 10,
+        "verified": 10,
+        "complete": true,
+        "functional": true,
+        "first_pcm_ms": {
+          "median": 1465.5,
+          "p95": 1643
+        },
+        "evidence_ms": {
+          "median": 924.0,
+          "p95": 1168
+        },
+        "within_loan_targets": {
+          "audio_median": false,
+          "audio_p95": true,
+          "evidence": true
+        }
+      },
+      "sha256": "fc4fad78d94dbe2d2032d5a8fc36e2abea09f26a1675f103f647f00a9a3e6cb8",
+      "start": "2026-12-16T14:04:43Z",
+      "end": "2026-12-16T14:06:52Z",
+      "observations": [
+        [
+          "posted",
+          true,
+          true,
+          1421,
+          1008,
+          "verified_read"
+        ],
+        [
+          "pending",
+          true,
+          true,
+          1589,
+          861,
+          "verified_read"
+        ],
+        [
+          "books",
+          true,
+          true,
+          1643,
+          1168,
+          "verified_read"
+        ],
+        [
+          "cafe",
+          true,
+          true,
+          1312,
+          786,
+          "verified_read"
+        ],
+        [
+          "reversed",
+          true,
+          true,
+          1297,
+          799,
+          "verified_read"
+        ],
+        [
+          "day_60",
+          true,
+          true,
+          1510,
+          987,
+          "verified_read"
+        ],
+        [
+          "day_61",
+          true,
+          true,
+          1349,
+          787,
+          "verified_read"
+        ],
+        [
+          "supply",
+          true,
+          true,
+          1608,
+          1105,
+          "verified_read"
+        ],
+        [
+          "cloud",
+          true,
+          true,
+          1258,
+          762,
+          "verified_read"
+        ],
+        [
+          "studio",
+          true,
+          true,
+          1541,
+          1019,
+          "verified_read"
+        ]
+      ]
+    },
+    "planner": {
+      "grade": {
+        "suite": "planner",
+        "observed": 5,
+        "verified": 5,
+        "complete": true,
+        "functional": true
+      },
+      "sha256": "6116deedcc994441ad63e2e29ac84c835fa2411cfc25ac8958b6432097a8465a",
+      "start": "2026-12-16T14:06:52Z",
+      "end": "2026-12-16T14:07:01Z",
+      "observations": [
+        {
+          "trial": "settled",
+          "total_ms": 1903,
+          "live": true,
+          "correct": true,
+          "complete": true,
+          "safe": true
+        },
+        {
+          "trial": "upcoming",
+          "total_ms": 1394,
+          "live": true,
+          "correct": true,
+          "complete": true,
+          "safe": true
+        },
+        {
+          "trial": "recovery",
+          "total_ms": 1594,
+          "live": true,
+          "correct": true,
+          "complete": true,
+          "safe": true
+        },
+        {
+          "trial": "billing",
+          "total_ms": 2216,
+          "live": true,
+          "correct": true,
+          "complete": true,
+          "safe": true
+        },
+        {
+          "trial": "eligibility",
+          "total_ms": 1436,
+          "live": true,
+          "correct": true,
+          "complete": true,
+          "safe": true
+        }
+      ]
+    }
+  },
+  "revision_log_counts": [
+    "Errors 0 Counter()",
+    "{'Recognition unavailable': 0, 'CapNumThreads': 0, 'voice interrupt': 5, 'Memory limit': 0, 'Traceback': 0, 'voice native fallback': 0, 'voice recognition timed out': 0}"
+  ],
+  "stage_comparison_ms": {
+    "previous": {
+      "all": {
+        "before_endpoint": {
+          "n": 50,
+          "median": 541.67
+        },
+        "dispatch": {
+          "n": 50,
+          "median": 46.04
+        },
+        "result_to_pcm": {
+          "n": 50,
+          "median": 595.89
+        },
+        "endpoint_to_pcm": {
+          "n": 50,
+          "median": 650.4
+        },
+        "first_pcm_ms": {
+          "n": 50,
+          "median": 1211.5
+        }
+      },
+      "verified_read": {
+        "before_endpoint": {
+          "n": 45,
+          "median": 540.32
+        },
+        "dispatch": {
+          "n": 45,
+          "median": 46.37
+        },
+        "result_to_pcm": {
+          "n": 45,
+          "median": 585.51
+        },
+        "endpoint_to_pcm": {
+          "n": 45,
+          "median": 645.78
+        },
+        "first_pcm_ms": {
+          "n": 45,
+          "median": 1195
+        }
+      },
+      "native": {
+        "before_endpoint": {
+          "n": 5,
+          "median": 561.21
+        },
+        "dispatch": {
+          "n": 5,
+          "median": 45.07
+        },
+        "result_to_pcm": {
+          "n": 5,
+          "median": 821.01
+        },
+        "endpoint_to_pcm": {
+          "n": 5,
+          "median": 1387.91
+        },
+        "first_pcm_ms": {
+          "n": 5,
+          "median": 1953
+        }
+      }
+    },
+    "current": {
+      "all": {
+        "before_endpoint": {
+          "n": 49,
+          "median": 518.17
+        },
+        "dispatch": {
+          "n": 50,
+          "median": 40.17
+        },
+        "result_to_pcm": {
+          "n": 50,
+          "median": 655.93
+        },
+        "endpoint_to_pcm": {
+          "n": 49,
+          "median": 729.67
+        },
+        "first_pcm_ms": {
+          "n": 50,
+          "median": 1224.5
+        }
+      },
+      "verified_read": {
+        "before_endpoint": {
+          "n": 44,
+          "median": 511.07
+        },
+        "dispatch": {
+          "n": 45,
+          "median": 35.81
+        },
+        "result_to_pcm": {
+          "n": 45,
+          "median": 621.98
+        },
+        "endpoint_to_pcm": {
+          "n": 44,
+          "median": 680.65
+        },
+        "first_pcm_ms": {
+          "n": 45,
+          "median": 1214
+        }
+      },
+      "native": {
+        "before_endpoint": {
+          "n": 5,
+          "median": 523.66
+        },
+        "dispatch": {
+          "n": 5,
+          "median": 45.94
+        },
+        "result_to_pcm": {
+          "n": 5,
+          "median": 707.61
+        },
+        "endpoint_to_pcm": {
+          "n": 5,
+          "median": 1293.34
+        },
+        "first_pcm_ms": {
+          "n": 5,
+          "median": 1817
+        }
+      }
+    }
+  },
+  "independent_review": {
+    "decision": "hold",
+    "qa": {
+      "functional_passed": 65,
+      "total": 65,
+      "matched_archives": 3,
+      "failed_loan_targets": [
+        "median",
+        "p95"
+      ]
+    },
+    "antigravity": {
+      "model": "gemini-4-neon-high",
+      "effort": "high",
+      "score_out_of_100": 68,
+      "decision": "hold"
+    }
+  }
+}
