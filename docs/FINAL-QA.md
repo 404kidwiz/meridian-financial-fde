@@ -1,10 +1,56 @@
 # Meridian release checks · December 16, 2026
 
-**Handoff on hold.** The [December 16 audit](ANTIGRAVITY-AUDIT.md) scored the deployed preview 68/100. All 65 live checks passed functionally. Loan voice missed the median target by 24.5 ms and the p95 target by 287 ms.
+**Synthetic preview only.** All 65 live checks passed functionally. Loan voice met both latency targets. The [December 16 audit](ANTIGRAVITY-AUDIT.md) scored the release 78/100. External handoff remains on hold pending a score above 95.
 
-[Customer preview](https://meridian-demo-k3trjsynja-uw.a.run.app/) · [Audit](ANTIGRAVITY-AUDIT.md) · [Release record](cloud-run-qa-retest-2026-12-16.json) · [CI](https://github.com/404kidwiz/meridian-financial-fde/actions/runs/49811436842)
+[Customer preview](https://meridian-demo-k3trjsynja-uw.a.run.app/) · [Audit](ANTIGRAVITY-AUDIT.md) · [Release record](cloud-run-qa-recovery-2026-12-16.json) · [CI](https://github.com/404kidwiz/meridian-financial-fde/actions/runs/49819914379)
 
-## December 16 · Live retest after voice corrections
+## December 16 · Startup, recovery and merchant recognition
+
+Cloud Run served `meridian-demo-voice-b40803671805` at 100% throughout the sample. All 91 files in the Cloud Build archive matched [commit 4dce034](https://github.com/404kidwiz/meridian-financial-fde/commit/4dce03414152dce3fbc386becc0377732448cc5c). The candidate passed at zero traffic and the public endpoint repeated the checks after promotion. Image digest, assets, service settings and secret references were verified. The previous deployment and sample remain below for comparison.
+
+### Loan voice
+
+QA verified 50/50 loan voice turns. Median first audio was 1,090 ms and p95 was 1,910 ms. Both first-audio targets passed. The [capture](voice-cloud-run-recovery-2026-12-16.jsonl) covers five sequential calls with the same ten synthetic questions. Measurement starts at the end of speech and stops at the first non-silent PCM packet. It excludes connection setup, playback buffering and speaker latency.
+
+| Measurement | Result | Limit | Outcome |
+| --- | --- | --- | --- |
+| Functional turns | 50/50 | 50/50 | Pass |
+| Median first audio | 1,090 ms | ≤1,200 ms | Pass |
+| P95 first audio | 1,910 ms | ≤2,000 ms | Pass |
+| Slowest of 45 evidence cards | 1,132 ms | ≤3,000 ms | Pass |
+| Slowest of 5 interruption stops | 188 ms | ≤300 ms | Pass |
+
+The two middle measurements were 1,089 ms and 1,091 ms. P95 was observation 48. 29 replies arrived within 1.2 seconds and one exceeded two seconds. The slowest was 2,704 ms. The five connections took 524 ms, 650 ms, 684 ms, 699 ms, 467 ms in order.
+
+The service now initializes its decoder at process startup. The first connection in the previous run took 5,209 ms. A network-isolated 1 CPU, 1 GiB local container needed 1,451 ms for application startup. This measures a different stage from the live socket setup. The 1.25-second recovery timer applies only to eligible verified reads before any response audio. The latest-payment lookup in call three recovered once. Evidence arrived in 466 ms. The watchdog fired 1,249 ms after dispatch and the first audio arrived 2,704 ms after speech ended. No other reply exceeded two seconds. Per-call medians in order were 1,053 ms, 1,252.5 ms, 1,154.5 ms, 1,065 ms, 1,018.5 ms.
+
+### Card voice and free-form text
+
+Separate samples verified 10/10 card lookups and 5/5 free-form text requests. Card first audio had a median of 1,437 ms and a p95 of 1,700 ms. The [card sample](cards-cloud-run-recovery-2026-12-16.jsonl) used one session with repeated lookups. A pass requires a single matching merchant, transaction, amount, currency, status and eligibility, backed by a source before the response audio. The ten-turn nearest-rank p95 is the maximum. Card measurements remain separate from the loan acceptance sample. The card median exceeded the loan reference by 237 ms.
+
+| Scenario | Route | Evidence | First audio | Verified |
+| --- | --- | --- | --- | --- |
+| posted | verified read | 890 ms | 1,432 ms | Pass |
+| pending | verified read | 1,003 ms | 1,442 ms | Pass |
+| books | verified read | 1,203 ms | 1,700 ms | Pass |
+| cafe | verified read | 715 ms | 1,172 ms | Pass |
+| reversed | verified read | 839 ms | 1,325 ms | Pass |
+| day 60 | verified read | 948 ms | 1,489 ms | Pass |
+| day 61 | verified read | 778 ms | 1,413 ms | Pass |
+| supply | verified read | 1,135 ms | 1,640 ms | Pass |
+| cloud | verified read | 768 ms | 1,396 ms | Pass |
+| studio | verified read | 1,055 ms | 1,617 ms | Pass |
+
+The [planner sample](planner-cloud-run-recovery-2026-12-16.jsonl) checks sourced results, live mode, completion and absence of proposals. Total request time ranged from 1,111 ms to 2,363 ms. An integration test confirms that each prompt reaches the planner. [Recheck these files offline](../README.md#verification).
+
+### Walkthrough and operational checks
+
+- Hosted Chrome covered six profiles, seven transactions, merchant clarification, superseded approvals, duplicate disputes, mobile taps, microphone denial and text recovery. The loan walkthrough reopened the verified receipt after switching products. Principal stayed unchanged. The public app denied operator access.
+- All 509 backend tests including Chrome, 118 frontend tests and the production build passed. Development and Docker each passed 32 browser journeys and four smoke flows. Local operator recovery, reset, 36 offline actions, 14 voice fixtures, four paused amounts and ten card replays passed.
+- Automated checks found no reported violations across 13 public axe scans and confirmed 11 Orca announcements in Chromium. Among 96 offline speech cases, two clean and ten noisy recordings deferred to native recognition. Another 48 cases used two additional voices and new card prompts. Six clean and nine noisy cases deferred. Across all 144 cases no local tool selection was wrong. Native deferral does not establish what Gemini would answer. The initial synthetic regression set informed the alternate decoding speed. The two additional voices were held out. Human speech, device listening and manual assistive-technology testing remain open.
+- The [Guided benchmark](benchmark-recovery-2026-12-16.json) completed 260 requests with zero errors. It excludes provider inference. [Rollback rehearsal](DEPLOY_GCP.md) used isolated local containers. The live service did not roll back.
+
+## Earlier December 16 retest · be21421
 
 Cloud Run served `meridian-demo-voice-a9bed4452672` at 100% throughout the sample. All 91 files in the Cloud Build archive matched [commit be21421](https://github.com/404kidwiz/meridian-financial-fde/commit/be21421351a1b7f0380d145c9b0f35e7b636092c). The candidate passed at zero traffic and the public endpoint repeated the checks after promotion. Image digest, assets, service settings and secret references were verified. The previous deployment and sample remain below for comparison.
 

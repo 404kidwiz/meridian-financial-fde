@@ -1,8 +1,12 @@
 # Live provider acceptance
 
+## December 16 · Voice retest on `meridian-demo-voice-b40803671805`
+
+QA verified 50/50 loan voice turns. Median first audio was 1,090 ms and p95 was 1,910 ms. Both first-audio targets passed. Separate samples verified 10/10 card lookups and 5/5 free-form text requests. Card first audio had a median of 1,437 ms and a p95 of 1,700 ms. The first connection took 0.52 seconds. [Current results](FINAL-QA.md) · [Loans](voice-cloud-run-recovery-2026-12-16.jsonl) · [Cards](cards-cloud-run-recovery-2026-12-16.jsonl) · [Free-form text](planner-cloud-run-recovery-2026-12-16.jsonl)
+
 ## December 16 · Voice retest on `meridian-demo-voice-a9bed4452672`
 
-QA verified 50/50 loan voice turns. Median first audio was 1,224.5 ms and p95 was 2,287 ms. Both first-audio targets were missed. Separate samples verified 10/10 card lookups and 5/5 free-form text requests. Card first audio had a median of 1,465.5 ms and a p95 of 1,643 ms. The first connection took 5.21 seconds. [Current results](FINAL-QA.md) · [Loans](voice-cloud-run-retest-2026-12-16.jsonl) · [Cards](cards-cloud-run-retest-2026-12-16.jsonl) · [Free-form text](planner-cloud-run-retest-2026-12-16.jsonl)
+QA verified 50/50 loan voice turns. Median first audio was 1,224.5 ms and p95 was 2,287 ms. Both first-audio targets were missed. Separate samples verified 10/10 card lookups and 5/5 free-form text requests. Card first audio had a median of 1,465.5 ms and a p95 of 1,643 ms. The first connection took 5.21 seconds. [Earlier results](FINAL-QA.md) · [Loans](voice-cloud-run-retest-2026-12-16.jsonl) · [Cards](cards-cloud-run-retest-2026-12-16.jsonl) · [Free-form text](planner-cloud-run-retest-2026-12-16.jsonl)
 
 ## December 16 · Previous preview
 

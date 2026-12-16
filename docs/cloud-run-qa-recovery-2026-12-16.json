@@ -1,0 +1,874 @@
+{
+  "timing_breakdown": {
+    "loans": {
+      "full": {
+        "count": 50,
+        "verified": 50,
+        "recovered": 1,
+        "over_2000": 1,
+        "first_audio_median": 1090.0,
+        "p95": 1910,
+        "dispatch_median": 45.52,
+        "result_to_audio_median": 541.39
+      },
+      "by_call": [
+        {
+          "count": 10,
+          "verified": 10,
+          "recovered": 0,
+          "over_2000": 0,
+          "first_audio_median": 1053.0,
+          "p95": 1796,
+          "dispatch_median": 54.63,
+          "result_to_audio_median": 526.06
+        },
+        {
+          "count": 10,
+          "verified": 10,
+          "recovered": 0,
+          "over_2000": 0,
+          "first_audio_median": 1252.5,
+          "p95": 1910,
+          "dispatch_median": 48.89,
+          "result_to_audio_median": 725.74
+        },
+        {
+          "count": 10,
+          "verified": 10,
+          "recovered": 1,
+          "over_2000": 1,
+          "first_audio_median": 1154.5,
+          "p95": 2704,
+          "dispatch_median": 49.44,
+          "result_to_audio_median": 574.22
+        },
+        {
+          "count": 10,
+          "verified": 10,
+          "recovered": 0,
+          "over_2000": 0,
+          "first_audio_median": 1065.0,
+          "p95": 1734,
+          "dispatch_median": 42.25,
+          "result_to_audio_median": 492.53
+        },
+        {
+          "count": 10,
+          "verified": 10,
+          "recovered": 0,
+          "over_2000": 0,
+          "first_audio_median": 1018.5,
+          "p95": 1661,
+          "dispatch_median": 34.06,
+          "result_to_audio_median": 518.33
+        }
+      ],
+      "by_route": {
+        "verified_read": {
+          "count": 45,
+          "verified": 45,
+          "recovered": 1,
+          "over_2000": 1,
+          "first_audio_median": 1080,
+          "p95": 1571,
+          "dispatch_median": 45.24,
+          "result_to_audio_median": 536.0
+        },
+        "native": {
+          "count": 5,
+          "verified": 5,
+          "recovered": 0,
+          "over_2000": 0,
+          "first_audio_median": 1796,
+          "p95": 1923,
+          "dispatch_median": 45.8,
+          "result_to_audio_median": 728.07
+        }
+      },
+      "exceptions": [
+        {
+          "call": 3,
+          "trial": "latest",
+          "pass": true,
+          "first_pcm_ms": 2704,
+          "evidence_ms": 466,
+          "voice_route": "verified_read",
+          "recovered": true,
+          "dispatch": 2.14,
+          "result_to_pcm": 2234.98,
+          "result_to_recovery": 1249.31,
+          "endpoint_to_tool": 1.09
+        }
+      ]
+    },
+    "cards": {
+      "full": {
+        "count": 10,
+        "verified": 10,
+        "recovered": 0,
+        "over_2000": 0,
+        "first_audio_median": 1437.0,
+        "p95": 1700,
+        "dispatch_median": 298.15,
+        "result_to_audio_median": 513.74
+      },
+      "by_call": [
+        {
+          "count": 10,
+          "verified": 10,
+          "recovered": 0,
+          "over_2000": 0,
+          "first_audio_median": 1437.0,
+          "p95": 1700,
+          "dispatch_median": 298.15,
+          "result_to_audio_median": 513.74
+        }
+      ],
+      "by_route": {
+        "verified_read": {
+          "count": 10,
+          "verified": 10,
+          "recovered": 0,
+          "over_2000": 0,
+          "first_audio_median": 1437.0,
+          "p95": 1700,
+          "dispatch_median": 298.15,
+          "result_to_audio_median": 513.74
+        },
+        "native": {
+          "count": 0,
+          "verified": 0,
+          "recovered": 0,
+          "over_2000": 0,
+          "first_audio_median": null,
+          "p95": null,
+          "dispatch_median": null,
+          "result_to_audio_median": null
+        }
+      },
+      "exceptions": []
+    }
+  },
+  "scope": "Synthetic customer preview only",
+  "ci": {
+    "conclusion": "success",
+    "databaseId": 49819914379,
+    "headSha": "4dce03414152dce3fbc386becc0377732448cc5c",
+    "status": "completed",
+    "url": "https://github.com/404kidwiz/meridian-financial-fde/actions/runs/49819914379"
+  },
+  "deployment": {
+    "url": "https://meridian-demo-k3trjsynja-uw.a.run.app",
+    "revision": "meridian-demo-voice-b40803671805",
+    "percent": 100,
+    "promoted_utc": "2026-12-16T14:33:55Z",
+    "image": "sha256:e6fc8fe0e846c844a6e119136af7516adf0ee3535bfac20633bd1d72424df4b8",
+    "cloud_build": "b0695cab-f877-467b-8455-fcf4bc931d54",
+    "source": "4dce03414152dce3fbc386becc0377732448cc5c",
+    "archive_matches": "91/91",
+    "manifest_sha256": "b408036718051335a8bbbfd489bffe58a84aef80372c7224b853f4e96065bead",
+    "settings_and_secret_refs_unchanged": true,
+    "previous_measured_revision_ready": "meridian-demo-voice-a9bed4452672 sha256:9555296a30d733e5076fa1fe7bddb7719007e2e9e6a244639c687ff7e41eadae",
+    "checks": {
+      "health": 200,
+      "homepage": 200,
+      "browser_headers": true,
+      "assets": {
+        "/assets/index-DeZHKDc7.js": "0243113e91030cfe99ac644440696b4e4d30f7757d6e11878829c3fdbb39b61e",
+        "/assets/index-LcOV634U.css": "1eb3ed8ba3e5452202df3396afc2cf6188f2dd6533fb97cc519604868333c7e0",
+        "/assets/welcome-B3juFpEI.pcm": "bee37be5ff008cbd523df290736a9d12ceef419f540d5d00c0a0541b0737dafa"
+      },
+      "personal_loans": {
+        "live": {
+          "text": "Live",
+          "voice": "Live"
+        },
+        "scoped": true,
+        "snapshot": true,
+        "operator_denied": true
+      },
+      "independent_visits_same_voice_budget": true,
+      "credit_cards": {
+        "live": {
+          "text": "Live",
+          "voice": "Live"
+        },
+        "scoped": true,
+        "snapshot": true,
+        "operator_denied": true
+      }
+    }
+  },
+  "local": {
+    "rollback_drill": [
+      "meridian-warm-next:arm health, home, loan and card scope, operator denial verified",
+      "4/4 verified, median 411.2 ms, range 239.9–504.9 ms",
+      "meridian-revert-new:local health, home, loan and card scope, operator denial verified",
+      "4/4 verified, median 407.4 ms, range 237.9–483.7 ms",
+      "meridian-warm-next:arm health, home, loan and card scope, operator denial verified",
+      "4/4 verified, median 404.2 ms, range 245.7–488.6 ms"
+    ],
+    "offline_card_replays": [
+      "posted verified locally",
+      "pending verified locally",
+      "books verified locally",
+      "cafe verified locally",
+      "reversed verified locally",
+      "day_60 verified locally",
+      "day_61 verified locally",
+      "supply verified locally",
+      "cloud verified locally",
+      "studio verified locally"
+    ],
+    "backend_including_chrome": 509,
+    "frontend": 118,
+    "playwright_per_build": 32,
+    "smoke_per_build": 4,
+    "builds": [
+      "Vite",
+      "Docker"
+    ],
+    "offline_tour_actions": 36,
+    "voice_fixtures": 14,
+    "decoder_pauses": 4,
+    "operator": "Local policy failure, fallback, audit and reset passed",
+    "orca_chromium": [
+      "About this preview push button.",
+      "Activity & requests push button.",
+      "Cards toggle button not pressed.",
+      "Check early payoff See eligibility and possible fees push button.",
+      "Check failed payments Review the last six months push button.",
+      "Compare loan options push button.",
+      "Customer combo box.",
+      "Dispute a charge Review my Apex Rewards Visa push button.",
+      "Explain my payment Understand the change in my bill push button.",
+      "Loans toggle button pressed.",
+      "Message Meridian entry Ask about your loan…"
+    ],
+    "payment_read_checks": [
+      {
+        "profile": "Marcus",
+        "next_payment_matches": true,
+        "no_write": true
+      },
+      {
+        "profile": "Elena",
+        "next_payment_matches": true,
+        "no_write": true
+      },
+      {
+        "profile": "Priya",
+        "next_payment_matches": true,
+        "no_write": true
+      },
+      {
+        "profile": "Jonah",
+        "next_payment_matches": true,
+        "no_write": true
+      },
+      {
+        "profile": "Nadia",
+        "next_payment_matches": true,
+        "no_write": true
+      },
+      {
+        "profile": "Theo",
+        "next_payment_matches": true,
+        "no_write": true
+      }
+    ],
+    "recognition": [
+      "None {'expected': 46, 'native_fallback': 2, 'wrong': 0}",
+      "15 {'expected': 38, 'native_fallback': 10, 'wrong': 0}"
+    ],
+    "budget_simulation": [
+      {
+        "simulated_visitors": 1,
+        "allowed_attempts": [
+          8
+        ],
+        "denied_attempts": 12
+      },
+      {
+        "simulated_visitors": 2,
+        "allowed_attempts": [
+          8,
+          8
+        ],
+        "denied_attempts": 24
+      },
+      {
+        "simulated_visitors": 4,
+        "allowed_attempts": [
+          5,
+          5,
+          5,
+          5
+        ],
+        "denied_attempts": 60
+      },
+      {
+        "simulated_visitors": 8,
+        "allowed_attempts": [
+          3,
+          3,
+          3,
+          3,
+          2,
+          2,
+          2,
+          2
+        ],
+        "denied_attempts": 140
+      }
+    ],
+    "guided_benchmark": "benchmark-recovery-2026-12-16.json",
+    "guided_at_50_ms": {
+      "n": 200,
+      "min": 203.39,
+      "max": 1083.03,
+      "p50": 559.64,
+      "p95": 1006.68,
+      "p99": 1052.84
+    },
+    "guided_errors": 0,
+    "guided_completed": 260,
+    "extra_recognition": {
+      "cases": "12 additional card prompts with Moira and Rishi, clean and at +15 dB SNR. Seven real lookups and five ambiguous or unsafe utterances per voice and condition.",
+      "results": [
+        "None {'expected': 18, 'native_fallback': 6, 'wrong': 0}",
+        "15 {'expected': 15, 'native_fallback': 9, 'wrong': 0}"
+      ]
+    },
+    "startup_without_network": {
+      "arm_container_1_cpu_1_gib": {
+        "startup_ms": 1451.26,
+        "cached_recognizer_ms": 0.004,
+        "rss_kib": 375628
+      },
+      "scope": "Synthetic nonempty config with networking disabled. Measures lifespan startup and cached model lookup only.",
+      "warning": "Local ARM container capped two requested decoder threads to one CPU."
+    },
+    "independent_offline_review": "QA reviewed the changes and independently passed 97 model and readback tests, 113 controller tests, all 14 endpoint fixtures and 508 backend tests, skipping one browser test. Primary suite includes that browser check.",
+    "card_dispatch_without_asr": {
+      "scope": "After audit. Same ten card prompts as text, immutable card snapshot prefetched. Timings in milliseconds. No external requests.",
+      "measurements": {
+        "median_ms": {
+          "servicing": 353.04,
+          "policies": 33.82,
+          "dispatch": 354.75
+        },
+        "runs": [
+          {
+            "case": "posted",
+            "cards": 282.52,
+            "policies": 38.07,
+            "servicing": 241.93,
+            "dispatch": 244.66
+          },
+          {
+            "case": "pending",
+            "cards": 177.05,
+            "policies": 32.9,
+            "servicing": 320.37,
+            "dispatch": 321.54
+          },
+          {
+            "case": "books",
+            "cards": 292.35,
+            "policies": 27.25,
+            "servicing": 267.7,
+            "dispatch": 269.88
+          },
+          {
+            "case": "cafe",
+            "cards": 207.72,
+            "policies": 30.09,
+            "servicing": 460.75,
+            "dispatch": 463.38
+          },
+          {
+            "case": "reversed",
+            "cards": 155.14,
+            "policies": 63.55,
+            "servicing": 412.61,
+            "dispatch": 413.36
+          },
+          {
+            "case": "day_60",
+            "cards": 173.97,
+            "policies": 29.47,
+            "servicing": 390.82,
+            "dispatch": 391.66
+          },
+          {
+            "case": "day_61",
+            "cards": 189.71,
+            "policies": 48.96,
+            "servicing": 502.87,
+            "dispatch": 504.19
+          },
+          {
+            "case": "supply",
+            "cards": 229.79,
+            "policies": 24.87,
+            "servicing": 268.35,
+            "dispatch": 269.74
+          },
+          {
+            "case": "cloud",
+            "cards": 175.18,
+            "policies": 35.06,
+            "servicing": 385.71,
+            "dispatch": 387.95
+          },
+          {
+            "case": "studio",
+            "cards": 197.79,
+            "policies": 34.74,
+            "servicing": 284.18,
+            "dispatch": 285.04
+          }
+        ]
+      }
+    }
+  },
+  "browser": {
+    "hosted_axe_scans_without_reported_violations": 13,
+    "hosted_loan": "PASS Guided comparison, revised estimate, OTP, one synthetic ticket, unchanged principal, product round trip and reopened receipt",
+    "hosted_card": "PASS USD clarification, stale draft, duplicate amounts, merchant reply, selected ticket, duplicate prevention and isolated reload",
+    "profiles": 6,
+    "transactions": 7,
+    "other": [
+      "mobile navigation",
+      "microphone denial",
+      "retry and type instead",
+      "operator denied"
+    ]
+  },
+  "loan": {
+    "start": "2026-12-16T14:34:59Z",
+    "end": "2026-12-16T14:45:35Z",
+    "summary": {
+      "n": 50,
+      "passed": 50,
+      "median_ms": 1090.0,
+      "p95_ms": 1910,
+      "max_ms": 2704,
+      "over_2000_ms": 1,
+      "recovered": 1
+    },
+    "by_route": {
+      "verified_read": {
+        "n": 45,
+        "passed": 45,
+        "median_ms": 1080,
+        "p95_ms": 1571,
+        "max_ms": 2704,
+        "over_2000_ms": 1,
+        "recovered": 1
+      },
+      "native": {
+        "n": 5,
+        "passed": 5,
+        "median_ms": 1796,
+        "p95_ms": 1923,
+        "max_ms": 1923,
+        "over_2000_ms": 0,
+        "recovered": 0
+      }
+    },
+    "by_call": [
+      {
+        "n": 10,
+        "passed": 10,
+        "median_ms": 1053.0,
+        "p95_ms": 1796,
+        "max_ms": 1796,
+        "over_2000_ms": 0,
+        "recovered": 0
+      },
+      {
+        "n": 10,
+        "passed": 10,
+        "median_ms": 1252.5,
+        "p95_ms": 1910,
+        "max_ms": 1910,
+        "over_2000_ms": 0,
+        "recovered": 0
+      },
+      {
+        "n": 10,
+        "passed": 10,
+        "median_ms": 1154.5,
+        "p95_ms": 2704,
+        "max_ms": 2704,
+        "over_2000_ms": 1,
+        "recovered": 1
+      },
+      {
+        "n": 10,
+        "passed": 10,
+        "median_ms": 1065.0,
+        "p95_ms": 1734,
+        "max_ms": 1734,
+        "over_2000_ms": 0,
+        "recovered": 0
+      },
+      {
+        "n": 10,
+        "passed": 10,
+        "median_ms": 1018.5,
+        "p95_ms": 1661,
+        "max_ms": 1661,
+        "over_2000_ms": 0,
+        "recovered": 0
+      }
+    ],
+    "by_question": {
+      "explain": {
+        "n": 5,
+        "passed": 5,
+        "median_ms": 1084,
+        "p95_ms": 1226,
+        "max_ms": 1226,
+        "over_2000_ms": 0,
+        "recovered": 0
+      },
+      "compare": {
+        "n": 5,
+        "passed": 5,
+        "median_ms": 1195,
+        "p95_ms": 1455,
+        "max_ms": 1455,
+        "over_2000_ms": 0,
+        "recovered": 0
+      },
+      "change": {
+        "n": 5,
+        "passed": 5,
+        "median_ms": 1063,
+        "p95_ms": 1251,
+        "max_ms": 1251,
+        "over_2000_ms": 0,
+        "recovered": 0
+      },
+      "latest": {
+        "n": 5,
+        "passed": 5,
+        "median_ms": 972,
+        "p95_ms": 2704,
+        "max_ms": 2704,
+        "over_2000_ms": 1,
+        "recovered": 1
+      },
+      "history": {
+        "n": 5,
+        "passed": 5,
+        "median_ms": 983,
+        "p95_ms": 1091,
+        "max_ms": 1091,
+        "over_2000_ms": 0,
+        "recovered": 0
+      },
+      "interrupt": {
+        "n": 5,
+        "passed": 5,
+        "median_ms": 1796,
+        "p95_ms": 1923,
+        "max_ms": 1923,
+        "over_2000_ms": 0,
+        "recovered": 0
+      },
+      "payoff": {
+        "n": 5,
+        "passed": 5,
+        "median_ms": 987,
+        "p95_ms": 1247,
+        "max_ms": 1247,
+        "over_2000_ms": 0,
+        "recovered": 0
+      },
+      "shorter": {
+        "n": 5,
+        "passed": 5,
+        "median_ms": 1187,
+        "p95_ms": 1382,
+        "max_ms": 1382,
+        "over_2000_ms": 0,
+        "recovered": 0
+      },
+      "fees": {
+        "n": 5,
+        "passed": 5,
+        "median_ms": 986,
+        "p95_ms": 1203,
+        "max_ms": 1203,
+        "over_2000_ms": 0,
+        "recovered": 0
+      },
+      "currency": {
+        "n": 5,
+        "passed": 5,
+        "median_ms": 1529,
+        "p95_ms": 1661,
+        "max_ms": 1661,
+        "over_2000_ms": 0,
+        "recovered": 0
+      }
+    },
+    "setup_ms": [
+      524,
+      650,
+      684,
+      699,
+      467
+    ],
+    "grounding_warnings": 0,
+    "verifier": {
+      "turns": 50,
+      "verified": 50,
+      "verified_read_turns": 45,
+      "recovered_turns": 1,
+      "audio_median_ms": 1090.0,
+      "audio_p95_ms": 1910,
+      "audio_within_target": 29,
+      "stages_ms": {
+        "dispatch": {
+          "n": 50,
+          "median": 45.52,
+          "p95": 81.49
+        },
+        "endpoint_to_pcm": {
+          "n": 49,
+          "median": 608.04,
+          "p95": 1281.87
+        },
+        "endpoint_to_tool": {
+          "n": 50,
+          "median": 0.33,
+          "p95": 483.82
+        },
+        "result_to_pcm": {
+          "n": 50,
+          "median": 541.39,
+          "p95": 898.31
+        },
+        "result_to_recovery": {
+          "n": 1,
+          "median": 1249.31,
+          "p95": 1249.31
+        },
+        "transcript_wait": {
+          "n": 50,
+          "median": 0.02,
+          "p95": 0.39
+        },
+        "upstream_gap": {
+          "n": 45,
+          "median": 0,
+          "p95": 0
+        }
+      },
+      "cards_within_target": 45,
+      "card_max_ms": 1132,
+      "flush_max_ms": 188,
+      "gates": {
+        "functional": true,
+        "audio_median": true,
+        "audio_p95": true,
+        "evidence": true,
+        "interrupt": true
+      }
+    },
+    "input_sha256": "3c6186806f2d2f8eee4f77bd7f068fc14e799235b9424b8efb4aef4344683146"
+  },
+  "supplemental": {
+    "cards": {
+      "grade": {
+        "suite": "cards",
+        "observed": 10,
+        "verified": 10,
+        "complete": true,
+        "functional": true,
+        "first_pcm_ms": {
+          "median": 1437.0,
+          "p95": 1700
+        },
+        "evidence_ms": {
+          "median": 919.0,
+          "p95": 1203
+        },
+        "within_loan_targets": {
+          "audio_median": false,
+          "audio_p95": true,
+          "evidence": true
+        }
+      },
+      "sha256": "2eca53113a8395e5916721c2adc013f779bb4412bafebc03ea1e088ce594a8a7",
+      "start": "2026-12-16T14:45:37Z",
+      "end": "2026-12-16T14:47:46Z",
+      "observations": [
+        [
+          "posted",
+          true,
+          true,
+          1432,
+          890,
+          "verified_read"
+        ],
+        [
+          "pending",
+          true,
+          true,
+          1442,
+          1003,
+          "verified_read"
+        ],
+        [
+          "books",
+          true,
+          true,
+          1700,
+          1203,
+          "verified_read"
+        ],
+        [
+          "cafe",
+          true,
+          true,
+          1172,
+          715,
+          "verified_read"
+        ],
+        [
+          "reversed",
+          true,
+          true,
+          1325,
+          839,
+          "verified_read"
+        ],
+        [
+          "day_60",
+          true,
+          true,
+          1489,
+          948,
+          "verified_read"
+        ],
+        [
+          "day_61",
+          true,
+          true,
+          1413,
+          778,
+          "verified_read"
+        ],
+        [
+          "supply",
+          true,
+          true,
+          1640,
+          1135,
+          "verified_read"
+        ],
+        [
+          "cloud",
+          true,
+          true,
+          1396,
+          768,
+          "verified_read"
+        ],
+        [
+          "studio",
+          true,
+          true,
+          1617,
+          1055,
+          "verified_read"
+        ]
+      ]
+    },
+    "planner": {
+      "grade": {
+        "suite": "planner",
+        "observed": 5,
+        "verified": 5,
+        "complete": true,
+        "functional": true
+      },
+      "sha256": "e786799713682507d65d02b2e5e43bd16af5e075afeaee7b052ff8516e419866",
+      "start": "2026-12-16T14:47:46Z",
+      "end": "2026-12-16T14:47:54Z",
+      "observations": [
+        {
+          "trial": "settled",
+          "total_ms": 1708,
+          "live": true,
+          "correct": true,
+          "complete": true,
+          "safe": true
+        },
+        {
+          "trial": "upcoming",
+          "total_ms": 1173,
+          "live": true,
+          "correct": true,
+          "complete": true,
+          "safe": true
+        },
+        {
+          "trial": "recovery",
+          "total_ms": 2363,
+          "live": true,
+          "correct": true,
+          "complete": true,
+          "safe": true
+        },
+        {
+          "trial": "billing",
+          "total_ms": 1372,
+          "live": true,
+          "correct": true,
+          "complete": true,
+          "safe": true
+        },
+        {
+          "trial": "eligibility",
+          "total_ms": 1111,
+          "live": true,
+          "correct": true,
+          "complete": true,
+          "safe": true
+        }
+      ]
+    }
+  },
+  "revision_log_counts": [
+    "Errors 0 Counter()",
+    "{'Recognition unavailable': 0, 'CapNumThreads': 0, 'voice interrupt': 5, 'Memory limit': 0, 'Traceback': 0, 'voice native fallback': 0, 'voice recognition timed out': 0}"
+  ],
+  "independent_review": {
+    "qa": {
+      "decision": "go for synthetic preview",
+      "functional_passed": 65,
+      "matched_archives": 3,
+      "all_loan_gates_passed": true
+    },
+    "antigravity": {
+      "model": "gemini-4-neon-high",
+      "effort": "high",
+      "score_out_of_100": 78,
+      "decision": "share bounded synthetic preview only",
+      "limits": [
+        "card median above loan reference",
+        "no human listening or physical microphone validation",
+        "no manual assistive technology checks",
+        "rollback rehearsal local only"
+      ]
+    },
+    "handoff": "held for requested review score above 95"
+  }
+}

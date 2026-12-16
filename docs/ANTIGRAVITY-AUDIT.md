@@ -1,6 +1,41 @@
 # Meridian Financial · Antigravity release audit
 
-## December 16, 2026 · Voice retest on be21421
+## December 16, 2026 · Startup and recovery release 4dce034
+
+**78/100, up from 68.** Google Antigravity recommended sharing only as a bounded synthetic preview. Independent QA passed the preview against its acceptance criteria. The requested score above 95 remains unmet, so the reviewer package stays internal. This review does not clear real banking use.
+
+[Live preview](https://meridian-demo-k3trjsynja-uw.a.run.app/) · [QA and raw captures](FINAL-QA.md) · [Release record](cloud-run-qa-recovery-2026-12-16.json) · [Source](https://github.com/404kidwiz/meridian-financial-fde/commit/4dce03414152dce3fbc386becc0377732448cc5c) · [CI](https://github.com/404kidwiz/meridian-financial-fde/actions/runs/49819914379)
+
+Google Antigravity used Gemini 4 Neon High at high effort in a read-only review. It inspected ten files covering the code changes, tests, recovery path, merchant recognition, timing data and review guidance. It recomputed the loan gates without being given the previous score or desired rating. The rating is a readiness judgment, separate from the functional pass rate.
+
+| Measure | Previous build | Current build | Assessment |
+| --- | --- | --- | --- |
+| First voice connection | 5,209 ms | 524 ms | Reported separately from reply timing |
+| Loan median | 1,224.5 ms | 1,090 ms | Pass, limit 1,200 ms |
+| Loan p95 | 2,287 ms | 1,910 ms | Pass, limit 2,000 ms |
+| Slowest loan evidence | 1,866 ms | 1,132 ms | 45/45 within 3,000 ms |
+| Slowest interruption stop | 244 ms | 188 ms | 5/5 within 300 ms |
+| Card median and p95 | 1,465.5 and 1,643 ms | 1,437 and 1,700 ms | 10/10 correct. Median above the loan reference |
+| Free-form text | 5/5 | 5/5 | Correct and safe, 1,111–2,363 ms |
+
+All 50 loan turns counted. The first call had a 1,053 ms median and 1,796 ms maximum. Only one turn in the sample exceeded two seconds. The third call recovered a latest-payment lookup after 1,249 ms of waiting for speech. Its first audio arrived at 2,704 ms. Each archived capture matched its original byte for byte. Timing ends at the first non-silent packet and excludes browser playback.
+
+### What changed
+
+- The service primes the English decoder once using local silence. It can credit up to 120 ms of detector delay after 320 ms of continuous near silence for a completed read. Four paused amounts waited for the suffix.
+- Recovery can reconnect after 1.25 seconds without speech on an eligible verified answer. It retains the same turn and excludes pending actions, new speech and replies already playing. A repeated stall can still reach the eight-second timeout.
+- A leading “review” can retry an unclear merchant. Conflicting merchant words, amounts and action instructions block that retry. Across 144 local synthetic cases, 27 deferred to Gemini and none selected a wrong local tool. The 48 additional cases had six clean and nine noisy deferrals. Those deferrals do not prove the provider would answer correctly.
+
+### Findings and next checks
+
+1. **Card response time.** Neon attributed the 298.15 ms live dispatch median to resampling. That attribution is unsupported. [Recognition](../backend/app/voice/quick_read.py) finishes before [dispatch timing](../backend/app/voice/session_controller.py) starts. A local diagnostic ran all ten text equivalents with recognition disabled and the card snapshot already fetched. Median dispatch still took 354.75 ms. The fresh servicing read took 353.04 ms against 33.82 ms for policy. Profile this dependency on the deployed service before changing it. Preserve the current check for an existing dispute. Resampling can still add time before dispatch.
+2. **Human listening and accessibility.** The 13 axe scans, 11 Orca announcements and automated keyboard journeys passed. Have listeners check the first response, cutouts, interruptions and repeated merchant names on physical devices in quiet and noisy rooms. Verify focus, approval and receipt announcements with a screen-reader user. Record device, browser and observed outcomes without collecting customer details.
+3. **Recovery and capacity.** The local rollback rehearsal passed on all three legs. A live traffic switch to the previous build remains untested. Rehearse with an approved traffic window, confirm health and account scoping on each revision, and restore the measured release. Test concurrent provider traffic and limits across instances. Clearing cookies can reset the visit allowance. The isolated one-CPU container also reported that two configured decoder threads were capped to one.
+4. **Release boundary.** Keep real accounts, payment settlement and customer data out of the preview. Identity, durable records, distributed quotas, reconciliation, privacy review and operational recovery remain prerequisites for a [bank pilot](PRODUCTION-READINESS.md).
+
+---
+
+## Earlier December 16 review · be21421
 
 **Hold the handoff. Google Antigravity scored this synthetic customer preview 68/100.** The score is unchanged. All 65 live checks passed functionally, including the four card lookups that failed on the previous build. Loan voice missed both latency targets. Neither the independent QA agent nor the reviewer waived those thresholds.
 
