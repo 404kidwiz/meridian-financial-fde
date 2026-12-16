@@ -1,13 +1,17 @@
 """Install or open the pinned, local English recognizer. Never download during a call."""
 
+import asyncio
 import hashlib
 import logging
+import os
 import shutil
 import tarfile
 import tempfile
+from contextvars import ContextVar
 from functools import lru_cache
 from pathlib import Path
-from threading import Lock
+from threading import Event, Lock
+from time import monotonic
 from urllib.request import urlopen
 
 NAME = "sherpa-onnx-nemo-fast-conformer-ctc-en-24500-int8"
@@ -19,6 +23,22 @@ FILES = {
 }
 DIRECTORY = Path(__file__).resolve().parents[2] / ".voice-model"
 _load_lock = Lock()
+# One budget across the executor queue, lock and any second merchant pass.
+# Leave 100 ms of the 700 ms loan prediction window for inference.
+QUEUE_SECONDS = 0.6
+_prediction: ContextVar[tuple[Event, float] | None] = ContextVar("prediction", default=None)
+
+
+async def predict(recognize, pcm: bytes) -> str:
+    # Cancelling to_thread cannot stop its worker. Propagate a per-prediction
+    # flag through the card wrapper so stale work never starts a queued decode.
+    cancelled = Event()
+    token = _prediction.set((cancelled, monotonic() + QUEUE_SECONDS))
+    try:
+        return await asyncio.to_thread(recognize, pcm)
+    finally:
+        cancelled.set()
+        _prediction.reset(token)
 
 
 def valid(file: Path, expected: str) -> bool:
@@ -63,16 +83,21 @@ def _load():
     import sherpa_onnx
 
     model = sherpa_onnx.OfflineRecognizer.from_nemo_ctc(
-        model=str(DIRECTORY / "model.int8.onnx"), tokens=str(DIRECTORY / "tokens.txt"), num_threads=2
+        model=str(DIRECTORY / "model.int8.onnx"),
+        tokens=str(DIRECTORY / "tokens.txt"),
+        # The Cloud Run preview has one vCPU, even if host CPUs are visible.
+        num_threads=1 if os.getenv("K_SERVICE") else 2,
     )
     busy = Lock()
 
     def recognize(pcm: bytes) -> str:
-        # Queue brief overlaps on the worker thread inside the 280 ms speech
-        # boundary window. A longer backlog defers to native Live as before.
-        if not busy.acquire(timeout=0.24):
+        prediction = _prediction.get()
+        remaining = prediction[1] - monotonic() if prediction else QUEUE_SECONDS
+        if remaining <= 0 or not busy.acquire(timeout=remaining):
             return ""
         try:
+            if prediction and (prediction[0].is_set() or monotonic() >= prediction[1]):
+                return ""
             stream = model.create_stream()
             samples = [sample / 32768 for sample in memoryview(pcm).cast("h")]
             stream.accept_waveform(16000, samples)

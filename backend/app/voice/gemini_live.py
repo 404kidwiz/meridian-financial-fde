@@ -142,7 +142,7 @@ class GeminiLive:
 
     async def predict(self, pcm: bytes):
         try:
-            return await asyncio.to_thread(self.recognize, pcm)
+            return await read_model.predict(self.recognize, pcm)
         except Exception:
             return ""
 

@@ -6,6 +6,10 @@ See the [December 16 release checks](FINAL-QA.md) for current test counts and li
 
 On macOS with the local voice model installed and a server key in the project environment, run `cd backend && uv run --frozen python ../scripts/voice_disconnect_smoke.py --live`. This opt-in smoke test uses two billable Gemini Live connections, an ephemeral loopback server, temporary synthetic data and a synthesized question. It closes the actual provider stream after sending the verified result. It requires a fresh stream, a matching generation, disconnect telemetry and a completed answer. It leaves the shared preview alone.
 
+For an interruption after playback starts, run `cd backend && uv run --frozen python ../scripts/voice_network_smoke.py --live` under the same conditions. This billable test relays encrypted Gemini traffic through a disposable local socket. It drops the connection after the first non-silent packet, checks the flush and reconnect, watches for replay for one second and verifies a new comparison. A provider shutdown advisory is a separate event.
+
+The Playwright speaker loopback test feeds a delayed copy of the welcome clip and a test reply back to a synthetic microphone. It requires silent outgoing packets during playback and a positive caller signal afterward. Check actual room echo separately with speakers and headphones.
+
 **Historical checkpoint date** · December 14, 2026
 
 **Scope:** Keyless local and Docker demo, including browser usability, action safety, failure recovery, authentication, and PII handling.
