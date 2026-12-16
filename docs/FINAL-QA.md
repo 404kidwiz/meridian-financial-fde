@@ -1,6 +1,134 @@
 # Meridian release checks · December 15, 2026
 
-**Use the [guided walkthrough](PANEL.md) as the dependable interview route.** Live voice can demonstrate a follow-up on the same account. It still misses the 1.2-second audio goal. The browser checks below used synthetic speech and no room microphone.
+**[Cloud Run](https://meridian-demo-k3trjsynja-uw.a.run.app/) is serving `meridian-demo-voice-38ac39ac5e38` at 100% of traffic. Both first-audio targets passed.** QA verified 50 of 50 synthetic voice turns, all 45 evidence cards and all five interruptions.
+
+## December 15 · Current public release
+
+[Deployment and QA evidence](cloud-run-refresh-qa-2026-12-15.json) · [All 50 current trials](voice-cloud-run-refresh-2026-12-15.jsonl) · [Reproduction instructions](DEPLOY_GCP.md#checking-the-public-release)
+
+Each column below contains a separate five-call public test. All three used the same ten questions per call. The scores include every turn.
+
+| Measure | [First public run](voice-cloud-run-2026-12-15.jsonl) | [Earlier recognition](voice-cloud-run-timing-2026-12-15.jsonl) | Current release | Target | Current result |
+| --- | ---: | ---: | ---: | ---: | --- |
+| Verified turns with speech | 50/50 | 50/50 | 50/50 | 50/50 | Pass |
+| Median first audio | 1,637 ms | 1,326 ms | 1,088 ms | ≤1,200 ms | Pass |
+| p95 first audio | 4,383 ms | 2,392 ms | 1,613 ms | ≤2,000 ms | Pass |
+| Slowest evidence card | 2,942 ms | 1,645 ms | 1,140 ms | ≤3,000 ms | Pass |
+| Slowest interruption signal | 184 ms | 209 ms | 165 ms | ≤300 ms | Pass |
+| Server-recognized turns | 22 | 40 | 45 | — | — |
+
+**Timing.** 37 of 50 replies arrived within 1,200 ms. No reply took longer than two seconds. The slowest took 1,669 ms. No reconnects occurred in this run. The first connection took 5,554 ms to set up. The remaining four took 476 ms to 536 ms.
+
+**Opening question.** When a caller speaks immediately, the decoder fills the missing lead-in with silence. The [parser](../backend/app/domains/guided.py) can also recognize a past increase question without an introductory “why.” Native fallback receives only the original frames. Server recognition handled 5/5 opening questions, previously 0/5. Median first audio for this question changed from 2,392 ms to 1,116 ms. The sample measures the two changes together.
+
+**Long comparisons.** If an immutable lookup would be older than 2.5 seconds by the end of the pause, the [voice gateway](../backend/app/platform_core/voice_reads.py) starts its replacement while recognizing speech. Account, session and generation checks still apply. Policies and actions always use fresh data. Median first audio changed from 1,495 ms to 1,171 ms on the initial comparison and from 1,499 ms to 1,046 ms on the shorter-term question. Provider and network conditions can vary between runs.
+
+**Independent QA.** The QA agent ran the public test in 10 minutes 39 seconds and independently graded the original capture. The saved file matches it byte for byte. All 15 projection turns passed amount or follow-up, strategy and savings checks. All five currency questions requested US dollars. No grounding warnings occurred. Cloud Run logged five interruptions, no recognition timeouts and no server errors during the check. The run used real Gemini speech and synthetic input over the public WebSocket. Each interruption replaced a payment-history reply as audio started.
+
+**Clock and limits.** The client timed the end of input to the first non-silent response packet. The median uses positions 25 and 26 and p95 uses position 48 after sorting all 50 measurements. Setup, browser buffering and device playback are outside that clock. The checks validate structured results and audio activity. They cannot certify every spoken word, human accents, physical microphone performance or simultaneous calls.
+
+**Release verification.** Cloud Build’s 91 files matched the tested snapshot. The new image passed health, frontend asset, account and operator-denial checks at zero traffic and again at the public URL. The same revision served all traffic before and after the sample. The service retained one CPU, 1 GiB of memory, preview limits, runtime identity and secret configuration. The previous revision `meridian-demo-voice-30938d24ce29` was ready for rollback at promotion.
+
+**Local checks.** The backend passed 405 tests including Chrome and the frontend passed 110 tests. All 23 browser tests passed on both development and packaged builds. Both builds passed four smoke flows. All 14 speech-boundary fixtures passed. With the real recognizer, each of four pauses from 320 to 400 ms inside an amount yielded one correct calculation after the caller finished. On the one-CPU emulated AMD64 container all ten standalone fixtures selected the expected read. No paid provider was used for the offline replays.
+
+## December 15 · Earlier recognition on Cloud Run
+
+[Deployment and QA evidence](cloud-run-timing-qa-2026-12-15.json) · [All 50 trials](voice-cloud-run-timing-2026-12-15.jsonl)
+
+On revision `meridian-demo-voice-30938d24ce29` the gateway began recognition after 40 ms of quiet and allowed up to 420 ms after the full 320 ms speech boundary. It added silence to the decoder’s copy of the input. Native fallback kept the original audio. The one-CPU, 1 GiB configuration stayed the same.
+
+The QA agent completed and independently graded all 50 questions in 10 minutes 39 seconds. The median fell from 1,637 to 1,326 ms and p95 from 4,383 to 2,392 ms. Both missed their targets. Server recognition handled 40 turns, up from 22. All five interruptions and five opening questions used native Gemini. Four opening replies took longer than two seconds. The maximum card delay was 1,645 ms and the longest interruption signal took 209 ms. All expected values, generation checks and currency clarifications passed. No reconnects or grounding warnings occurred.
+
+The first connection took 6,212 ms and the median setup took 530 ms. The service logged no recognition timeouts. The records cannot pin down the exact reason for each native fallback. The backend passed 392 tests, the frontend passed 110, and both browser suites passed all 23 tests.
+
+## December 15 · First Cloud Run sample
+
+[Deployment and QA evidence](cloud-run-qa-2026-12-15.json) · [All 50 hosted trials](voice-cloud-run-2026-12-15.jsonl) · [Reproduction instructions](DEPLOY_GCP.md#checking-the-public-release)
+
+| Measure | Local gateway | Cloud Run | Target | Hosted result |
+| --- | ---: | ---: | ---: | --- |
+| Verified turns with non-silent speech | 50/50 | 50/50 | 50/50 | Pass |
+| Median first audio | 1,015 ms | 1,637 ms | ≤1,200 ms | Miss |
+| p95 first audio | 1,311 ms | 4,383 ms | ≤2,000 ms | Miss |
+| Slowest of 45 evidence cards | 750 ms | 2,942 ms | ≤3,000 ms | Pass |
+| Slowest of five interruption signals | 49 ms | 184 ms | ≤300 ms | Pass |
+
+**Sample.** Five consecutive calls used the public HTTPS and WebSocket endpoints with ten synthetic questions per call. The clock ran from the end of input to the first non-silent PCM at the client. Connection setup, browser buffering and physical playback are separate. The hosted test interrupted the first audio of a real payment-history answer. The local test interrupted a deliberately delayed lookup. Public fault injection stayed disabled. The p95 is observation 48 of 50, with no outliers discarded.
+
+**Timing.** 19/50 replies arrived within 1,200 ms and 24 took longer than two seconds. The slowest took 5,778 ms. The clock kept running through both reconnects. The first call took 4,916 ms to connect. The remaining four took 522 ms to 669 ms.
+
+**Independent verification.** The QA agent matched the saved file to the original capture byte for byte and recomputed both latency statistics from all 50 turns in order. All 45 cards, five interruptions and five currency clarifications passed. No grounding warnings appeared. The two recovered comparisons took 5,512 ms and 5,778 ms. The checks establish that the expected data arrived with non-silent audio. They do not verify every spoken word. The [deployment record](cloud-run-qa-2026-12-15.json) ties this run to the public revision. The individual trial rows do not contain a revision ID.
+
+| Hosted input route | Replies | Median first audio | p95 | Over two seconds |
+| --- | ---: | ---: | ---: | ---: |
+| Server recognition and Gemini speech | 22 | 1,098 ms | 1,236 ms | 0 |
+| Native Gemini input | 28 | 3,382 ms | 5,512 ms | 24 |
+
+**Investigation.** On this revision the server started recognition 160 ms before the normal endpoint and allowed another 80 ms. On one emulated AMD64 CPU with 1 GiB of memory, the recognizer identified all ten standalone questions correctly. Eight results arrived too late to use, including a 449 ms comparison. This reproduces a reason longer questions can fall back. The hosted records identify the selected route but cannot show exactly why each native turn took that path. Speaking over a reply also uses native Gemini input.
+
+**Smoke checks.** The QA agent verified servicing-only permissions, loan and card snapshots, account switching and isolation, currency correction, text responses and WebSocket access controls. A generic card question correctly asked which charge to review. Selecting the $489 charge first let the subsequent question return that exact card. Browser checks covered the guided $2,000 comparison, both savings figures, the charge and a second borrower’s early-payoff terms. No tickets or approvals were created. The check used synthetic inputs and did not test a physical microphone or listening quality.
+
+**Release.** All 91 files in the source archive used by Cloud Build matched the tested snapshot byte for byte. The new image passed health, asset, account and permission checks before receiving public traffic. Both hosted bundles matched the tested local output. This revision replaced `meridian-demo-r0c4be41`. The release retained the original runtime identity, secrets, public limits, one CPU and 1 GiB of memory. The backend suite passed 389 tests after adding public driver coverage.
+
+## December 15 · Local gateway retest
+
+[Five consecutive calls](voice-gemini-latency.jsonl) ran the same ten synthetic hands-free loan questions on one candidate. Each call included a replacement question during a slow lookup. The client timed the last input frame to the first non-silent answer packet. The clock includes speech detection and recognition. No trials, outliers or setup failures were dropped. The p95 is the 48th of 50 sorted observations.
+
+| Check | Earlier run | New run | Target |
+| --- | ---: | ---: | ---: |
+| Verified turns with speech | 50/50 | 50/50 | 50/50 |
+| Median first audio | 1,624 ms | 1,015 ms | ≤1,200 ms |
+| p95 first audio | 2,380 ms | 1,311 ms | ≤2,000 ms |
+| Slowest of 45 evidence cards | 1,297 ms | 750 ms | ≤3,000 ms |
+| Slowest of 5 interruption signals | 45 ms | 49 ms | ≤300 ms |
+
+**What changed.** Previously the gateway waited a median of 545 ms for Gemini to select a tool after the end of speech. The server can now recognize a short loan question during the existing silence window, choose an allowed read and run the same verified calculation. Gemini Live generates fresh speech on the open connection. All 50 questions used this [verified read path](ARCHITECTURE.md). No turn needed a reconnect. Of the 50 replies, 42 arrived within 1,200 ms. The longest took 1,330 ms.
+
+**Connection and playback.** The first connection took 1,201 ms to set up. The next four took 327–363 ms. Of 45 turns with packet gap measurements, one reported a 21.13 ms upstream gap. That measure alone cannot establish whether a listener heard a break.
+
+**Scope.** These measurements cover a synthetic English voice and sequential calls through the local gateway. They exclude call setup, browser buffering, physical speakers, microphone echo and the Cloud Run network. They do not establish performance for human accents, native Gemini microphone input or overlapping calls. On unclear or unsupported input, the gateway can send buffered audio to Gemini, adding delay. Check the amount on screen before approval. The tests verify card values, audio activity and grounding warnings. They cannot certify every spoken word.
+
+**Independent QA passed.** The QA agent compared the saved file with the original run, recomputed the two percentiles and verified all 50 turns in order. It found no missing turns, early audio or grounding warnings. The file records pass/fail checks for the projected amounts and savings, without storing the raw card payloads. The agent also passed 194 focused tests in isolation, checked the ten standard utterances with the installed recognizer and confirmed byte-for-byte microphone fallback on action, negation and incomplete-amount examples. An interrupted lookup produced one replacement card and no stale speech request. This coverage overlaps the full suite.
+
+**Local checks.** All 386 backend tests including Chrome and 110 frontend tests passed. Both development and container builds passed all 23 browser tests. The 14 offline speech fixtures included pauses of 320–400 ms. Ruff, Prettier and the production build passed. Vite flagged a 514.53 kB JavaScript bundle. [Guided servicing](servicing-gemini-latency.json) passed 260/260 requests, four fault scenarios and three action checks. The previous [20/20 OpenRouter check](servicing-release-qa.json) was separate.
+
+**Packaging.** The development API, ARM64 package and emulated AMD64 preview each passed four smoke flows. The preview denied operator access on five endpoints and the browser showed $404.40 saved on the $2,000 comparison. Both images ran unprivileged and included the verified model. In an isolated one-CPU, 1 GiB detector replay without a network, the server selected local reads for 9/10 ARM64 fixtures and 3/10 emulated AMD64 fixtures. The remaining inputs went to the native adapter. Emulation cannot predict the hosted CPU’s latency.
+
+Recheck the saved measurements offline with `cd backend && uv run --frozen python ../scripts/voice_trials.py --report ../docs/voice-gemini-latency.jsonl`.
+
+## December 15 · Earlier voice baseline
+
+The [five synthetic Gemini calls](voice-release-qa.jsonl) used the local gateway. Calls 1–3 ran before the final fix for audio packets shorter than 1 ms. Calls 4–5 ran after it. The combined sample includes every turn. It cannot establish a 50-turn result for the final build alone.
+
+| Check | All five calls | Final two calls | Target |
+| --- | ---: | ---: | ---: |
+| Verified answers with audio | 50/50 | 20/20 | Every turn |
+| First non-silent packet, median | 1,624 ms | 1,633 ms | ≤1,200 ms |
+| First non-silent packet, p95 | 2,380 ms | 2,222 ms | ≤2,000 ms |
+| Slowest evidence card | 1,297 ms (45 cards) | 1,249 ms (18 cards) | ≤3,000 ms |
+| Slowest interruption signal | 45 ms (5 interruptions) | 45 ms (2 interruptions) | ≤300 ms |
+
+**Timing and recovery.** Zero of 50 turns reached the first-audio goal of 1,200 ms. Of the 50 answers, 48 arrived without a fresh connection. Two verified reads recovered before speech began, taking 4,058 and 4,583 ms. The driver now recognizes a single recovery only when the verified card, reconnect and resumed speech belong to the same generation. It keeps the original latency clock. The offline command `cd backend && uv run --frozen python ../scripts/voice_trials.py --report ../docs/voice-release-qa.jsonl` exits 1 because the median and nearest-rank p95 exceed the thresholds.
+
+The clock starts when synthetic input ends and stops at the first non-silent packet. It excludes browser buffering, device output and room acoustics. The 48 turns with speech-boundary timing took a median of about 404 ms to send that boundary and 1,210 ms from there to the first audio. A shorter browser buffer cannot fix this delay. No upstream starvation was recorded in the 45 turns reporting that metric. These checks verify the returned evidence, generation and audio signal. They cannot confirm every spoken word or physical echo cancellation.
+
+**Voice fixes.** The gateway ignores near-silence and isolated clicks before speech so they cannot disable stall recovery. It retains quiet frames once speech starts. The browser buffers delayed packets and keeps the mic closed during the 300 ms speaker guard after **Stop**, including late acknowledgements. A Chrome test replayed the 294, 86 and 435 ms packet gaps and measured the rendered Web Audio signal. The 1.342-second fixture played with no internal gap of 30 ms or longer. All ten offline speech fixtures and four mid-amount pauses of 320–400 ms produced one speech boundary each.
+
+**Local and packaged checks.** All 346 backend tests (including Chrome), 110 frontend tests and 23 browser tests passed. The browser suite passed on both the development server and the packaged application. Ruff, Prettier, TypeScript and the production build passed. Vite flagged the 514.53 kB minified JavaScript bundle (214.96 kB compressed). The ARM64 and AMD64 containers ran without provider keys as the unprivileged service user. Each passed four smoke flows. The AMD64 preview denied operator scope and all five operator endpoints returned HTTP 403. The guided $2,000 comparison showed $404.40 in savings with no operator controls.
+
+**Independent QA.** A separate reviewer accepted the credential-free build after reproducing the single-sample issue and checking the fix. The final isolated subset passed 164 tests. A 38-test subset passed three consecutive runs. The reviewer also verified 53 frontend tests and four delayed playback and Stop replays. These overlap the full suite counts.
+
+**[Text and load checks](servicing-release-qa.json).** All 20 live OpenRouter requests returned the expected cards in Live mode. Median completion took 1,549.2 ms (range 1,013.0–2,808.4 ms). The separate Guided benchmark passed 260/260 turns, four fault scenarios and three action checks. At 50 concurrent sessions, p95 was 963.14 ms and p99 was 997.61 ms.
+
+## December 15 · Playback under packet delays
+
+The in-app browser recorded two audible breaks during a $2,000 comparison. The recording contained three digital gaps of 294, 86 and 435 ms. The transcript appeared complete. We could not identify the source of the original delays from that trace. A separate hosted call measured 5,708 ms between returning verified tool data and receiving speech.
+
+**Controlled replay.** A local test gateway split a new live Gemini answer at the same audio offsets and delayed the packets. With synthetic microphone input in the in-app browser, the opening buffer took 982 ms to fill under these conditions. The browser scheduled the first chunk 2,597 ms after input ended. All 18 scheduled chunks joined continuously. The reply was audible in English. A separate check of the browser’s rendered output found no runs of digital silence over 30 ms inside the answer. Neither test measures room acoustics. A separate test delayed the original provider by 5.7 seconds after the tool result. The fresh connection delivered the verified $2,000 projection after 4.20 seconds from end of input. The next question on the same call worked. Both tests deliberately introduced delays.
+
+**[Ten questions with live Gemini](voice-playback.jsonl).** All ten functional checks passed through the local server. First non-silent PCM reached the client at a median of 1,630.0 ms and nearest-rank p95 of 2,471 ms. The slowest of nine cards took 1,229 ms. The interruption signal took 43 ms. This measures packet arrival before browser buffering and hardware output. The sample is too small to establish a sustained latency improvement. The 1,200 ms goal remains open.
+
+**Checks.** 329 backend tests, 108 frontend tests, 22 browser tests and four keyless smoke checks passed.
 
 ## December 15 · English welcome and speaker playback
 

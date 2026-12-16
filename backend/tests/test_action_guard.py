@@ -190,6 +190,8 @@ async def test_expiry_decline_and_attempts_survive_reissue(approval, monkeypatch
         wrong = await client.post(f"{url}/verify", json=_verification(body, inbox, wrong=True))
         assert wrong.json()["attempts_remaining"] == left
     assert wrong.status_code == 410 and wrong.json()["reason"] == "locked"
+    assert 179 <= wrong.json()["retry_after_seconds"] <= 180
+    assert (await client.get(url)).json()["retry_after_seconds"] == wrong.json()["retry_after_seconds"]
     url, body = await _prepare(session, 200_000)
     assert (await _confirm(client, url, body)).status_code == 410
     assert not await db.audits(session.tenant_id, session.customer_id)
@@ -358,3 +360,47 @@ async def test_charge_identity_and_agent_fallback(approval):
     result = (await _confirm(client, url, body)).json()
     assert result["state"] == "requested"
     assert "currency" not in result and "amount_cents" not in result
+
+
+async def test_preview_receipts_are_private_across_visits_but_survive_product_switch(
+    client, monkeypatch
+):
+    from app.config import settings
+
+    monkeypatch.setattr(settings, "allow_operator", False)
+    monkeypatch.setattr(settings, "preview_limits", True)
+
+    async def visit(previous=None, workflow="personal_loans"):
+        response = await client.post(
+            "/api/auth/session",
+            headers=_headers(previous) if previous else {},
+            json={"workflow_id": workflow, "operator": True},
+        )
+        assert response.status_code == 200 and not response.json()["operator"]
+        return sessions[response.json()["session_id"]]
+
+    async def requests(session):
+        snapshot = await client.get(
+            "/api/account/snapshot?workflow_id=personal_loans", headers=_headers(session)
+        )
+        return snapshot.json()["servicing"]["requests"]
+
+    owner, visitor = await visit(), await visit()
+    assert owner.tenant_id != visitor.tenant_id
+    url, body = await _prepare(owner)
+    receipt = await client.post(
+        url + "/confirm", headers=_headers(owner), json={**body, "approved": True}
+    )
+    assert receipt.json()["state"] == "requested"
+    assert not await requests(visitor)
+    assert (await client.get(url, headers=_headers(visitor))).status_code == 404
+    for _ in range(3):
+        guard._attempts(owner, failed=True)
+    cards = await visit(owner, "credit_cards")
+    returned = await visit(cards)
+    assert returned.tenant_id == owner.tenant_id
+    assert guard._attempts(returned) == 0
+    assert guard._attempts(visitor) == 3
+    assert [row["ticket_id"] for row in await requests(returned)] == [receipt.json()["ticket_id"]]
+    assert (await client.get(url, headers=_headers(returned))).status_code == 200
+    guard.reset_limits(returned)

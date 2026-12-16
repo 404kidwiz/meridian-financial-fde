@@ -109,7 +109,7 @@ async def test_voice_transcripts_hide_private_fragments_and_preserve_amounts():
                         "text": "Check synthetic@example.invalid with code 654321 for $2,000.",
                     },
                     "model_turn": {
-                        "parts": [{"inline_data": {"data": b"ab", "mime_type": "audio/pcm"}}]
+                        "parts": [{"inline_data": {"data": b"ab" * 240, "mime_type": "audio/pcm"}}]
                     },
                     "turn_complete": True,
                 }

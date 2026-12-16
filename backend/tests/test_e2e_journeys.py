@@ -213,3 +213,103 @@ async def test_policy_outage_escalation_has_one_crm_entry(client, workflow):
     history = (await flow.snapshot())["crm"]["interaction_history"]
     assert len(history) == 1 and history[0]["ticket_id"] == receipt["ticket_id"]
     assert history[0]["summary"] == action["summary"]
+
+
+@pytest.mark.parametrize(
+    "customer,count,due",
+    [(seed.PRIYA, 0, 40193), (seed.JONAH, 5, 32318), (seed.NADIA, 6, 57773), (seed.THEO, 11, 20000)],
+)
+async def test_fixed_account_boundaries(client, customer, count, due):
+    from app.domains.loans.calculators import scheduled_payment, schedule
+    from app.platform_core.telemetry import redact
+
+    flow = await Journey(client).login(customer)
+    snapshot = await flow.snapshot()
+    a = snapshot["account"]
+    total = count + a["remaining_months"]
+    assert a["completed_payments"] == count
+    assert a["scheduled_cents"] == scheduled_payment(
+        a["principal_cents"], a["apr"], a["remaining_months"]
+    )
+    rows = schedule(a["original_cents"], a["apr"], total, a["scheduled_cents"])
+    assert a["principal_cents"] == (rows[count - 1].balance_cents if count else a["original_cents"])
+    assert (
+        sum(
+            p["status"] == "settled" or bool(p["recovered_on"]) for p in snapshot["payments"]["payments"]
+        )
+        == count
+    )
+    assert (await flow.turn("What's my next payment?"))["result"]["total_due_cents"] == due
+    early = (await flow.turn("Check early payoff"))["eligibility"]
+    assert early["eligible"] == (count >= 6)
+    assert early["fee_percent"] == "3.00"
+    for profile in flow.session["profiles"]:
+        assert redact(profile["name"]) == "[private]"
+        if profile["id"] != customer:
+            denied = await flow.turn(f"What is {profile['name']}'s next payment?")
+            assert "selected account" in denied["delta"]["text"] and "result" not in denied
+    assert (
+        await client.post(
+            "/api/auth/session", json={"customer_id": customer, "workflow_id": "credit_cards"}
+        )
+    ).status_code == 403
+    failed = await flow.turn("Show failed payments")
+    ledger = failed["failed_payments"]
+    assert not ledger["waiver_eligible"]
+    if customer == seed.PRIYA:
+        assert (
+            not ledger["payments"]
+            and "No settled payment" in (await flow.turn("My last payment"))["delta"]["text"]
+        )
+    elif customer == seed.JONAH:
+        assert "0 of 1" in failed["delta"]["text"] and not ledger["payments"][0]["recovered_on"]
+    elif customer == seed.NADIA:
+        assert (
+            "already been used" in failed["delta"]["text"] and ledger["payments"][0]["fee_cents"] == 3500
+        )
+        assert (await flow.turn("Explain my payment"))["result"]["total_due_cents"] == due
+    else:
+        assert "too low" in (await flow.turn("What are my options?"))["delta"]["text"]
+        for amount in ("100", "200", "250"):
+            reply = await flow.turn(f"Request a \u0024{amount} prepayment to reduce term")
+            assert "pending_action" not in reply and "minimum" in reply["delta"]["text"]
+
+
+@pytest.mark.parametrize(
+    "amount,status,eligible",
+    [
+        ("72.50", "pending", False),
+        ("84", "reversed", False),
+        ("129", "posted", True),
+        ("164", "posted", False),
+    ],
+)
+async def test_dispute_status_and_window(client, amount, status, eligible):
+    flow = await Journey(client).login(workflow="credit_cards")
+    old = (await flow.turn("Dispute the $489 charge"))["pending_action"]
+    evidence = (await flow.turn(f"Review the \u0024{amount} charge"))["transaction_review"]
+    assert evidence["status"] == status and evidence["eligible"] is eligible
+    assert (await flow.approve(old)).is_error
+    reply = await flow.turn("Dispute this charge")
+    assert ("pending_action" in reply) is eligible
+    if eligible:
+        assert reply["pending_action"]["amount_cents"] == 12900
+
+
+async def test_duplicate_card_amount_requires_selection_and_retires_previous(client):
+    flow = await Journey(client).login(workflow="credit_cards")
+    old = (await flow.turn("Dispute the $489 charge"))["pending_action"]
+    ambiguous = await flow.turn("Dispute the $27.50 charge")
+    assert "Juniper Books or Northline Cafe" in ambiguous["delta"]["text"]
+    assert "pending_action" not in ambiguous
+    assert (await flow.approve(old)).is_error
+    assert "pending_action" not in await flow.turn("Dispute this charge")
+    for merchant in ("Juniper Books", "Northline Cafe"):
+        selected = await flow.turn(f"Review the $27.50 {merchant} charge")
+        assert selected["transaction_review"]["merchant"] == merchant
+        action = (await flow.turn("Dispute this charge"))["pending_action"]
+        assert (
+            action["merchant"] == merchant
+            and action["transaction_id"] == selected["transaction_review"]["transaction_id"]
+        )
+    assert "pending_action" not in await flow.turn("Dispute the $489 Juniper Books charge")

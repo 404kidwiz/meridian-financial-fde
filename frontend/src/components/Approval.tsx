@@ -202,6 +202,18 @@ export function ActionProposalCard({
     },
     [],
   );
+  const [remaining, setRemaining] = useState(0);
+  useEffect(() => {
+    if (!a.retry_after_seconds || a.reason !== "locked") return;
+    const until = Date.now() + a.retry_after_seconds * 1000;
+    setRemaining(a.retry_after_seconds);
+    const timer = window.setInterval(() => {
+      const seconds = Math.max(0, Math.ceil((until - Date.now()) / 1000));
+      setRemaining(seconds);
+      if (!seconds) window.clearInterval(timer);
+    }, 1000);
+    return () => window.clearInterval(timer);
+  }, [a.retry_after_seconds, a.reason]);
   const otp = a.state === "awaiting_otp";
   const close = () => {
     open(false);
@@ -329,16 +341,26 @@ export function ActionProposalCard({
   if (a.state in inactive)
     return (
       <Card>
-        <h3>{inactive[a.state as keyof typeof inactive]}</h3>
+        <h3>
+          {a.reason === "locked"
+            ? "Verification paused"
+            : inactive[a.state as keyof typeof inactive]}
+        </h3>
         {a.reason && (
           <p>
             {a.reason === "locked"
-              ? "Verification locked after too many attempts."
+              ? remaining > 0
+                ? "Three incorrect codes. Start again in " +
+                  Math.floor(remaining / 60) +
+                  "m " +
+                  (remaining % 60) +
+                  "s. No request was submitted."
+                : "You can now start again and request a new code."
               : a.reason.replaceAll("_", " ")}
           </p>
         )}
         {["expired", "failed"].includes(a.state) && (
-          <Chip onClick={restart}>
+          <Chip disabled={remaining > 0} onClick={restart}>
             {a.state === "expired" ? "Start again" : "Try again"}
           </Chip>
         )}

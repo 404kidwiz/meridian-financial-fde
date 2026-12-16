@@ -33,13 +33,14 @@ The workspace implements the December 14 design. The nine-state [offline tour](m
   3. Every financial answer can be checked on screen in one click.
   4. Slow, failed and interrupted operations are visible and recoverable. They are never silent.
   5. The operator can show latency, failures and the live policy change without leaving the page.
-- **Non-goals:** Login and onboarding screens, multi-page navigation, settings pages, historical dashboards, layouts below 1024px, and a dark theme.
+- **Non-goals:** Login and onboarding screens, multi-page navigation, settings pages, historical dashboards and a dark theme.
 - **Success signals:** No reviewer asks "where did that number come from?" Barge-in looks instant. Approval never feels ambiguous. **Reset demo** returns the page to a clean state after inline confirmation.
 
 ## Personas and jobs
 - **Primary personas:**
   - **Marcus Vance**: variable-rate loan holder with a credit card. Default demo persona.
   - **Elena Rostova**: fixed-rate borrower who is inside the seasoning period. Shows a policy restriction.
+  - **Priya Shah, Jonah Reed, Nadia Ortiz and Theo Park** cover first billing, an unresolved return, an exhausted waiver and final billing. See the [scenario guide](README.md#try-the-boundary-cases).
   - **Hiring manager**. Follow the default loan journey without credentials or a microphone. See the source of the increase, compare two choices and find the resulting ticket.
   - **Demo operator / evaluator**: Blue Machines engineer driving the demo and opening the engineering drawer.
 - **User jobs:**
@@ -105,7 +106,7 @@ Keep the existing component names. `AccountRail` is the lower account card. `Voi
 
 ### First-time reviewer path
 
-Start on Marcus and Loans with Engineering closed. Keep the four starting questions visible. **Start guided demo** opens the payment comparison in one click. When voice is configured, show it beside **Start call**. Without Gemini, make the guide the primary button and keep voice availability visible. Request microphone access only on an explicit call start.
+Start on Marcus and Loans with Engineering closed. Keep the four starting questions visible. **Compare loan options** opens the payment comparison in one click. When voice is configured, show it beside **Start call**. Without Gemini, make the guide the primary button and keep voice availability visible. Request microphone access only on an explicit call start.
 
 The optional [guide](frontend/src/components/DemoGuide.tsx) uses verified results for each step. **Compare $2,000** retires the $5,000 estimate. **Prepare request** opens the normal review flow. Only a confirmed ticket completes the guide. Partial evidence, cancellation and interruptions pause it. Customers can dismiss it without resetting their account. Never automate a confirmation or enter a demo code on their behalf. Keep **Reset demo** available to authorized operators with inline confirmation.
 
@@ -298,7 +299,7 @@ Server messages from plan P0.2, browser connection events and the explicit contr
 - **Evidence grid.** Divide available width after gaps in proportions 26/30/44 for account, explanation and choice. A single result, receipt or question grid spans the two right columns. Keep footers and sources aligned. Anchor attribution at the lower right.
 - **Short laptop screens.** At 1280 × 720 keep controls legible and let the page scroll vertically to results. Provide keyboard access to the latest evidence and composer in document order. Never obscure an active request behind the operator view.
 - **Drawer.** Dock 400px at the right at 1400px and above, 352px at 1280–1399px. Below 1280px use a dismissible 400px overlay with independent scroll, focus containment and focus return to Engineering. The underlying page remains in place.
-- **1024–1279px.** Reduce gaps, padding and meter bar widths. Wrap labels and controls before truncating values. Keep both strategies side by side without horizontal page scroll. Below 1024px show “Best viewed on a wider screen”.
+- **1024–1279px.** Reduce gaps, padding and meter bar widths. Wrap labels and controls before truncating values. Keep both strategies side by side without horizontal page scroll. Below 1024px put the current result above the account history. At 740px and below, stack the call controls, conversation and questions. Keep the comparison table and verification form within the viewport down to 320px.
 
 - **Touch and hover differences:** Tooltips also open on keyboard focus. **Hold to talk** supports pointer down and up.
 
@@ -308,7 +309,7 @@ Server messages from plan P0.2, browser connection events and the explicit contr
   - Named `StatusLine`s for dependency work, never a page-level spinner.
   - The first useful text or card replaces ordinary pending progress. Retain a deadline warning beside a partial result until retry.
 - **Empty:**
-  - The conversation shows a greeting with the customer's first name and the four journey chips for Marcus or only the seeded early-payoff journey for Elena.
+  - The conversation shows a greeting with the customer's first name and the four journey chips for Marcus or four account-specific loan shortcuts for customers without cards.
   - The request list in the account card says "No open requests".
 - **Error:**
   - Inline in the turn: what failed, what was still verified, and two buttons, **Retry** and **Ask for an agent**. **Ask for an agent** sends a turn that proposes `escalate_to_agent`.

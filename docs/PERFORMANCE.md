@@ -1,5 +1,9 @@
 # Guided servicing performance
 
+**December 15, 2026 · Gemini latency changes.** The [new Guided run](servicing-gemini-latency.json) passed all 260 requests across 1, 10 and 50 sessions. At 50 sessions, completion took 493.88 ms at p50, 978.62 ms at p95 and 1,021.35 ms at p99. All four fault checks passed. Each of three approval and recovery cases produced one ticket and one audit event. This benchmark uses local text and simulated services. See [voice QA](FINAL-QA.md) for live Gemini latency.
+
+**December 15, 2026 · local voice candidate.** [Guided load and fault checks](servicing-release-qa.json) completed 260/260 turns at 1, 10 and 50 concurrent sessions. At 50 sessions the 200 turns took 454.84 ms at p50, 963.14 ms at p95 and 997.61 ms at p99. All four fault and recovery scenarios passed. Parallel approvals, verification and receipt recovery each produced one ticket and one audit event. The same file includes the separate 20-request live text check. See [release QA](FINAL-QA.md) for the live voice measurements.
+
 **December 15, 2026 · application `8b2fc32`.** The local Guided rerun completed 260/260 text turns with no errors across 1, 10 and 50 sessions. In the 50-session run (200 turns), total p50 / p95 / p99 was 470.27 / 968.34 / 1,008.28 ms. First event p95 was 967.74 ms. Slow and unavailable payment services, recovery, concurrent approval, verification and lost receipts all passed. This uses simulated upstreams. See [final QA](FINAL-QA.md) for separate speech measurements.
 
 **Call repair verification, Dec 14, 2026.** [The local Guided rerun](benchmark-call-audit.json) passed 260 of 260 turns. At 50 concurrent sessions the 200 turns completed in 946.80 ms at p95 and 997.90 ms at p99. No database locks or server errors occurred. The fault scenarios, duplicate approvals, OTP and lost-receipt checks passed. This benchmark exercises local text and simulated backends. For Gemini speech, see [live acceptance](LIVE.md).

@@ -3,6 +3,7 @@
 Run 'make dev' with GEMINI_API_KEY configured. From backend on macOS, run
 'uv run python ../scripts/voice_trials.py --live --count 10' with say and ffmpeg
 installed. Use --dry-run to check synthesis without a server or provider.
+--hosted sends synthetic speech to the public Meridian preview and may incur charges.
 No microphone, playback, approvals, stored audio, transcripts or credentials.
 Times measure synthetic file end to the first non-silent PCM packet, not speaker latency.
 """
@@ -23,7 +24,9 @@ from pathlib import Path
 import httpx
 from websockets.asyncio.client import connect
 
-# Synthetic US servicing prompts only. The sixth trial interrupts a slow lookup.
+PREVIEW = "https://meridian-demo-k3trjsynja-uw.a.run.app"
+
+# Synthetic US servicing prompts only. The sixth trial interrupts a lookup or live reply.
 QUESTIONS = [
     ("explain", "Why did my monthly payment go up?", "payment_change"),
     (
@@ -49,7 +52,16 @@ PROJECTIONS = {
     "shorter": (100000, "reduce_term", 20847, 10327),
 }
 CARD_KINDS = {kind for _, _, kind in QUESTIONS if kind}
-VOICE_TIMINGS = {"endpoint_to_tool", "transcript_wait", "dispatch", "endpoint_to_pcm", "result_to_pcm"}
+VOICE_TIMINGS = {
+    "endpoint_to_tool",
+    "transcript_wait",
+    "dispatch",
+    "endpoint_to_pcm",
+    "result_to_pcm",
+    "result_to_recovery",
+    "discard_wait",
+    "upstream_gap",
+}
 
 
 def usd_check(text: str) -> str:
@@ -121,12 +133,12 @@ async def speak(ws, pcm):
     return time.monotonic()
 
 
-async def trial(ws, name, expected, audio):
+async def trial(ws, name, expected, audio, *, hosted=False):
     async with asyncio.TaskGroup() as tasks:
-        return await collect(ws, name, expected, audio, tasks)
+        return await collect(ws, name, expected, audio, tasks, hosted=hosted)
 
 
-async def collect(ws, name, expected, audio, tasks):
+async def collect(ws, name, expected, audio, tasks, *, hosted=False):
     replacement = None
     replacement_start = None
     switching = name == "interrupt"
@@ -142,16 +154,21 @@ async def collect(ws, name, expected, audio, tasks):
     # Feed real-time silence to the server-side speech detector.
     next_silence = end
     audio_generation = None
+    restoring = None
     retired = -1
     while time.monotonic() < end + 30:
         if replacement is not None and replacement.done():
             end = next_silence = replacement.result()
             replacement = None
-        if replacement is None and time.monotonic() >= next_silence:
+        if restoring is None and replacement is None and time.monotonic() >= next_silence:
             await ws.send(bytes(640))
             next_silence = max(next_silence + 0.02, time.monotonic() - 0.02)
         try:
-            timeout = 0.02 if replacement else max(0.001, next_silence - time.monotonic())
+            timeout = (
+                0.02
+                if replacement or restoring is not None
+                else max(0.001, next_silence - time.monotonic())
+            )
             raw = await asyncio.wait_for(ws.recv(), timeout)
         except TimeoutError:
             continue
@@ -179,6 +196,31 @@ async def collect(ws, name, expected, audio, tasks):
             continue
         event = json.loads(raw)
         kind = event["type"]
+        # Keep the original latency clock and the verified card during the
+        # gateway's single, pre-speech readback. An ordinary reconnect, a
+        # late frame or a different generation still fails the trial.
+        if restoring is not None:
+            marker = event.get("preserve_generation")
+            if kind != "ready" or type(marker) is not int or marker != restoring:
+                return result | {"pass": False, "error": "invalid_readback"}
+            result["recovered"] = True
+            restoring = None
+            next_silence = time.monotonic()
+            continue
+        if kind == "status" and event.get("phase") == "reconnecting":
+            marker = event.get("preserve_generation")
+            if (
+                type(marker) is not int
+                or result.get("recovered")
+                or result["card_generations"] != [marker]
+                or "evidence_ms" not in result
+                or audio_generation is not None
+                or replacement is not None
+                or switching
+            ):
+                return result | {"pass": False, "error": "reconnecting"}
+            restoring = marker
+            continue
         generation = event.get("generation")
         if generation is not None and type(generation) is not int:
             return result | {"pass": False, "error": "invalid_generation"}
@@ -194,8 +236,15 @@ async def collect(ws, name, expected, audio, tasks):
             if audio_generation is not None or type(generation) is not int:
                 return result | {"pass": False, "error": "invalid_audio_start"}
             audio_generation = generation
-        elif switching and kind == "status" and event.get("phase") == "pending":
+        # The shared preview forbids fault injection. Interrupt real playback
+        # instead of waiting for the local slow-payments preset's pending event.
+        if switching and (
+            (hosted and kind == "audio_start")
+            or (not hosted and kind == "status" and event.get("phase") == "pending")
+        ):
             switching = False
+            if hosted:
+                result["interruption_trigger"] = "audio_start"
             result["replacement_sent"] = True
             # Keep receiving during the new question. Waiting for speak() here
             # would count the full question as interruption latency.
@@ -242,6 +291,9 @@ async def collect(ws, name, expected, audio, tasks):
                 if event.get("text_only"):
                     result["usd_check"] = "text_fallback"
             result["grounding_warning"] = event.get("grounding_warning") is not False
+            route = event.get("voice_route")
+            if route in ("verified_read", "native"):
+                result["voice_route"] = route
             result["voice_ms"] = {
                 k: v
                 for k, v in event.get("voice_ms", {}).items()
@@ -255,8 +307,6 @@ async def collect(ws, name, expected, audio, tasks):
             return result
         elif kind in ("pending_action", "error"):
             return result | {"pass": False, "error": kind}
-        elif event.get("phase") == "reconnecting":
-            return result | {"pass": False, "error": "reconnecting"}
     return result | {"pass": False, "error": "timeout"}
 
 
@@ -369,6 +419,8 @@ def report(records):
     return {
         "turns": len(rows),
         "verified": verified,
+        "verified_read_turns": sum(r.get("voice_route") == "verified_read" for r in rows),
+        "recovered_turns": sum(r.get("recovered") is True for r in rows),
         "audio_median_ms": median,
         "audio_p95_ms": p95,
         "audio_within_target": sum(t <= 1200 for t in audio),
@@ -403,18 +455,32 @@ async def run(args):
     if args.dry_run:
         await offline_boundaries(audio)
         return
+    failed = False
     for index in range(args.runs):
         print(json.dumps({"call": index + 1}), flush=True)
-        await conversation(args.port, questions, audio)
+        if not await conversation(args.port, questions, audio, hosted=args.hosted):
+            failed = True
+    if failed:
+        raise SystemExit("Voice checks failed. Inspect the recorded trials before grading.")
 
 
-async def conversation(port, questions, audio):
-    async with httpx.AsyncClient(base_url=f"http://127.0.0.1:{port}", trust_env=False) as client:
+async def conversation(port, questions, audio, *, hosted=False):
+    base = PREVIEW if hosted else f"http://127.0.0.1:{port}"
+    origin = base if hosted else "http://localhost:5173"
+    async with httpx.AsyncClient(base_url=base, trust_env=False, timeout=20) as client:
         login = (
-            (await client.post("/api/auth/session", json={"operator": True})).raise_for_status().json()
+            (
+                await client.post(
+                    "/api/auth/session", json={"operator": not hosted}, headers={"Origin": origin}
+                )
+            )
+            .raise_for_status()
+            .json()
         )
         if login["capabilities"]["voice"] != "Live":
-            raise SystemExit("Voice unavailable on local server. No trials started.")
+            raise SystemExit("Voice unavailable on the selected server. No audio sent.")
+        if hosted and (login["operator"] or login["scopes"] != ["servicing"]):
+            raise SystemExit("Unexpected preview permissions. No audio sent.")
         client.headers["Authorization"] = "Bearer " + login["token"]
 
         async def preset(name):
@@ -422,8 +488,8 @@ async def conversation(port, questions, audio):
 
         start = time.monotonic()
         async with connect(
-            f"ws://127.0.0.1:{port}/ws/voice/{login['session_id']}",
-            origin="http://localhost:5173",
+            f"{base.replace('http', 'ws', 1)}/ws/voice/{login['session_id']}",
+            origin=origin,
             proxy=None,
         ) as ws:
             await ws.send(json.dumps({"type": "authenticate", "token": login["token"]}))
@@ -434,22 +500,20 @@ async def conversation(port, questions, audio):
             for index, (name, _, expected) in enumerate(questions):
                 if index:
                     # Preserve continuous room silence between ordinary questions.
-                    # The interruption still starts immediately on the pending event.
                     await speak(ws, bytes(65 * 640))
-                if name == "interrupt":
+                if name == "interrupt" and not hosted:
                     await preset("slow_payments")
                 try:
-                    result = await asyncio.wait_for(trial(ws, name, expected, audio), 40)
+                    result = await asyncio.wait_for(trial(ws, name, expected, audio, hosted=hosted), 40)
                 finally:
-                    if name == "interrupt":
+                    if name == "interrupt" and not hosted:
                         await preset("normal")
                 print(json.dumps(result), flush=True)
                 passed += int(result["pass"])
                 if "error" in result:
                     break
             await ws.send(json.dumps({"type": "stop"}))
-            if passed != len(questions):
-                raise SystemExit(f"{passed}/{len(questions)} voice trials passed.")
+            return passed == len(questions)
 
 
 if __name__ == "__main__":
@@ -459,6 +523,9 @@ if __name__ == "__main__":
     parser.add_argument("--runs", type=int, choices=range(1, 6), default=1)
     mode = parser.add_mutually_exclusive_group(required=True)
     mode.add_argument("--live", action="store_true")
+    mode.add_argument(
+        "--hosted", action="store_true", help="Paid checks on the public Cloud Run preview"
+    )
     mode.add_argument("--dry-run", action="store_true")
     mode.add_argument("--report", type=Path, help="Grade a five-call JSONL log offline")
     try:

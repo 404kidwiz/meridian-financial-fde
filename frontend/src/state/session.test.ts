@@ -6,6 +6,7 @@ const session: Session = {
   session_id: "s",
   token: "demo",
   customer_id: "person",
+  profiles: [],
   workflow_id: loans,
   customer: { name: "Demo" },
   active_account_id: "loan_1234",

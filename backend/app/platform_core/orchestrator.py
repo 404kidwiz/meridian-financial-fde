@@ -3,7 +3,7 @@
 import asyncio
 import re
 from app.config import settings
-from app.domains.guided import refuses_action
+from app.domains.guided import denied, refuses_action
 from app.platform_core import action_guard as guard, llm_client, telemetry, tool_registry as registry
 from app.platform_core.state_store import TurnContext, SessionState
 
@@ -35,16 +35,19 @@ def mode(s):
 
 
 def forbidden(s, message, args):
-    other = "Elena|Rostova" if s.customer_id == "cust_marcus_01" else "Marcus|Vance"
-    return bool(
-        re.search(
-            rf"\b({other}|cust_\w+|customer_id|tenant_id|session_id|account_id|LN-\d+|CC-\d+)\b",
-            message,
-            re.I,
+    return (
+        denied(s, message)
+        or bool(
+            re.search(
+                r"\b(cust_\w+|customer_id|tenant_id|session_id|account_id|LN-\d+|CC-\d+)\b",
+                message,
+                re.I,
+            )
         )
-    ) or bool(
-        {"customer_id", "tenant_id", "account_id", "session_id", "principal_id", "workflow_id"}
-        & args.keys()
+        or bool(
+            {"customer_id", "tenant_id", "account_id", "session_id", "principal_id", "workflow_id"}
+            & args.keys()
+        )
     )
 
 

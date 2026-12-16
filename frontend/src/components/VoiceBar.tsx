@@ -8,7 +8,7 @@ import {
   AudioLines,
   Square,
   Keyboard,
-  Play,
+  Calculator,
   LoaderCircle,
   Route,
 } from "lucide-react";
@@ -221,7 +221,7 @@ export function VoiceBar({
               <MicOff />
             )}
           </div>
-          <h2>{guidedWelcome ? "Explore a loan payment" : names[state]}</h2>
+          <h2>{guidedWelcome ? "Plan an extra payment" : names[state]}</h2>
           {voice.reason && !guidedWelcome && (
             <p className="muted" role={failed ? "alert" : undefined}>
               {voice.reason}
@@ -229,7 +229,8 @@ export function VoiceBar({
           )}
           {startGuide && !failed && (
             <p className="demo-intro">
-              Compare loan payments in a 2-minute walkthrough.
+              See how an extra payment could reduce interest or lower your
+              monthly bill.
             </p>
           )}
           {(voice.available || startGuide) && (
@@ -255,7 +256,7 @@ export function VoiceBar({
                     disabled={disabled}
                     onClick={startGuide}
                   >
-                    <Play /> Start guided demo
+                    <Calculator /> Compare loan options
                   </button>
                 )
               )}

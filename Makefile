@@ -1,4 +1,4 @@
-.PHONY: setup bench dev install test build benchmark smoke
+.PHONY: setup bench dev install test build benchmark smoke voice-model
 setup: install
 bench: benchmark
 
@@ -6,7 +6,10 @@ install:
 	cd backend && uv sync --frozen
 	cd frontend && pnpm install --frozen-lockfile
 
-dev: install
+voice-model:
+	cd backend && uv run --frozen python -m app.voice.read_model
+
+dev: install voice-model
 	bash scripts/dev.sh
 
 test: install

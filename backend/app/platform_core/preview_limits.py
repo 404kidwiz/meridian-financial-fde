@@ -16,16 +16,20 @@ class HourlyLimit:
         self.limit = limit
         self.starts: deque[float] = deque()
 
-    def allow(self) -> bool:
-        # No await between check and reservation on the single ASGI event loop.
+    def available(self, *, reserve: int = 0) -> bool:
         if not settings.preview_limits:
             return True
         now = monotonic()
         while self.starts and self.starts[0] <= now - 3600:
             self.starts.popleft()
-        if len(self.starts) >= self.limit:
+        return len(self.starts) < self.limit - reserve
+
+    def allow(self, *, reserve: int = 0) -> bool:
+        # Recheck and charge on the single ASGI loop only when starting an attempt.
+        if not self.available(reserve=reserve):
             return False
-        self.starts.append(now)
+        if settings.preview_limits:
+            self.starts.append(monotonic())
         return True
 
 

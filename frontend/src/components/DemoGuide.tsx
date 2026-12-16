@@ -25,6 +25,11 @@ function cue(turn: Turn, action: Action | undefined, operator: boolean) {
         text: "Your ticket is in Service requests. No money moved.",
         done: true,
       };
+    if (action.reason === "locked")
+      return {
+        label: "Guide paused",
+        text: "See the verification instructions below. No request was submitted.",
+      };
     if (pending(action))
       return {
         label: "Step 3 of 3",

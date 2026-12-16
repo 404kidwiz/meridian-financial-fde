@@ -29,6 +29,12 @@ interface Options {
 
 const secureDemoHint = 'Open the secure demo link or localhost in a browser that supports voice.'
 
+// Live normally sends the first ~second of 24 kHz PCM16 in a short burst.
+// Prime by samples, not a fixed sleep. A slow first syllable needs more runway.
+const FAST_START_MS = 360
+const START_MS = 900
+const MAX_PRIME_MS = 980
+
 function startupError(error: unknown) {
   switch (error instanceof DOMException ? error.name : '') {
     case 'NotAllowedError':
@@ -74,6 +80,10 @@ export class VoiceClient {
   private preservedGeneration?: number
   private audio = false
   private audioScheduled = false
+  private opening: ArrayBuffer[] = []
+  private openingBytes = 0
+  private openingSince = 0
+  private openingTimer?: number
   private complete = false
   private level = 0
   private lastLevel = -1
@@ -306,8 +316,44 @@ export class VoiceClient {
   }
 
   private play(pcm: ArrayBuffer) {
-    if (!this.player || !this.audio || !this.ready || this.paused || this.typing) return
-    const received = performance.now()
+    if (!pcm.byteLength || !this.player || !this.audio || !this.ready || this.paused || this.typing)
+      return
+    if (this.audioScheduled) return this.schedule(pcm)
+    if (!this.openingBytes) {
+      this.openingSince = performance.now()
+      this.openingTimer = window.setTimeout(() => this.startOpening(), MAX_PRIME_MS)
+    }
+    this.opening.push(pcm)
+    this.openingBytes += pcm.byteLength
+    // Start sooner when the stream delivers audio at 3x real time.
+    // A single packet cannot establish a delivery rate.
+    const elapsed = performance.now() - this.openingSince
+    const targetMs =
+      this.opening.length < 2 ? START_MS : Math.min(START_MS, Math.max(FAST_START_MS, elapsed * 3))
+    if (this.openingBytes >= targetMs * 48) this.startOpening()
+  }
+
+  private clearOpening() {
+    clearTimeout(this.openingTimer)
+    this.openingTimer = undefined
+    this.opening = []
+    this.openingBytes = 0
+  }
+
+  private startOpening() {
+    if (!this.openingBytes) return
+    const bytes = new Uint8Array(this.openingBytes)
+    let offset = 0
+    for (const packet of this.opening) {
+      bytes.set(new Uint8Array(packet), offset)
+      offset += packet.byteLength
+    }
+    this.clearOpening()
+    this.schedule(bytes.buffer)
+  }
+
+  private schedule(pcm: ArrayBuffer) {
+    if (!this.player) return
     const scheduledAt = this.player.push(pcm, this.generation)
     if (!this.audioScheduled && scheduledAt !== undefined && this.context) {
       const now = performance.now()
@@ -317,7 +363,7 @@ export class VoiceClient {
         first_scheduled_ms: now - this.turnStarted,
         // Software timing only. This excludes device output and acoustic latency.
         playback_schedule_ms:
-          now - received + Math.max(0, scheduledAt - this.context.currentTime) * 1000,
+          now - this.openingSince + Math.max(0, scheduledAt - this.context.currentTime) * 1000,
       })
     }
     if (this.player.suspended) {
@@ -396,6 +442,10 @@ export class VoiceClient {
         this.turnStarted = performance.now()
       }
       if (type === 'interrupt_flush') {
+        // Stop has already flushed this generation. Its acknowledgement
+        // must not reopen the microphone during the speaker echo tail.
+        if (generation === this.flushed && this.tailTimer !== undefined)
+          return this.callbacks.onEvent(event)
         const id = this.connection
         this.flush()
         if (this.ready) {
@@ -425,8 +475,13 @@ export class VoiceClient {
         this.audio = true
         this.protectPlayback(!this.voiceInterrupt && !this.manual)
         this.transition('speaking')
+      } else if (type === 'audio_end') {
+        this.startOpening()
       } else if (type === 'turn_complete') {
         this.feedback.clear()
+        this.startOpening()
+        if (this.audioScheduled && this.player)
+          this.send('metrics', { generation, playback_gap_ms: this.player.maxGapMs })
         this.complete = true
         this.audio = false
         if (!this.player?.playing) this.playbackDone()
@@ -436,17 +491,23 @@ export class VoiceClient {
   }
 
   private flush(keepProtected = false) {
+    this.clearOpening()
     clearTimeout(this.tailTimer)
     this.tailTimer = undefined
     this.preservedGeneration = undefined
     this.clearInterruptTimer()
     this.feedback.clear(false)
     const now = performance.now()
+    const gap = this.player?.maxGapMs ?? 0
     const queued = this.player?.flush() ?? 0
-    if (queued > 0 && this.state !== 'greeting')
+    if (
+      (queued > 0 || (this.audioScheduled && !this.complete && gap > 0)) &&
+      this.state !== 'greeting'
+    )
       this.send('metrics', {
         generation: this.generation,
         queue_depth_ms: queued,
+        playback_gap_ms: gap,
         flush_ms: performance.now() - now,
       })
     this.flushed = this.generation
@@ -463,9 +524,11 @@ export class VoiceClient {
       this.playbackDone()
       return
     }
-    this.flush()
+    const fading = this.protectedPlayback && this.audioScheduled
+    this.flush(fading)
     this.send('interrupt')
-    this.transition('listening')
+    if (fading) this.transition('interrupted')
+    this.playbackDone()
   }
 
   textStarted() {

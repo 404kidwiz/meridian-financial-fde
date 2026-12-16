@@ -450,7 +450,9 @@ function App() {
       <div className={drawer && !compact ? "withdrawer" : ""}>
         <main className="workspace">
           <SyntheticBanner />
-          <div className="narrow">Best viewed on a wider screen</div>
+          {turns.length + history.length > 0 && (
+            <h1 className="sr">Account servicing</h1>
+          )}
           {confirm && (
             <div className="confirmation actions" role="alert">
               {confirm.reset
@@ -534,6 +536,7 @@ function App() {
             )}
             <div className={"evidence " + (split ? "" : "single")}>
               <AccountRail
+                key={sessionId}
                 snapshot={snapshot}
                 error={accountError}
                 disabled={busy || loadingAccount}
@@ -543,6 +546,7 @@ function App() {
                 }}
                 isCard={s.workflow_id === cards}
                 showRequest={(id) => void showRequest(id)}
+                reviewCharge={(message) => void ask(message)}
               />
               {idle ? (
                 <JourneyChips

@@ -18,8 +18,8 @@ export type Snapshot = {
     scheduled_cents: number;
     due_cents: number;
     rate_type: string;
-    last_payment_date: string;
-    last_payment_cents: number;
+    last_payment_date: string | null;
+    last_payment_cents: number | null;
     name: string;
     transactions: {
       transaction_id: string;
@@ -61,6 +61,7 @@ export type Action = {
     | "checking_status";
   ticket_id?: string;
   replayed?: boolean;
+  retry_after_seconds?: number;
   receipt?: { ticket_id: string; requested_at: string; status: string };
   reason?: string;
   message?: string;
@@ -102,6 +103,7 @@ export type Evidence = {
   payments: Payment[];
   waiver_eligible: boolean | null;
   merchant: string;
+  status: string;
   transaction_id: string;
   date: string;
 };

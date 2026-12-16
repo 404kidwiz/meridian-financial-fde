@@ -8,21 +8,52 @@ import {
   MessageSquare,
   Database,
 } from "lucide-react";
-import {
-  cards,
-  elena,
-  loans,
-  marcus,
-  type Session,
-  type Workflow,
-} from "../lib/api";
-import { Badge, Tooltip, Mark } from "./ui";
+import { cards, loans, type Session, type Workflow } from "../lib/api";
+import { useState } from "react";
+import { Badge, Tooltip, Mark, Dialog } from "./ui";
 export function SyntheticBanner() {
+  const [open, setOpen] = useState(false);
   return (
-    <div className="banner">
-      <Database />
-      Synthetic demo data · as of Dec 14, 2026
-    </div>
+    <>
+      <div className="banner">
+        <Database />
+        Synthetic data · Dec 14, 2026
+        <button
+          className="link"
+          aria-haspopup="dialog"
+          onClick={() => setOpen(true)}
+        >
+          About this preview
+        </button>
+      </div>
+      {open && (
+        <Dialog title="About this preview" onClose={() => setOpen(false)}>
+          <h2>About this preview</h2>
+          <p>
+            Meridian Financial is fictional. Every account, transaction and
+            verification code is synthetic. Please use sample details only.
+          </p>
+          <h3>What happens when you ask</h3>
+          <p>
+            Meridian checks account records and policy rules before showing a
+            calculation. Open Sources to see the evidence.
+          </p>
+          <p>
+            During a live call Gemini receives your microphone audio. OpenRouter
+            can receive redacted text. Check audio runs on this device.
+          </p>
+          <h3>What happens when you confirm</h3>
+          <p>
+            Confirmation creates a simulated service request. No money moves, no
+            bank is contacted and no messages are sent. A fresh visit to the
+            public preview starts a separate workspace.
+          </p>
+          <button className="btn" onClick={() => setOpen(false)}>
+            Close preview details
+          </button>
+        </Dialog>
+      )}
+    </>
   );
 }
 type Props = {
@@ -56,7 +87,12 @@ export function TopBar({
       </div>
       <span className="sep" />
       <label className="person compact flex">
-        <span className="avatar">{s.customer_id === marcus ? "MV" : "ER"}</span>
+        <span className="avatar">
+          {s.customer.name
+            .split(" ")
+            .map((part) => part[0])
+            .join("")}
+        </span>
         {s.customer.name}
         <ChevronDown />
         <select
@@ -65,15 +101,22 @@ export function TopBar({
           disabled={disabled}
           onChange={(e) => switchTo(e.target.value, loans)}
         >
-          <option value={marcus}>Marcus Vance</option>
-          <option value={elena}>Elena Rostova</option>
+          {s.profiles.map((person) => (
+            <option key={person.id} value={person.id}>
+              {person.name}
+            </option>
+          ))}
         </select>
       </label>
       <div className="tabs" role="group" aria-label="Workflow">
         {([loans, cards] as const).map((w) => (
           <button
             key={w}
-            disabled={disabled || (w === cards && s.customer_id === elena)}
+            disabled={
+              disabled ||
+              (w === cards &&
+                !s.profiles.find((p) => p.id === s.customer_id)?.has_card)
+            }
             aria-pressed={s.workflow_id === w}
             className={s.workflow_id === w ? "on" : ""}
             onClick={() => switchTo(s.customer_id, w)}

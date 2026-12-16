@@ -19,7 +19,6 @@ body {
   background: var(--color-bg);
   color: var(--color-text);
   -webkit-font-smoothing: antialiased;
-  min-width: 1024px;
 }
 button,
 input {
@@ -105,7 +104,8 @@ h3 {
   line-height: 24px;
   letter-spacing: -0.3px;
 }
-h4 {
+h4,
+.rail-label {
   font-size: var(--f14);
   line-height: 20px;
   letter-spacing: -0.15px;
@@ -1757,9 +1757,6 @@ svg.lucide {
   padding: 12px;
   background: var(--color-surface);
 }
-.narrow {
-  display: none;
-}
 .startup section {
   max-width: 500px;
   margin: 80px auto;
@@ -2033,13 +2030,6 @@ dialog::backdrop {
   }
   .controls {
     gap: 8px;
-  }
-}
-@media (max-width: 1023px) {
-  .narrow {
-    display: block;
-    padding: 8px 16px;
-    color: var(--color-text-muted);
   }
 }
 @media (max-height: 760px) {
@@ -2338,4 +2328,534 @@ dialog::backdrop {
 }
 .audio-check [role="status"] {
   min-height: 40px;
+}
+
+/* Keep the active result above account history on smaller screens. */
+@media (max-width: 1023px) {
+  .workspace,
+  .stage > *,
+  .modal > *,
+  .modal .stack > * {
+    min-width: 0;
+  }
+  .top {
+    flex-wrap: wrap;
+    height: auto;
+    gap: 8px 12px;
+    padding: 10px 16px;
+  }
+  .top .sep {
+    display: none;
+  }
+  .canvas {
+    padding: 12px 16px 0;
+  }
+  .canvas .evidence {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 12px;
+    margin-top: 12px;
+  }
+  .evidence .account {
+    order: 2;
+  }
+  .evidence .previous {
+    order: 1;
+  }
+  .canvas .guides {
+    padding: 18px !important;
+  }
+  .guides .journey {
+    min-height: 80px;
+  }
+  .stage .transcript {
+    padding: 16px;
+    min-width: 0;
+  }
+  .input {
+    gap: 6px;
+    padding: 6px 6px 6px 10px;
+  }
+  .input textarea,
+  .money[type="number"] {
+    font-size: 16px;
+  }
+  .stage .wave {
+    max-width: 100%;
+  }
+  .demo-guide,
+  .guide-copy {
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  .controls button.compact {
+    padding: 0 10px;
+  }
+  .stage .call {
+    padding: 14px;
+  }
+  .modal .digits {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    gap: 5px;
+  }
+  .digits input {
+    min-width: 0;
+  }
+  .drawer-overlay {
+    max-width: 100vw;
+  }
+}
+@media (max-width: 740px) {
+  .top {
+    padding: 8px 12px;
+    gap: 6px 10px;
+  }
+  .top .logo {
+    font-size: 17px;
+    gap: 4px;
+  }
+  .top .logo svg {
+    width: 30px;
+    height: 30px;
+  }
+  .top .person {
+    margin-left: auto;
+  }
+  .top .avatar {
+    display: none;
+  }
+  .top .tabs {
+    order: 1;
+  }
+  .top .statuschips {
+    order: 2;
+    gap: 4px;
+  }
+  .top .statuschips .pill {
+    padding: 4px 6px;
+    gap: 4px;
+  }
+  .top .plain,
+  .top .secondary {
+    order: 3;
+  }
+  .canvas {
+    padding: 10px 10px 0;
+  }
+  .canvas .stage {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .stage .call,
+  .stage .demo-guide {
+    border-radius: var(--radius) var(--radius) 0 0;
+    min-height: 0;
+    gap: 10px;
+  }
+  .stage .quietcall .bigmic {
+    width: 44px;
+    height: 44px;
+  }
+  .stage .quietcall .bigmic svg {
+    width: 24px;
+    height: 24px;
+  }
+  .call-options {
+    gap: 8px;
+  }
+  .call-options .btn,
+  .call-options .secondary {
+    padding-inline: 10px;
+    font-size: 13px;
+  }
+  .stage .transcript {
+    min-height: 0;
+    padding: 14px;
+    gap: 12px;
+  }
+  .stage .welcome h1 {
+    font-size: 21px;
+    line-height: 28px;
+    letter-spacing: -0.4px;
+  }
+  .welcome p {
+    margin-top: 4px;
+  }
+  .canvas .guides {
+    padding: 14px !important;
+  }
+  .guides .chips {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 8px;
+    margin: 0;
+  }
+  .guides .journey {
+    min-height: 66px;
+    padding: 12px;
+  }
+  .canvas .card {
+    padding: 14px;
+  }
+  .canvas > .demo-guide .guide-copy {
+    flex: 1 0 100%;
+  }
+  .guide-controls {
+    flex-wrap: wrap;
+    gap: 10px;
+  }
+  .stage .demo-guide {
+    flex-wrap: nowrap;
+    padding: 14px;
+  }
+  .canvas .message {
+    overflow-wrap: anywhere;
+  }
+  .canvas .message > * {
+    min-width: 0;
+  }
+  .actions button,
+  .input button,
+  .guide-copy + button {
+    min-height: 40px;
+  }
+  .modal {
+    padding: 14px;
+    max-width: calc(100vw - 16px);
+    width: min(440px, 96vw);
+  }
+  .modal .row,
+  .modal .inbox,
+  .modal .flex {
+    flex-wrap: wrap;
+  }
+  .modal .summary,
+  .canvas .summary {
+    grid-template-columns: repeat(auto-fit, minmax(128px, 1fr));
+    gap: 10px;
+  }
+  .modal .actions {
+    flex-wrap: wrap;
+  }
+  .modal .actions button {
+    white-space: normal;
+    height: auto;
+    padding: 8px;
+  }
+  .modal .inbox {
+    gap: 6px;
+    height: auto;
+  }
+  .drawer-overlay .drawer {
+    padding: 12px;
+  }
+  .drawer .tablist {
+    flex-wrap: wrap;
+  }
+}
+@media (max-width: 510px) {
+  .canvas .scenario {
+    padding: 12px 8px;
+  }
+  .scenario table {
+    font-size: 12px;
+    line-height: 16px;
+  }
+  .scenario th,
+  .scenario td {
+    padding: 6px 3px;
+    white-space: normal;
+  }
+  .scenario tbody td {
+    white-space: nowrap;
+  }
+  .scenario tfoot button {
+    font-size: 12px;
+    padding-inline: 5px;
+    min-height: 38px;
+  }
+  .scenario tfoot .follow svg {
+    display: none;
+  }
+  .scenario .title {
+    flex-wrap: wrap;
+  }
+  .card .row .flex {
+    flex-wrap: wrap;
+  }
+  .card code,
+  .modal code {
+    overflow-wrap: anywhere;
+  }
+}
+@media (max-width: 374px) {
+  .top .statuschips .pill svg {
+    display: none;
+  }
+  .canvas .scenario {
+    padding-inline: 5px;
+  }
+  .scenario th,
+  .scenario td {
+    padding-inline: 2px;
+  }
+  .scenario table {
+    font-size: 11px;
+  }
+  .scenario tfoot button {
+    padding-inline: 3px;
+  }
+  .stage .input .btn {
+    padding-inline: 10px;
+  }
+  .call-options {
+    flex-direction: column;
+    width: 100%;
+  }
+  .call-options button {
+    width: 100%;
+  }
+}
+
+/* Account overview and itemized history. */
+.banner {
+  gap: 10px;
+  flex-wrap: wrap;
+  height: auto;
+  min-height: 36px;
+  padding: 5px 8px;
+}
+.banner .link {
+  color: inherit;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  font-size: inherit;
+  min-height: 26px;
+}
+.account .activity-open {
+  margin-top: 14px;
+  min-height: 34px;
+  font-size: 14px;
+}
+.account .activity-open svg {
+  width: 16px;
+}
+.account-history {
+  width: min(520px, 96vw);
+  max-height: 90dvh;
+  overflow: auto;
+}
+.account-history .row {
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.history-list {
+  padding: 0;
+  list-style: none;
+}
+.history-list li,
+.history-request {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 8px;
+  padding: 12px 0;
+  border-top: 1px solid var(--color-border);
+  font-weight: 550;
+}
+.history-list li > :last-child {
+  text-align: right;
+}
+.history-list small,
+.history-request small {
+  display: block;
+  margin-top: 2px;
+  font-weight: 400;
+}
+.history-request {
+  align-items: center;
+  white-space: normal;
+  flex-wrap: wrap;
+}
+.history-request > span:last-child {
+  color: var(--color-brand-ink);
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.history-request svg {
+  width: 16px;
+}
+.repayment {
+  display: none;
+}
+.welcome-view .account {
+  padding: 0;
+  overflow: hidden;
+  gap: 0;
+}
+.welcome-view .account .account-overview {
+  color: #fff;
+  background: linear-gradient(115deg, #102747, #164882);
+  padding: 22px;
+}
+.welcome-view .account-overview :is(.small, small, dt, .kind svg) {
+  color: #d8e6ff;
+}
+.welcome-view .account-overview .amount {
+  font-size: 32px;
+  line-height: 40px;
+}
+.welcome-view .account-overview .balance {
+  margin: 16px 0;
+}
+.welcome-view .account .due {
+  color: white;
+  background: #ffffff12;
+  border: 1px solid #ffffff38;
+  padding: 12px;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.welcome-view .repayment {
+  display: grid;
+  gap: 5px;
+  margin: 15px 0;
+  color: #d8e6ff;
+  font-size: 13px;
+}
+.repayment progress {
+  width: 100%;
+  height: 6px;
+  appearance: none;
+  background: #ffffff40;
+  border: none;
+  border-radius: 5px;
+  overflow: hidden;
+}
+.repayment progress::-webkit-progress-bar {
+  background: #ffffff19;
+}
+.repayment progress::-webkit-progress-value {
+  background: #8dded5;
+}
+.repayment progress::-moz-progress-bar {
+  background: #8dded5;
+}
+.welcome-view .account section + section {
+  padding: 16px 22px;
+}
+.welcome-view .account section:last-child {
+  margin-top: 0;
+}
+.welcome-view .account .activity + .activity {
+  margin-top: 14px;
+}
+.welcome-view .guides .journey {
+  border-color: #c3cfe0;
+  min-height: 98px;
+}
+.welcome-view .guides .journey:hover {
+  background: #f4f8ff;
+  border-color: var(--color-brand);
+}
+.welcome-view .guides h3 {
+  font-size: 18px;
+  line-height: 24px;
+}
+.welcome-view .stage .call .demo-intro {
+  font-size: 14px;
+  color: #364d6f;
+  max-width: 34ch;
+}
+.call-options {
+  gap: 8px;
+}
+.call-options button {
+  white-space: normal;
+}
+@media (min-width: 1024px) {
+  .welcome-view .canvas:has(.guides):not(:has(.demo-guide, .inline-note)) {
+    display: grid;
+    grid-template-columns: minmax(280px, 30fr) minmax(0, 70fr);
+    gap: 16px;
+    align-items: stretch;
+    grid-template-rows: auto 1fr auto;
+  }
+  .welcome-view
+    .canvas:has(.guides):not(:has(.demo-guide, .inline-note))
+    > .evidence {
+    display: contents;
+  }
+  .welcome-view
+    .canvas:has(.guides):not(:has(.demo-guide, .inline-note))
+    .account {
+    grid-column: 1;
+    grid-row: 1/3;
+  }
+  .welcome-view
+    .canvas:has(.guides):not(:has(.demo-guide, .inline-note))
+    .stage {
+    grid-column: 2;
+    grid-row: 1;
+    grid-template-columns: minmax(0, 45fr) minmax(0, 55fr);
+  }
+  .welcome-view
+    .canvas:has(.guides):not(:has(.demo-guide, .inline-note))
+    > :is(.railfooter, .previous-results) {
+    grid-column: 1/-1;
+  }
+  .welcome-view .transcript {
+    padding: 20px;
+  }
+  .welcome-view .stage .call {
+    padding: 20px 12px;
+  }
+  .welcome-view .transcript .input {
+    gap: 6px;
+    padding-left: 10px;
+  }
+  .welcome-view .guides {
+    padding: 22px !important;
+  }
+}
+@media (max-width: 1023px) {
+  .welcome-view .canvas .evidence .account {
+    padding: 0;
+  }
+  .welcome-view .account .account-overview {
+    padding: 18px;
+  }
+  .welcome-view .account section + section {
+    padding: 14px 18px;
+  }
+  .welcome-view .guides .journey {
+    min-height: 66px;
+  }
+  .welcome-view .account .activity-open {
+    min-height: 40px;
+  }
+}
+@media (max-width: 430px) {
+  .banner {
+    gap: 3px 8px;
+    padding: 4px 6px;
+  }
+  .banner svg {
+    display: none;
+  }
+  .banner,
+  .banner .link {
+    font-size: 11px;
+  }
+  .account-history .row h2 {
+    font-size: 17px;
+  }
+  .account-history .row button[aria-label] {
+    margin-left: auto;
+  }
+}
+
+.history-list .review-charge {
+  display: block;
+  margin-left: auto;
+  padding: 6px 0;
+  min-height: 32px;
 }

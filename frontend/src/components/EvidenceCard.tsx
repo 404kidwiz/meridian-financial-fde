@@ -202,9 +202,9 @@ export function EvidenceCard(props: Props) {
               <CreditCard />
               {c.merchant}
             </h3>
-            <Badge tone="ok">
-              <CircleCheck />
-              Posted
+            <Badge tone={c.status === "posted" ? "ok" : "amber"}>
+              {c.status === "posted" ? <CircleCheck /> : <Clock />}
+              {label(c.status)}
             </Badge>
           </div>
           <div className="summary">
@@ -293,40 +293,56 @@ export function EvidenceCard(props: Props) {
             </h3>
             <Badge>Last six months</Badge>
           </div>
-          <table>
-            <caption>Failed payments and recovery</caption>
-            <thead>
-              <tr>
-                <th>Return</th>
-                <th>Reason</th>
-                <th>Recovered</th>
-                <th>Fee</th>
-              </tr>
-            </thead>
-            <tbody>
-              {c.payments?.map((p) => (
-                <tr key={p.payment_id}>
-                  <th scope="row">
-                    {date(p.date, true)}
-                    <br />
-                    {money(p.amount_cents)}
-                  </th>
-                  <td>{p.reason}</td>
-                  <td>{date(p.recovered_on, true)}</td>
-                  <td>{money(p.fee_cents)}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-          <div className="inline-note blue">
-            <BadgeCheck />
-            Fee waiver ·{" "}
-            {c.waiver_eligible == null
-              ? "Not verified"
-              : c.waiver_eligible
-                ? "Eligible"
-                : "Not eligible"}
-          </div>
+          {!c.payments.length ? (
+            <p>No failed payments in this period.</p>
+          ) : (
+            <>
+              <table>
+                <caption>Failed payments and recovery</caption>
+                <thead>
+                  <tr>
+                    <th>Return</th>
+                    <th>Reason</th>
+                    <th>Recovered</th>
+                    <th>Fee</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {c.payments?.map((p) => (
+                    <tr key={p.payment_id}>
+                      <th scope="row">
+                        {date(p.date, true)}
+                        <br />
+                        {money(p.amount_cents)}
+                      </th>
+                      <td>
+                        {p.reason === "ACH_NETWORK_TIMEOUT"
+                          ? "Network timeout"
+                          : p.reason === "ACH_R01_INSUFFICIENT_FUNDS"
+                            ? "Insufficient funds"
+                            : p.reason}
+                      </td>
+                      <td>
+                        {p.recovered_on
+                          ? date(p.recovered_on, true)
+                          : "Unresolved"}
+                      </td>
+                      <td>{money(p.fee_cents)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+              <div className="inline-note blue">
+                <BadgeCheck />
+                Fee waiver ·{" "}
+                {c.waiver_eligible == null
+                  ? "Not verified"
+                  : c.waiver_eligible
+                    ? "Eligible"
+                    : "Not eligible"}
+              </div>
+            </>
+          )}
           <References card={c} />
           {!readOnly && (
             <div className="actions">

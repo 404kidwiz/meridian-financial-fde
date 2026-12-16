@@ -1,4 +1,4 @@
-import { test, expect } from "@playwright/test";
+import { test, expect, type Page } from "@playwright/test";
 
 test.beforeEach(async ({ page }) => {
   await page.route("**/api/auth/session", async (route) => {
@@ -36,7 +36,7 @@ test("simulated microphone denial leaves guided text usable", async ({
   await page.getByRole("button", { name: "Type instead" }).click();
   await expect(page.getByLabel("Message Meridian")).toBeFocused();
   await expect(
-    page.getByRole("button", { name: "Start guided demo" }),
+    page.getByRole("button", { name: "Compare loan options" }),
   ).toBeVisible();
   await expect(page.getByRole("button", { name: "Retry call" })).toHaveCount(0);
   await page.getByText("Explain my payment").click();
@@ -188,7 +188,7 @@ test("a reconnecting call can end into text without losing the guided comparison
   });
   await page.setViewportSize({ width: 1024, height: 720 });
   await page.goto("/");
-  await page.getByRole("button", { name: "Start guided demo" }).click();
+  await page.getByRole("button", { name: "Compare loan options" }).click();
   const guide = page.getByRole("region", { name: "Loan walkthrough" });
   await expect(guide).toContainText("Step 1 of 3");
   await page.getByRole("button", { name: "Start call" }).click();
@@ -277,10 +277,14 @@ test("slow voice lookups have one cancellable progress message and a gated wait 
   await expect(call).toHaveAttribute("data-state", "idle");
 });
 
-test("speaker mode keeps capture closed across the greeting, playback gaps and echo tail", async ({
-  page,
-}) => {
+async function speakerCall(page: Page) {
   await page.addInitScript(() => {
+    const createAnalyser = AudioContext.prototype.createAnalyser;
+    AudioContext.prototype.createAnalyser = function () {
+      const meter = createAnalyser.call(this);
+      Reflect.set(window, "playbackMeter", meter);
+      return meter;
+    };
     Object.defineProperty(navigator.mediaDevices, "getUserMedia", {
       value: async () => {
         const stream = new AudioContext().createMediaStreamDestination().stream;
@@ -316,6 +320,13 @@ test("speaker mode keeps capture closed across the greeting, playback gaps and e
   await call.getByRole("button", { name: "Skip" }).click();
   await expect(call).toHaveAttribute("data-state", "listening");
   expect(await enabled()).toBe(true);
+  return { call, enabled, emit };
+}
+
+test("speaker mode keeps capture closed across the greeting, playback gaps and echo tail", async ({
+  page,
+}) => {
+  const { call, enabled, emit } = await speakerCall(page);
   emit({ type: "audio_start" });
   emit(Buffer.alloc(4800, 1));
   await expect(call).toHaveAttribute("data-state", "speaking");
@@ -324,6 +335,85 @@ test("speaker mode keeps capture closed across the greeting, playback gaps and e
   expect(await enabled()).toBe(false);
   emit(Buffer.alloc(24000, 1));
   emit({ type: "turn_complete" });
+  expect(await enabled()).toBe(false);
+  await expect(call).toHaveAttribute("data-state", "listening");
+  expect(await enabled()).toBe(true);
+  await call.getByRole("button", { name: "End", exact: true }).click();
+});
+
+test("delayed reply renders continuously and Stop keeps the speaker tail out of capture", async ({
+  page,
+}) => {
+  const { call, enabled, emit } = await speakerCall(page);
+  // Measure the rendered stream, independently of the app's scheduling
+  // telemetry. The probe emits silence to the output and retains no audio.
+  await page.evaluate(async () => {
+    const meter: AnalyserNode = Reflect.get(window, "playbackMeter");
+    const context = meter.context;
+    const source = `
+      class Probe extends AudioWorkletProcessor {
+        last = 0
+        largestGap = 0
+        duration = 0
+        process(inputs) {
+          const samples = inputs[0]?.[0]
+          if (samples?.some(x => Math.abs(x) > 0.01)) {
+            if (this.last) this.largestGap = Math.max(this.largestGap, currentFrame - this.last)
+            this.last = currentFrame + samples.length
+            this.duration += samples.length
+            this.port.postMessage({duration: this.duration / sampleRate, gap: this.largestGap / sampleRate})
+          }
+          return true
+        }
+      }
+      registerProcessor("playback-probe", Probe)`;
+    const url = URL.createObjectURL(
+      new Blob([source], { type: "text/javascript" }),
+    );
+    try {
+      await context.audioWorklet.addModule(url);
+    } finally {
+      URL.revokeObjectURL(url);
+    }
+    const probe = new AudioWorkletNode(context, "playback-probe");
+    probe.port.onmessage = ({ data }) => Reflect.set(window, "rendered", data);
+    meter.disconnect();
+    meter.connect(probe).connect(context.destination);
+  });
+
+  // The original gaps were 294, 86 and 435 ms. Reproduce their packet
+  // arrival times with a continuous, non-silent 24 kHz test signal.
+  const packets = [
+    [0, 101],
+    [395, 320],
+    [801, 361],
+    [1597, 320],
+    [1650, 240],
+  ];
+  emit({ type: "audio_start" });
+  await Promise.all(
+    packets.map(
+      ([at, duration]) =>
+        new Promise<void>((resolve) =>
+          setTimeout(() => {
+            emit(Buffer.alloc(48 * duration, 12));
+            resolve();
+          }, at),
+        ),
+    ),
+  );
+  await expect(call).toHaveAttribute("data-state", "speaking");
+  emit({ type: "turn_complete" });
+  expect(await enabled()).toBe(false);
+  await expect(call).toHaveAttribute("data-state", "listening");
+  const rendered = await page.evaluate(() => Reflect.get(window, "rendered"));
+  expect(rendered.duration).toBeGreaterThan(1.32);
+  expect(rendered.duration).toBeLessThan(1.37);
+  expect(rendered.gap).toBeLessThan(0.03);
+
+  emit({ type: "audio_start", generation: 2, turn_id: "second" });
+  emit(Buffer.alloc(96000, 12));
+  await call.getByRole("button", { name: "Stop", exact: true }).click();
   expect(await enabled()).toBe(false);
   await expect(call).toHaveAttribute("data-state", "listening");
   expect(await enabled()).toBe(true);

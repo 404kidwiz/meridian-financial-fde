@@ -37,7 +37,7 @@ async function reset(page: Page) {
   ]);
   await expect(page.getByText("No open requests")).toBeVisible();
   await expect(
-    page.getByRole("heading", { name: "Choose a question" }),
+    page.getByRole("heading", { name: "Quick actions" }),
   ).toBeVisible();
 }
 test.beforeEach(async ({ page }) => {
@@ -54,7 +54,7 @@ test("a first-time reviewer can complete the loan guide without typing a prompt"
   const button = (name: string) =>
     page.getByRole("button", { name, exact: true });
   const guide = page.getByRole("region", { name: "Loan walkthrough" });
-  const start = button("Start guided demo");
+  const start = button("Compare loan options");
   await expect(start).toBeInViewport();
   await start.press("Enter");
   await expect(guide).toContainText("Step 1 of 3", { timeout: 15000 });
@@ -89,13 +89,59 @@ test("a first-time reviewer can complete the loan guide without typing a prompt"
   await button("Done").press("Enter");
   await expect(guide).toHaveCount(0);
   await expect(page.getByLabel("Message Meridian")).toBeFocused();
+  const ticket = await page.locator(".account .posted code").innerText();
+  await button("Cards").click();
+  await expect(
+    page.getByText("Recent activity", { exact: true }),
+  ).toBeVisible();
+  await button("Loans").click();
+  await expect(page.getByText("Recent ACH activity")).toBeVisible();
+  await button("Activity & requests").click();
+  await page
+    .getByRole("dialog")
+    .getByRole("button", { name: /Prepayment/ })
+    .click();
+  await expect(page.locator(".receipt")).toContainText(ticket);
+  await expect(page.locator(".receipt")).toContainText("$2,000.00");
+});
+
+test("mobile account history explains the preview and filters recovered payments", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 320, height: 640 });
+  const click = (name: string) =>
+    page.getByRole("button", { name, exact: true }).click();
+  const dialog = page.getByRole("dialog");
+  await click("About this preview");
+  await expect(dialog).toContainText("No money moves");
+  await click("Close preview details");
+  await click("Activity & requests");
+  const entries = dialog.getByRole("listitem");
+  const total = await entries.count();
+  expect(total).toBeGreaterThan(2);
+  await click("Failed attempts");
+  await expect(entries).toHaveCount(2);
+  await expect(entries.filter({ hasText: /Paid / })).toHaveCount(2);
+  await screenshot(page, "failed-payments");
+  await click("Show all payments");
+  await expect(entries).toHaveCount(total);
+  await click("Back to account");
+  await click("Cards");
+  await expect(
+    page.getByText("Recent activity", { exact: true }),
+  ).toBeVisible();
+  await click("Activity & requests");
+  await expect(dialog).toContainText("Apex Cloud Digital");
+  await expect(dialog).toContainText("No requests for this account");
+  await click("Close account activity");
+  await expect(dialog).toHaveCount(0);
 });
 
 test("the guide is optional and never follows a customer switch", async ({
   page,
 }) => {
   await page.setViewportSize({ width: 1024, height: 720 });
-  const start = page.getByRole("button", { name: "Start guided demo" });
+  const start = page.getByRole("button", { name: "Compare loan options" });
   await start.click();
   await page.getByRole("button", { name: "Exit guide" }).click();
   await expect(page.locator(".scenario")).toContainText("$908.90");
@@ -466,7 +512,7 @@ test("rapid customer and workflow switching serializes delayed snapshots without
   await expect(customer).toBeEnabled();
   await expect(account).toContainText("•••4519");
 
-  const startGuide = page.getByRole("button", { name: "Start guided demo" });
+  const startGuide = page.getByRole("button", { name: "Compare loan options" });
   const loansGate = armSnapshotGate();
   await loansTab.click();
   await loansGate.requested;
@@ -483,8 +529,7 @@ test("rapid customer and workflow switching serializes delayed snapshots without
   let retryPayload: Record<string, unknown> | undefined;
   await page.route("**/api/auth/session", async (route) => {
     const body = route.request().postDataJSON() as
-      | Record<string, unknown>
-      | undefined;
+      Record<string, unknown> | undefined;
     if (failNextElenaSession && body?.customer_id === "cust_elena_02") {
       failNextElenaSession = false;
       await route.fulfill({
@@ -511,4 +556,163 @@ test("rapid customer and workflow switching serializes delayed snapshots without
     customer_id: "cust_elena_02",
     workflow_id: "personal_loans",
   });
+});
+
+test("phone guide, approval and receipt fit without sideways scrolling", async ({
+  page,
+}) => {
+  const button = (name: string) =>
+    page.getByRole("button", { name, exact: true });
+  const fits = async () => {
+    for (const width of [320, 390, 768]) {
+      await page.setViewportSize({ width, height: 844 });
+      const overflows = await page.evaluate(() =>
+        [
+          ...document.querySelectorAll(
+            "html,dialog[open],.evidence,table,button,textarea,input",
+          ),
+        ]
+          .filter(
+            (el) =>
+              el.clientWidth &&
+              (el.scrollWidth > el.clientWidth + 2 ||
+                el.getBoundingClientRect().right > innerWidth + 1),
+          )
+          .map((el) => el.tagName + "." + el.className),
+      );
+      expect(overflows).toEqual([]);
+    }
+    await page.setViewportSize({ width: 390, height: 844 });
+  };
+  await fits();
+  await button("Compare loan options").click();
+  await expect(page.locator(".scenario")).toContainText("$908.90");
+  await fits();
+  await button("Compare $2,000").click();
+  await expect(page.locator(".scenario")).toContainText("$404.40");
+  await fits();
+  await button("Prepare request").click();
+  await button("Review and confirm").click();
+  await fits();
+  await button("Confirm request").click();
+  const code = await page.locator(".inbox code").innerText();
+  await fits();
+  await page.getByLabel("Digit 1").pressSequentially(code);
+  await button("Verify and submit").click();
+  await expect(page.locator(".ticket")).toBeVisible();
+  await fits();
+  await button("Done").click();
+  await button("Engineering").click();
+  const trace = page.getByRole("tab", { name: "Trace" });
+  await trace.focus();
+  await page.keyboard.press("ArrowRight");
+  await page.keyboard.press("ArrowRight");
+  await expect(page.getByRole("tab", { name: "Policy" })).toBeFocused();
+  await button("Close engineering").click();
+});
+
+test("verification explains the rolling lock and waits before offering a new review", async ({
+  page,
+}) => {
+  const button = (name: string) =>
+    page.getByRole("button", { name, exact: true });
+  await page.clock.install();
+  await button("Compare loan options").click();
+  await button("Compare $2,000").click();
+  await button("Prepare request").click();
+  await button("Review and confirm").click();
+  await button("Confirm request").click();
+  const code = await page.locator(".inbox code").innerText();
+  for (let i = 0; i < 3; i++) {
+    await page
+      .getByLabel("Digit 1")
+      .pressSequentially(code === "000000" ? "111111" : "000000");
+    await button("Verify and submit").click();
+    if (i < 2)
+      await expect(page.getByRole("alert")).toContainText(
+        "Attempts remaining · " + (2 - i),
+      );
+  }
+  await expect(
+    page.getByText(/Three incorrect codes\. Start again in/),
+  ).toBeVisible();
+  await expect(button("Start again")).toBeDisabled();
+  await expect(page.locator(".ticket")).toHaveCount(0);
+  await page.clock.fastForward(301000);
+  await expect(button("Start again")).toBeEnabled();
+  await expect(page.getByText(/You can now start again/)).toBeVisible();
+  await reset(page);
+});
+
+test("the loan selector covers an empty history, missed payment, waiver and final bill", async ({
+  page,
+}) => {
+  const choose = async (label: string) => {
+    await page.getByLabel("Customer", { exact: true }).selectOption({ label });
+    await expect(page.locator(".person")).toContainText(label);
+    await expect(
+      page.getByRole("button", { name: "Cards", exact: true }),
+    ).toBeDisabled();
+  };
+  await page.setViewportSize({ width: 390, height: 844 });
+  await choose("Priya Shah");
+  await expect(page.getByText("No payments yet.")).toBeVisible();
+  await page.getByText("Find my last payment").click();
+  await expect(page.getByRole("log")).toContainText("No settled payment");
+  await choose("Jonah Reed");
+  await expect(page.locator(".account")).toContainText("Unresolved");
+  await page.getByText("Check failed payments").click();
+  await expect(page.getByRole("table")).toContainText("Unresolved");
+  await screenshot(page, "unresolved-payment");
+  await choose("Nadia Ortiz");
+  await expect(page.locator(".account")).toContainText("$577.73");
+  await page.getByText("Check early payoff").click();
+  await expect(page.getByText("Eligible", { exact: true })).toBeVisible();
+  await expect(page.getByText("3.00% fee")).toBeVisible();
+  await page.getByText("Check failed payments").click();
+  await expect(page.getByRole("log")).toContainText("already been used");
+  await choose("Theo Park");
+  await expect(page.locator(".account .amount")).toHaveText("$200.00");
+  const input = page.getByLabel("Message Meridian");
+  await input.fill("Request a $250 prepayment to reduce term");
+  await input.press("Enter");
+  await expect(page.getByRole("log")).toContainText(
+    "Check early payoff instead",
+  );
+  await expect(page.locator(".proposal")).toHaveCount(0);
+});
+
+test("card activity selects a merchant and prevents disputes on pending, reversed and expired entries", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 320, height: 740 });
+  const click = (name: string) =>
+    page.getByRole("button", { name, exact: true }).click();
+  await click("Cards");
+  await expect(page.getByText("Statement balance")).toBeVisible();
+  const review = async (merchant: string) => {
+    await click("Activity & requests");
+    await click("Review " + merchant + " charge");
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+    await expect(page.getByRole("heading", { name: merchant })).toBeVisible();
+  };
+  const dispute = page.getByRole("button", {
+    name: "Dispute this charge",
+    exact: true,
+  });
+  await review("Harbor Market");
+  await expect(page.getByRole("log")).toContainText("pending");
+  await expect(dispute).toHaveCount(0);
+  await review("Pine Studio");
+  await expect(page.getByRole("log")).toContainText("reversed");
+  await expect(dispute).toHaveCount(0);
+  await review("Cedar Transit");
+  await expect(page.getByRole("log")).toContainText("60-day");
+  await expect(dispute).toHaveCount(0);
+  await review("Northline Cafe");
+  await expect(dispute).toBeVisible();
+  await screenshot(page, "merchant-review");
+  await dispute.click();
+  await expect(page.locator(".proposal")).toContainText("Northline Cafe");
+  await expect(page.locator(".proposal")).toContainText("$27.50");
 });

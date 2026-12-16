@@ -1,6 +1,6 @@
 # Live provider acceptance
 
-The [December 15 release checks](FINAL-QA.md) include the ten-question Gemini check and a synthetic speaker-overlap replay and local browser tests. The measurements below describe earlier versions.
+The [latest Cloud Run test](FINAL-QA.md) verified 50/50 synthetic voice turns. Both first-audio targets passed. The median was 1,088 ms and p95 was 1,613 ms. All 45 evidence cards and five interruptions passed. The [current sample](voice-cloud-run-refresh-2026-12-15.jsonl), [earlier timing run](voice-cloud-run-timing-2026-12-15.jsonl) and [first hosted sample](voice-cloud-run-2026-12-15.jsonl) each contain 50 turns. They measure the end of input to the first non-silent packet and exclude connection time, browser buffering and device playback.
 
 **December 15 baseline `c2c2138` · intermittent reply audio.** A reviewer heard replies cut in and out on laptop audio. In one Cloud Run trace, Gemini delivered 320–360 ms chunks at about 7.5× real time. Simulated playback showed no gaps even with 30 ms of added delay. That trace cannot exclude network or device issues on the original call. A second possible cause is speaker echo triggering the 60 ms speech detector. We reproduced false interruptions with delayed synthetic playback, then retested the [echo gate](../frontend/src/lib/echoGate.ts) with and without a caller. Physical speaker and headphone checks remain open. For a panel demo, use headphones or push-to-talk.
 
@@ -105,7 +105,7 @@ The earlier 30-turn checkpoint measured a 2,128 ms audio median and a 4,108 ms p
 
 The hands-free clock starts when the last synthetic audio frame ends. The first result card and first response PCM are timed at the WebSocket client. Each interruption starts at the first replacement frame and ends on receipt of the gateway flush. Card and speech clocks restart at the end of the replacement question. No local tone, progress message, partial transcription or abandoned audio counts as a reply. Setup is separate.
 
-The gateway records when it finishes sending the speech boundary, receives a function call, finishes checking the transcript, dispatches the tool and receives the first PCM after sending the verified result. The stages can overlap. Medians from different stages cannot be added to reconstruct median end-to-end latency.
+The gateway records the speech boundary, tool selection, transcript checks, dispatch and first PCM after sending the verified result. On the verified read path, the gateway selects the read at the boundary using a locally recognized transcript. The end-to-end clock includes that work. The stages can overlap. Medians from different stages cannot be added to reconstruct median end-to-end latency.
 
 ### Controlled backend comparison
 

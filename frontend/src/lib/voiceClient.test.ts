@@ -152,16 +152,16 @@ test('authenticate before capture, flush all playback and reject stale audio and
   capture.port.onmessage(frame)
   expect(ws.send).toHaveBeenLastCalledWith(frame.data.pcm)
   send({ type: 'audio_start', generation: 1 })
-  send(new ArrayBuffer(4))
+  send(new ArrayBuffer(48000))
   const ended = source.onended
   send({ type: 'interrupt_flush', generation: 1 })
   send({ type: 'audio_start', generation: 1 })
-  send(new ArrayBuffer(4))
+  send(new ArrayBuffer(48000))
   expect(source.start).toHaveBeenCalledOnce()
   expect(source.stop).toHaveBeenCalledOnce()
   expect(track.enabled).toBe(true)
   send({ type: 'audio_start', generation: 2 })
-  send(new ArrayBuffer(4))
+  send(new ArrayBuffer(48000))
   send({ type: 'turn_complete', generation: 2 })
   ended()
   expect(states.at(-1)).toBe('speaking')
@@ -248,7 +248,7 @@ test('recovery gates capture and playback until ready resumes the same silent tu
   expect(lookup).toHaveBeenLastCalledWith(undefined)
   events.mockClear()
   send({ type: 'audio_start', generation: 4 })
-  ws.onmessage({ data: new ArrayBuffer(4) })
+  ws.onmessage({ data: new ArrayBuffer(48000) })
   send({ type: 'transcript_final', generation: 5, role: 'assistant' })
   expect(events).not.toHaveBeenCalled()
   expect(states.at(-1)).toBe('reconnecting')
@@ -256,10 +256,10 @@ test('recovery gates capture and playback until ready resumes the same silent tu
   send({ type: 'ready', preserve_generation: 4 })
   expect(track.enabled).toBe(true)
   expect(states.at(-1)).toBe('thinking')
-  ws.onmessage({ data: new ArrayBuffer(4) })
+  ws.onmessage({ data: new ArrayBuffer(48000) })
   expect(source.start).not.toHaveBeenCalled()
   send({ type: 'audio_start', generation: 4 })
-  ws.onmessage({ data: new ArrayBuffer(4) })
+  ws.onmessage({ data: new ArrayBuffer(48000) })
   expect(source.start).toHaveBeenCalledOnce()
   expect(states.at(-1)).toBe('speaking')
   send({ type: 'turn_complete', generation: 4 })
@@ -330,7 +330,7 @@ test.each(['obsolete', 'string', 'audio', 'complete', 'interrupted', 'typed', 'p
     expect(events).not.toHaveBeenCalled()
     send({ type: 'ready', preserve_generation: 3 })
     send({ type: 'audio_start', generation: 3 })
-    ws.onmessage({ data: new ArrayBuffer(4) })
+    ws.onmessage({ data: new ArrayBuffer(48000) })
     expect(source.start).not.toHaveBeenCalled()
     expect(states.at(-1)).toBe('listening')
     client.end()
@@ -358,7 +358,7 @@ test('a slow lookup has one local cue outside the real reply audio clock', async
   send({ type: 'audio_start', generation: 1 })
   expect(tone.disconnect).toHaveBeenCalledOnce()
   expect(lookup).toHaveBeenLastCalledWith(undefined)
-  ws.onmessage({ data: new ArrayBuffer(4) })
+  ws.onmessage({ data: new ArrayBuffer(48000) })
   expect(source.start).toHaveBeenCalledOnce()
   const metric = JSON.parse(ws.send.mock.calls[0][0])
   expect(metric).toMatchObject({ type: 'metrics', generation: 1, playback_schedule_ms: 0 })
@@ -436,7 +436,7 @@ test('hands-free speaker echo during a reply is held until the customer clearly 
   const meter = (client as any).player.meter
   meter.getFloatTimeDomainData.mockImplementation((samples: Float32Array) => samples.fill(0.5))
   send({ type: 'audio_start', generation: 1 })
-  ws.onmessage({ data: new ArrayBuffer(4) })
+  ws.onmessage({ data: new ArrayBuffer(48000) })
   const epoch = capture.port.postMessage.mock.calls.at(-1)?.[0]
   const frame = (rms: number) => ({ data: { epoch, pcm: new ArrayBuffer(640), rms } })
   const before = ws.send.mock.calls.length
@@ -534,7 +534,7 @@ test.each([
     }
     setOutput(0.5)
     send({ type: 'audio_start', generation: 1 })
-    ws.onmessage({ data: new ArrayBuffer(4) })
+    ws.onmessage({ data: new ArrayBuffer(48000) })
 
     const currentEpoch = () => capture.port.postMessage.mock.calls.at(-1)?.[0]
     let epoch = currentEpoch()
@@ -650,7 +650,7 @@ test('speaker protection spans stream gaps, queued audio and the echo tail', asy
   const epoch = capture.port.postMessage.mock.calls.at(-1)?.[0]
   const sound = { data: { epoch, pcm: new ArrayBuffer(640), rms: 0.9 } }
   send({ type: 'audio_start', generation: 1 })
-  ws.onmessage({ data: new ArrayBuffer(400) })
+  ws.onmessage({ data: new ArrayBuffer(48000) })
   source.onended()
   vi.advanceTimersByTime(450)
   expect(track.enabled).toBe(false)
@@ -695,5 +695,131 @@ test('skipping the local greeting keeps the echo tail gated without rotating Gem
   vi.advanceTimersByTime(300)
   expect(states.at(-1)).toBe('listening')
   expect(track.enabled).toBe(true)
+  client.end()
+})
+
+test.each([false, true])(
+  'Stop protects the mic through speaker fade, completed=%s',
+  async (done) => {
+    const { client, send, ws, source, track, states } = await connected()
+    send({ type: 'audio_start', generation: 1 })
+    ws.onmessage({ data: new ArrayBuffer(48000) })
+    if (done) send({ type: 'turn_complete', generation: 1 })
+    client.interrupt()
+    expect(source.stop).toHaveBeenCalledOnce()
+    expect(track.enabled).toBe(false)
+    if (!done) send({ type: 'interrupt_flush', source: 'client', generation: 1 })
+    vi.advanceTimersByTime(299)
+    expect(track.enabled).toBe(false)
+    vi.advanceTimersByTime(1)
+    expect(states.at(-1)).toBe('listening')
+    expect(track.enabled).toBe(true)
+    client.end()
+  },
+)
+
+test('an uneven opening burst plays continuously and reports real startup delay', async () => {
+  const { client, send, ws, track, contexts, source, states } = await connected()
+  const packet = (at: number, duration: number) => {
+    vi.advanceTimersByTime(at - Math.round((contexts[0].currentTime - 1) * 1000))
+    contexts[0].currentTime = 1 + at / 1000
+    ws.onmessage({ data: new ArrayBuffer(duration * 48) })
+  }
+  send({ type: 'audio_start', generation: 1 })
+  // Replay the 294, 86 and 435 ms under-runs measured on the built-in browser.
+  packet(0, 101)
+  packet(395, 320)
+  packet(801, 361)
+  expect(source.start).not.toHaveBeenCalled()
+  expect(track.enabled).toBe(false)
+  contexts[0].currentTime = 1.98
+  vi.advanceTimersByTime(179)
+  expect(source.start).toHaveBeenCalledOnce()
+  expect(source.start.mock.calls[0][0]).toBeCloseTo(1.98)
+  expect(JSON.parse(ws.send.mock.calls[0][0]).playback_schedule_ms).toBeCloseTo(980)
+  packet(1597, 320)
+  expect(source.start.mock.calls[1][0]).toBeCloseTo(1.98 + 0.782)
+  packet(1650, 240)
+  expect(source.start.mock.calls[2][0]).toBeCloseTo(1.98 + 1.102)
+  send({ type: 'turn_complete', generation: 1 })
+  source.onended()
+  vi.advanceTimersByTime(300)
+  expect(states.at(-1)).toBe('listening')
+  client.end()
+})
+
+test('a fast stream starts with enough queued samples without a fixed sleep', async () => {
+  const { client, send, ws, source } = await connected()
+  send({ type: 'audio_start', generation: 1 })
+  for (const size of [240, 320]) {
+    ws.onmessage({ data: new ArrayBuffer(size * 48) })
+    vi.advanceTimersByTime(20)
+  }
+  expect(source.start).toHaveBeenCalledOnce()
+  expect(JSON.parse(ws.send.mock.calls[0][0]).playback_schedule_ms).toBe(20)
+  client.end()
+})
+
+test.each(['audio_end', 'turn_complete', 'deadline'])(
+  'a short reply drains its opening buffer once at %s',
+  async (boundary) => {
+    const { client, send, ws, source } = await connected()
+    send({ type: 'audio_start', generation: 1 })
+    ws.onmessage({ data: new ArrayBuffer(240 * 48) })
+    expect(source.start).not.toHaveBeenCalled()
+    if (boundary === 'deadline') vi.advanceTimersByTime(1800)
+    else send({ type: boundary, generation: 1 })
+    expect(source.start).toHaveBeenCalledOnce()
+    vi.advanceTimersByTime(2100)
+    expect(source.start).toHaveBeenCalledOnce()
+    client.end()
+  },
+)
+
+test.each(['interrupt', 'generation', 'end', 'verification', 'typing', 'reconnect'])(
+  'pending speech cannot survive %s',
+  async (op) => {
+    const { client, send, ws, source } = await connected()
+    send({ type: 'audio_start', generation: 1 })
+    ws.onmessage({ data: new ArrayBuffer(320 * 48) })
+    if (op === 'interrupt') client.interrupt()
+    if (op === 'generation') send({ type: 'audio_start', generation: 2 })
+    if (op === 'end') client.end()
+    if (op === 'verification') client.setPaused(true)
+    if (op === 'typing') client.textStarted()
+    if (op === 'reconnect') send({ type: 'status', phase: 'reconnecting' })
+    send({ type: 'audio_end', generation: 1 })
+    vi.advanceTimersByTime(2200)
+    expect(source.start).not.toHaveBeenCalled()
+    client.end()
+  },
+)
+
+test('later starvation is measured separately and the following turn starts clean', async () => {
+  const { client, send, ws, contexts } = await connected()
+  for (const generation of [1, 2]) {
+    send({ type: 'audio_start', generation })
+    ws.onmessage({ data: new ArrayBuffer(48000) })
+    contexts[0].currentTime += generation === 1 ? 1.25 : 0.1
+    ws.onmessage({ data: new ArrayBuffer(4800) })
+    send({ type: 'turn_complete', generation })
+    const metric = JSON.parse(ws.send.mock.calls.at(-1)?.[0])
+    expect(metric).toMatchObject({ generation, playback_gap_ms: generation === 1 ? 250 : 0 })
+  }
+  client.end()
+})
+
+test('steady 3x delivery starts at the second packet even after 100 ms', async () => {
+  const { client, send, ws, source, contexts } = await connected()
+  send({ type: 'audio_start', generation: 1 })
+  ws.onmessage({ data: new ArrayBuffer(240 * 48) })
+  vi.advanceTimersByTime(175)
+  ws.onmessage({ data: new ArrayBuffer(320 * 48) })
+  expect(source.start).toHaveBeenCalledOnce()
+  expect(JSON.parse(ws.send.mock.calls[0][0]).playback_schedule_ms).toBe(175)
+  contexts[0].currentTime += 0.72
+  ws.onmessage({ data: new ArrayBuffer(320 * 48) })
+  send({ type: 'interrupt_flush', generation: 1 })
+  expect(JSON.parse(ws.send.mock.calls.at(-1)?.[0]).playback_gap_ms).toBeCloseTo(160)
   client.end()
 })

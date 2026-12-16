@@ -105,7 +105,7 @@ test("permission denial leaves both tests and guided demo available", async ({
   ).toBeEnabled();
   await page.keyboard.press("Escape");
   await expect(
-    page.getByRole("button", { name: "Start guided demo" }),
+    page.getByRole("button", { name: "Compare loan options" }),
   ).toBeEnabled();
   expect(connections).toHaveLength(0);
 });
@@ -136,7 +136,7 @@ test("a keyless session keeps its single guided entry point", async ({
   });
   await page.goto("/");
   await expect(
-    page.getByRole("button", { name: "Start guided demo" }),
+    page.getByRole("button", { name: "Compare loan options" }),
   ).toBeVisible();
   await expect(page.getByRole("button", { name: "Check audio" })).toHaveCount(
     0,

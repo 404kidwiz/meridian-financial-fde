@@ -6,7 +6,7 @@ from app.auth.jwt_guard import authenticate, current_session, issue
 from app.config import settings
 from app.mock_enterprise import seed, set_chaos
 from app.platform_core import action_guard
-from app.platform_core.state_store import MAX_SESSIONS, SessionState, sessions
+from app.platform_core.state_store import MAX_SESSIONS, SessionState, sessions, uid
 from app.voice.session_controller import push_context_delta
 
 router = APIRouter()
@@ -42,17 +42,23 @@ async def login(body: Login, request: Request):
     if not account:
         raise HTTPException(403, "Product unavailable")
     auth = request.headers.get("authorization")
+    # Public visits get independent ticket, audit and verification scopes.
+    isolated = settings.preview_limits or not settings.allow_operator
+    tenant = uid("review") if isolated else seed.TENANT
     if auth:
         scheme, _, value = auth.partition(" ")
         if scheme.lower() != "bearer":
             raise HTTPException(401, "Invalid authorization")
-        await retire(authenticate(value))
+        previous = authenticate(value)
+        tenant = previous.tenant_id
+        await retire(previous)
     for old in list(sessions.values()):
         if old.expires_at <= time.time() and not old.retired:
             await retire(old, ignore_retired=True)
     if len(sessions) >= MAX_SESSIONS:
         raise HTTPException(503, "Demo capacity reached")
     s = SessionState(
+        tenant_id=tenant,
         customer_id=body.customer_id,
         workflow_id=body.workflow_id,
         active_account_id=account,
@@ -67,6 +73,7 @@ async def login(body: Login, request: Request):
         customer_id=s.customer_id,
         active_account_id=account,
         operator=s.operator,
+        profiles=seed.PROFILES,
         customer=dict(name=person["name"], location=person["location"]),
         scopes=["servicing"] + (["operator"] if s.operator else []),
         capabilities={

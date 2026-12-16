@@ -47,6 +47,9 @@ def test_first_frame_origin_ownership_and_fallback():
 def test_text_followup_on_voice_with_real_handlers_and_account(monkeypatch):
     monkeypatch.setattr(settings, "gemini_api_key", "fake-test-key")
     sent = []
+    # Both the quiet sample and isolated click are noise. Only the 10 ms of
+    # non-silent PCM should be forwarded, byte for byte, to the browser.
+    pcm = b"\x00\x08\x00\xf8" * 120
 
     class SimulatedLive:
         def __init__(self):
@@ -89,9 +92,10 @@ def test_text_followup_on_voice_with_real_handlers_and_account(monkeypatch):
                                     {
                                         "inline_data": {
                                             "mime_type": "audio/pcm;rate=24000",
-                                            "data": b"\x01\x00",
+                                            "data": frame,
                                         }
                                     }
+                                    for frame in (b"\x01\x00", b"\xff\x7f", pcm)
                                 ]
                             },
                             "turn_complete": True,
@@ -138,7 +142,7 @@ def test_text_followup_on_voice_with_real_handlers_and_account(monkeypatch):
                     event = ws.receive_json()
                     events.append(event)
                     if event["type"] == "audio_start":
-                        assert ws.receive_bytes() == b"\x01\x00"
+                        assert ws.receive_bytes() == pcm
                     if event["type"] in ("turn_complete", "error"):
                         break
                 ws.send_json({"type": "stop"})

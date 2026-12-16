@@ -1,0 +1,410 @@
+{
+  "public_url": "https://meridian-demo-k3trjsynja-uw.a.run.app",
+  "region": "us-west1",
+  "promotion_verified_utc": "2026-12-16T00:05:31Z",
+  "revision": "meridian-demo-voice-30938d24ce29",
+  "previous_revision": "meridian-demo-voice-2ddd831e6ed0",
+  "traffic_percent": 100,
+  "same_revision_before_and_after_sample": true,
+  "build_id": "d277cbbe-4305-48d6-852b-1cd1da2ed3eb",
+  "build_status": "SUCCESS",
+  "image_digest": "sha256:cf57a1b6fc3c8fd184309fa5ea88dc572dd40bcf0c7705e30fc9a48ba5860b94",
+  "source": {
+    "file_count": 91,
+    "cloud_build_resolved_archive_verified": true,
+    "manifest_sha256": "30938d24ce29b6457ee87894c9eff97766663f4a63289a3148e691260d6185a7",
+    "method": "SHA256 of sorted two-space JSON mapping relative upload paths to file SHA256, with trailing newline.",
+    "changed_upload_paths_since_previous_revision": [
+      "backend/app/voice/gemini_live.py"
+    ],
+    "adapter_sha256": "667ebe60f0a64eb3f7aa9118355be5ef8d1ed2708d672abcd1cce73eb501b5b9"
+  },
+  "configuration": {
+    "resource_limits": {
+      "cpu": "1",
+      "memory": "1Gi"
+    },
+    "operator_enabled": false,
+    "preview_limits": true,
+    "runtime_identity_and_environment_unchanged": true,
+    "model": "gemini-3.8-live",
+    "prediction_after_quiet_ms": 40,
+    "recognizer_only_padding_ms": 120,
+    "end_after_quiet_ms": 320,
+    "max_additional_wait_ms": 420,
+    "previous_prediction_after_quiet_ms": 160,
+    "previous_max_additional_wait_ms": 80
+  },
+  "pre_traffic_and_public_assets_match": true,
+  "public": {
+    "health": 200,
+    "homepage": 200,
+    "assets": {
+      "/assets/index-FkCtBIW2.js": "562b57ae68e2fcbce39ffc24aba919304875cf827922eb2aaa3ce8555f003213",
+      "/assets/index-CTtYjaCP.css": "00493b54ccc0c63b98c6e0606cd7107e2c847f9ed7357d54c9ed7dfb68fc5523"
+    },
+    "personal_loans": {
+      "live": {
+        "text": "Live",
+        "voice": "Live"
+      },
+      "scoped": true,
+      "snapshot": true,
+      "operator_denied": true
+    },
+    "credit_cards": {
+      "live": {
+        "text": "Live",
+        "voice": "Live"
+      },
+      "scoped": true,
+      "snapshot": true,
+      "operator_denied": true
+    }
+  },
+  "local_checks": {
+    "backend_including_chrome": 392,
+    "frontend": 110,
+    "browser_development": 23,
+    "browser_container": 23,
+    "smoke_development": 4,
+    "smoke_container": 4,
+    "speech_boundary_fixtures": 14,
+    "mid_amount_pauses_checked_with_recognizer_ms": [
+      320,
+      360,
+      380,
+      400
+    ],
+    "offline_gateway_with_simulated_gemini": 10
+  },
+  "offline_recognition_probe": {
+    "environment": "AMD64 emulation, 1 vCPU and 1 GiB. Isolated fixtures and no Gemini. Includes discarded predictions before resumed speech. Does not measure Cloud Run CPU time.",
+    "fixtures": [
+      {
+        "question": "explain",
+        "final_recognition_ms": 258,
+        "discarded_predictions": 0,
+        "route": "verified_read",
+        "end_wait_ms": 1
+      },
+      {
+        "question": "compare",
+        "final_recognition_ms": 417,
+        "discarded_predictions": 1,
+        "route": "verified_read",
+        "end_wait_ms": 137
+      },
+      {
+        "question": "change",
+        "final_recognition_ms": 231,
+        "discarded_predictions": 0,
+        "route": "verified_read",
+        "end_wait_ms": 0
+      },
+      {
+        "question": "latest",
+        "final_recognition_ms": 207,
+        "discarded_predictions": 0,
+        "route": "verified_read",
+        "end_wait_ms": 0
+      },
+      {
+        "question": "history",
+        "final_recognition_ms": 296,
+        "discarded_predictions": 0,
+        "route": "verified_read",
+        "end_wait_ms": 17
+      },
+      {
+        "question": "interrupt",
+        "final_recognition_ms": 296,
+        "discarded_predictions": 1,
+        "route": "verified_read",
+        "end_wait_ms": 18
+      },
+      {
+        "question": "payoff",
+        "final_recognition_ms": 285,
+        "discarded_predictions": 0,
+        "route": "verified_read",
+        "end_wait_ms": 9
+      },
+      {
+        "question": "shorter",
+        "final_recognition_ms": 371,
+        "discarded_predictions": 0,
+        "route": "verified_read",
+        "end_wait_ms": 92
+      },
+      {
+        "question": "fees",
+        "final_recognition_ms": 221,
+        "discarded_predictions": 1,
+        "route": "verified_read",
+        "end_wait_ms": 0
+      },
+      {
+        "question": "currency",
+        "final_recognition_ms": 475,
+        "discarded_predictions": 1,
+        "route": "verified_read",
+        "end_wait_ms": 197
+      }
+    ]
+  },
+  "sample": {
+    "start_utc": "2026-12-16T00:05:48Z",
+    "end_utc": "2026-12-16T00:16:27Z",
+    "elapsed_seconds": 639,
+    "runner": "QA agent",
+    "driver_sha256": "0932805c6079528d61ea620f78277c5514432d4898e7d477a4b7fa61d883940e",
+    "mode": "--hosted --count 10 --runs 5",
+    "driver_exit": 0,
+    "records": "voice-cloud-run-timing-2026-12-15.jsonl",
+    "baseline": "voice-cloud-run-2026-12-15.jsonl",
+    "baseline_sha256": "8e2851643077aea2180bda1637680c6201766111fb7c2a6ca4b9cdd8d271ef91",
+    "baseline_summary": {
+      "n": 50,
+      "passed": 50,
+      "median_ms": 1637.0,
+      "p95_ms": 4383,
+      "max_ms": 5778,
+      "over_2000_ms": 24,
+      "recovered": 2
+    },
+    "timing": "From end of synthetic speech input to first non-silent audio received at the public WebSocket client. Excludes call setup, playback and physical device latency.",
+    "interruption_trigger": "Replace speech on the first audio_start of the history answer.",
+    "p95_method": "Nearest rank using all 50 turns, including reconnects."
+  },
+  "hosted_voice": {
+    "summary": {
+      "n": 50,
+      "passed": 50,
+      "median_ms": 1326.0,
+      "p95_ms": 2392,
+      "max_ms": 2551,
+      "over_2000_ms": 4,
+      "recovered": 0
+    },
+    "by_route": {
+      "verified_read": {
+        "n": 40,
+        "passed": 40,
+        "median_ms": 1130.5,
+        "p95_ms": 1648,
+        "max_ms": 1727,
+        "over_2000_ms": 0,
+        "recovered": 0
+      },
+      "native": {
+        "n": 10,
+        "passed": 10,
+        "median_ms": 1834.5,
+        "p95_ms": 2551,
+        "max_ms": 2551,
+        "over_2000_ms": 4,
+        "recovered": 0
+      }
+    },
+    "by_call": [
+      {
+        "n": 10,
+        "passed": 10,
+        "median_ms": 1377.0,
+        "p95_ms": 2551,
+        "max_ms": 2551,
+        "over_2000_ms": 1,
+        "recovered": 0
+      },
+      {
+        "n": 10,
+        "passed": 10,
+        "median_ms": 1305.5,
+        "p95_ms": 2392,
+        "max_ms": 2392,
+        "over_2000_ms": 1,
+        "recovered": 0
+      },
+      {
+        "n": 10,
+        "passed": 10,
+        "median_ms": 1281.0,
+        "p95_ms": 2144,
+        "max_ms": 2144,
+        "over_2000_ms": 1,
+        "recovered": 0
+      },
+      {
+        "n": 10,
+        "passed": 10,
+        "median_ms": 1343.5,
+        "p95_ms": 1939,
+        "max_ms": 1939,
+        "over_2000_ms": 0,
+        "recovered": 0
+      },
+      {
+        "n": 10,
+        "passed": 10,
+        "median_ms": 1289.0,
+        "p95_ms": 2490,
+        "max_ms": 2490,
+        "over_2000_ms": 1,
+        "recovered": 0
+      }
+    ],
+    "by_question": {
+      "explain": {
+        "n": 5,
+        "passed": 5,
+        "median_ms": 2392,
+        "p95_ms": 2551,
+        "max_ms": 2551,
+        "over_2000_ms": 4,
+        "recovered": 0
+      },
+      "compare": {
+        "n": 5,
+        "passed": 5,
+        "median_ms": 1495,
+        "p95_ms": 1727,
+        "max_ms": 1727,
+        "over_2000_ms": 0,
+        "recovered": 0
+      },
+      "change": {
+        "n": 5,
+        "passed": 5,
+        "median_ms": 1094,
+        "p95_ms": 1237,
+        "max_ms": 1237,
+        "over_2000_ms": 0,
+        "recovered": 0
+      },
+      "latest": {
+        "n": 5,
+        "passed": 5,
+        "median_ms": 971,
+        "p95_ms": 1038,
+        "max_ms": 1038,
+        "over_2000_ms": 0,
+        "recovered": 0
+      },
+      "history": {
+        "n": 5,
+        "passed": 5,
+        "median_ms": 1118,
+        "p95_ms": 1133,
+        "max_ms": 1133,
+        "over_2000_ms": 0,
+        "recovered": 0
+      },
+      "interrupt": {
+        "n": 5,
+        "passed": 5,
+        "median_ms": 1726,
+        "p95_ms": 1730,
+        "max_ms": 1730,
+        "over_2000_ms": 0,
+        "recovered": 0
+      },
+      "payoff": {
+        "n": 5,
+        "passed": 5,
+        "median_ms": 1119,
+        "p95_ms": 1188,
+        "max_ms": 1188,
+        "over_2000_ms": 0,
+        "recovered": 0
+      },
+      "shorter": {
+        "n": 5,
+        "passed": 5,
+        "median_ms": 1499,
+        "p95_ms": 1608,
+        "max_ms": 1608,
+        "over_2000_ms": 0,
+        "recovered": 0
+      },
+      "fees": {
+        "n": 5,
+        "passed": 5,
+        "median_ms": 1065,
+        "p95_ms": 1086,
+        "max_ms": 1086,
+        "over_2000_ms": 0,
+        "recovered": 0
+      },
+      "currency": {
+        "n": 5,
+        "passed": 5,
+        "median_ms": 1595,
+        "p95_ms": 1695,
+        "max_ms": 1695,
+        "over_2000_ms": 0,
+        "recovered": 0
+      }
+    },
+    "setup_ms": [
+      6212,
+      511,
+      519,
+      530,
+      622
+    ],
+    "grounding_warnings": 0,
+    "verifier": {
+      "turns": 50,
+      "verified": 50,
+      "verified_read_turns": 40,
+      "recovered_turns": 0,
+      "audio_median_ms": 1326.0,
+      "audio_p95_ms": 2392,
+      "audio_within_target": 24,
+      "stages_ms": {
+        "dispatch": {
+          "n": 50,
+          "median": 44.63,
+          "p95": 334.47
+        },
+        "endpoint_to_pcm": {
+          "n": 50,
+          "median": 647.82,
+          "p95": 1739.44
+        },
+        "endpoint_to_tool": {
+          "n": 50,
+          "median": 0.4,
+          "p95": 973.38
+        },
+        "result_to_pcm": {
+          "n": 50,
+          "median": 482.86,
+          "p95": 845.02
+        },
+        "transcript_wait": {
+          "n": 50,
+          "median": 0.03,
+          "p95": 0.23
+        },
+        "upstream_gap": {
+          "n": 45,
+          "median": 0,
+          "p95": 0
+        }
+      },
+      "cards_within_target": 45,
+      "card_max_ms": 1645,
+      "flush_max_ms": 209,
+      "gates": {
+        "functional": true,
+        "audio_median": false,
+        "audio_p95": false,
+        "evidence": true,
+        "interrupt": true
+      }
+    },
+    "input_sha256": "9be4772e771c6c9a74ef8a926411a40cb8047fb751657bc12e2275056a71f781"
+  }
+}

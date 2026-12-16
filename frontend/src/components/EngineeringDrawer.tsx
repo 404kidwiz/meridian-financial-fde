@@ -226,10 +226,16 @@ export function EngineeringDrawer({
               if (e.key === "ArrowRight" || e.key === "ArrowLeft") {
                 e.preventDefault();
                 const next =
-                  tabs[(i + (e.key === "ArrowRight" ? 1 : tabs.length - 1)) % tabs.length];
+                  tabs[
+                    (i + (e.key === "ArrowRight" ? 1 : tabs.length - 1)) %
+                      tabs.length
+                  ];
                 setMessage("");
                 setError("");
                 setTab(next);
+                e.currentTarget.parentElement
+                  ?.querySelectorAll<HTMLButtonElement>('[role="tab"]')
+                  [tabs.indexOf(next)]?.focus();
               }
             }}
           >

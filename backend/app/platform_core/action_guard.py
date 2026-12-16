@@ -4,6 +4,7 @@ import asyncio
 import hashlib
 import hmac
 import json
+import math
 import secrets
 from dataclasses import dataclass
 from datetime import UTC, date, datetime, timedelta
@@ -31,7 +32,7 @@ POLICIES = {
 }
 
 # The demo runs one worker with an allowlisted set of personas. Reissuing an
-# action, changing workflow or opening a second session keeps the same budget.
+# action or switching workflows preserves the budget within a review.
 _failures: dict[tuple[str, str], list[datetime]] = {}
 _submissions: dict[str, asyncio.Task] = {}
 
@@ -50,7 +51,15 @@ def _attempts(session: SessionState, *, failed: bool = False) -> int:
     recent = [stamp for stamp in _failures.get(key, []) if stamp > now - ATTEMPT_WINDOW]
     if failed and len(recent) < MAX_FAILURES:
         recent.append(now)
-    _failures[key] = recent
+    if failed:
+        # Public tenant IDs are short-lived. Discard inactive budgets.
+        for other, stamps in list(_failures.items()):
+            if stamps[-1] <= now - ATTEMPT_WINDOW:
+                del _failures[other]
+    if recent:
+        _failures[key] = recent
+    else:
+        _failures.pop(key, None)
     return MAX_FAILURES - len(recent)
 
 
@@ -141,6 +150,11 @@ class PendingAction(BaseModel):
             requires_otp=self.requires_otp,
             account_suffix=self.account_id[-4:],
         )
+        if self.reason == "locked":
+            failures = _failures.get((self.tenant_id, self.customer_id), [])
+            if len(failures) >= MAX_FAILURES:
+                remaining = failures[0] + ATTEMPT_WINDOW - _now()
+                data["retry_after_seconds"] = max(0, math.ceil(remaining.total_seconds()))
         if self.receipt:
             data.update(ticket_id=self.receipt["ticket_id"], receipt=self.receipt, replayed=False)
         return data

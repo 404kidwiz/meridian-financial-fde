@@ -12,16 +12,22 @@ import {
 } from "lucide-react";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { Action, Turn } from "../state/types";
-import { type Session, type Workflow, loans, cards, elena } from "../lib/api";
+import { type Session, type Workflow, loans, cards, marcus } from "../lib/api";
 import { Mark, Badge, Chip, Card } from "./ui";
 import { date, checking } from "../lib/format";
 
 export const comparisonQuestion =
   "Why did my payment increase and what if I pay $5,000 extra?";
-const prompts = [
+const prompts: {
+  title: string;
+  description: string;
+  message: string;
+  icon: typeof CreditCard;
+  workflow?: Workflow;
+}[] = [
   {
     title: "Explain my payment",
-    description: "Compare a $5,000.00 prepayment",
+    description: "Understand the change in my bill",
     icon: Calculator,
     message: comparisonQuestion,
   },
@@ -38,6 +44,7 @@ const prompts = [
     message: "Am I eligible for early payoff?",
   },
   {
+    workflow: cards,
     title: "Dispute a charge",
     description: "Review my Apex Rewards Visa",
     icon: CreditCard,
@@ -55,10 +62,28 @@ export function JourneyChips({
   compact?: boolean;
   disabled?: boolean;
 }) {
-  const buttons = prompts.map(
-    ({ title, description, message, icon: Icon }, i) => {
-      if (session.customer_id === elena && i !== 2) return null;
-      const ask = () => onAsk(i === 3 ? cards : loans, message);
+  const actions =
+    session.customer_id === marcus
+      ? prompts
+      : [
+          {
+            title: "Check next payment",
+            description: "See the scheduled amount and total due",
+            icon: CalendarCheck,
+            message: "What's my next payment?",
+          },
+          prompts[1],
+          prompts[2],
+          {
+            title: "Find my last payment",
+            description: "Check the most recent settled installment",
+            icon: History,
+            message: "What was my last payment?",
+          },
+        ];
+  const buttons = actions.map(
+    ({ title, description, message, icon: Icon, workflow = loans }) => {
+      const ask = () => onAsk(workflow, message);
       return compact ? (
         <Chip key={title} disabled={disabled} onClick={ask}>
           <Icon />
@@ -85,7 +110,7 @@ export function JourneyChips({
     <div className="actions quick">{buttons}</div>
   ) : (
     <Card className="guides">
-      <h3>Choose a question</h3>
+      <h3>Quick actions</h3>
       <div className="chips">{buttons}</div>
     </Card>
   );
@@ -226,9 +251,9 @@ export function ConversationPane({
         <div className="welcome">
           <h1>How can I help, {session.customer.name.split(" ")[0]}?</h1>
           <p className="muted">
-            Ask about your accounts by text
-            {session.capabilities.voice === "Live" ? " or voice" : ""}, or start
-            with a question below.
+            {session.workflow_id === cards
+              ? "Review a charge, check posted interest or ask about your statement."
+              : "Ask about your payment, interest rate or payoff options."}
           </p>
         </div>
       ) : (
@@ -294,7 +319,7 @@ export function ConversationPane({
             }
           }}
         />
-        <button className="btn" disabled={disabled}>
+        <button className="btn" disabled={disabled || !text.trim()}>
           <ArrowUp />
           Send
         </button>

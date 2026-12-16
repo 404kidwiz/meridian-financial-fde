@@ -1,0 +1,10 @@
+English speech recognition model
+
+NVIDIA FastConformer CTC Large English (stt_en_fastconformer_ctc_large)
+https://huggingface.co/nvidia/stt_en_fastconformer_ctc_large
+Creative Commons Attribution 4.0 International
+https://creativecommons.org/licenses/by/4.0/
+
+The k2-fsa sherpa-onnx project converted the model to ONNX and quantized
+it to INT8. Meridian uses the converted weights and token file unchanged.
+https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/sherpa-onnx-nemo-fast-conformer-ctc-en-24500-int8.tar.bz2

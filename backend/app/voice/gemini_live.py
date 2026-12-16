@@ -1,5 +1,7 @@
 """Native Gemini Live. The server alone holds credentials and resume handles."""
 
+import asyncio
+import logging
 from collections import deque
 from contextlib import asynccontextmanager
 
@@ -9,14 +11,27 @@ from google.genai import types
 
 from app.config import settings
 from app.platform_core.tool_registry import declarations
+from app.voice import read_model
 from app.voice.transport import Command
+
+log = logging.getLogger("meridian.voice")
+
+# Frames are 20 ms of mono PCM16 at 16 kHz. Start work during the pause,
+# but never use a partial transcript to shorten the speech boundary.
+PREDICT_QUIET_FRAMES = 2
+END_QUIET_FRAMES = 16
+PREDICTION_GRACE_SECONDS = 0.42  # 280 ms of overlap + up to 420 ms on a busy CPU.
+# Preserve 160 ms of trailing context for the decoder without waiting for it.
+DECODER_PADDING = bytes((8 - PREDICT_QUIET_FRAMES) * 640)
 
 INSTRUCTIONS = """You are Meridian, a concise US customer servicing assistant.
 Always speak US English, including after interruptions, language requests and reconnects.
 Never mirror another language. The caller already heard your welcome. A greeting,
 hesitation, noise or unclear fragment is not an account question. Ask the caller
 to repeat their question in English. Never infer a lookup from prior turns alone.
-Call a fresh function immediately, without a preamble, for every account question, even repeated questions or changes
+For a server readback, speak the supplied verified answer immediately in English.
+Never call a function during readback. For spoken account questions call a fresh
+function immediately, without a preamble, even for repeated questions or changes
 of amount. Tool results expire after each answer. For an extra payment use
 simulate_prepayment. Only use a combined payment explanation
 and prepayment comparison when the customer also asks why a payment changed.
@@ -83,21 +98,86 @@ def config(workflow_id: str, handle: str | None):
 
 
 class GeminiLive:
-    def __init__(self, live):
+    def __init__(self, live, *, recognize=None):
         self.live = live
         self.vad = webrtcvad.Vad(2)
         self.preroll = deque(maxlen=10)
         self.active = self.manual = False
         self.voiced = self.quiet = 0
+        self.recognize = recognize
+        self.can_buffer = lambda: True
+        self.route_read = None
+        self.buffer: list[bytes] | None = None
+        self.decoder_prefix = b""
+        self.prediction: asyncio.Task | None = None
+
+    def discard_prediction(self):
+        if self.prediction:
+            self.prediction.cancel()
+            self.prediction = None
+
+    def discard_input(self):
+        self.preroll.clear()
+        self.voiced = 0
+        if self.buffer is not None:
+            self.buffer = None
+            self.active = False
+            self.quiet = 0
+            self.discard_prediction()
+
+    async def predict(self, pcm: bytes):
+        try:
+            return await asyncio.to_thread(self.recognize, pcm)
+        except Exception:
+            return ""
+
+    async def native(self):
+        """Deliver a deferred utterance exactly once, including its original pre-roll."""
+        if self.buffer is None:
+            return
+        frames, self.buffer = self.buffer, None
+        self.discard_prediction()
+        await self.live.send_realtime_input(activity_start=types.ActivityStart())
+        for frame in frames:
+            await self.pcm(frame)
 
     async def start(self):
         if not self.active:
-            await self.live.send_realtime_input(activity_start=types.ActivityStart())
+            if self.recognize and self.route_read and not self.manual and self.can_buffer():
+                # On connect, speech can begin before the pre-roll fills. Give
+                # the decoder its usual lead-in without delaying the caller.
+                self.decoder_prefix = bytes((self.preroll.maxlen - len(self.preroll)) * 640)
+                self.buffer = []
+            else:
+                await self.live.send_realtime_input(activity_start=types.ActivityStart())
             self.active = True
             self.quiet = 0
 
     async def end(self):
         self.preroll.clear()
+        if self.buffer is not None:
+            # An explicit end, lost microphone or new speech never commits
+            # a partial prediction. Only the full VAD boundary can select a read.
+            text = ""
+            if self.prediction and self.quiet >= END_QUIET_FRAMES and not self.manual:
+                try:
+                    text = await asyncio.wait_for(self.prediction, timeout=PREDICTION_GRACE_SECONDS)
+                except TimeoutError:
+                    log.info("voice recognition timed out, forwarding original audio")
+                except asyncio.CancelledError:
+                    if asyncio.current_task().cancelling():
+                        raise
+                    return  # Discarded by verification, Stop or a switch to text.
+                if self.buffer is None:
+                    return
+            self.discard_prediction()
+            if text and self.route_read(text):
+                self.buffer = None
+                self.active = False
+            else:
+                if self.quiet >= END_QUIET_FRAMES:
+                    log.info("voice native fallback, recognition returned text=%s", bool(text))
+                await self.native()
         self.voiced = self.quiet = 0
         if self.manual and self.active:
             # An immediate button release can clip the final word in Live's
@@ -110,6 +190,11 @@ class GeminiLive:
             self.active = False
 
     async def pcm(self, data):
+        if self.buffer is not None:
+            self.buffer.append(data)
+            if len(self.buffer) >= 300:  # Six seconds. Stream longer questions directly.
+                await self.native()
+            return
         await self.live.send_realtime_input(
             audio=types.Blob(data=data, mime_type="audio/pcm;rate=16000")
         )
@@ -131,14 +216,32 @@ class GeminiLive:
             return
         await self.pcm(data)
         self.quiet = 0 if speech else self.quiet + 1
+        if self.buffer is not None:
+            if speech:
+                self.discard_prediction()
+            elif self.quiet == PREDICT_QUIET_FRAMES:
+                # Only the recognizer gets padding. Native fallback needs the exact microphone input.
+                pcm = self.decoder_prefix + b"".join(self.buffer) + DECODER_PADDING
+                self.prediction = asyncio.create_task(self.predict(pcm))
         # A 200 ms endpoint split "two thousand ... dollars" in replay.
         # Use that earlier signal only for speculative reads.
-        if self.quiet >= 16:
+        if self.quiet >= END_QUIET_FRAMES:
             await self.end()
 
     @property
+    def prediction_lead(self):
+        """Remaining pause in seconds, signalled once when recognition starts."""
+        if self.prediction is not None and self.quiet == PREDICT_QUIET_FRAMES:
+            return (END_QUIET_FRAMES - PREDICT_QUIET_FRAMES) * 0.02
+        return 0.0
+
+    @property
     def preparing(self):
-        return self.active and not self.manual and self.quiet == 10
+        return (
+            self.active
+            and not self.manual
+            and (self.quiet == 10 or (self.buffer is not None and len(self.buffer) == 45))
+        )
 
     async def messages(self):
         # receive() ends at an interaction boundary, not at the end of the call.
@@ -155,7 +258,7 @@ class GeminiLive:
             case "audio":
                 await self.audio(command.data)
             case "begin_audio":
-                self.preroll.clear()
+                self.discard_input()
                 self.manual = True
                 await self.start()
             case "end_audio":
@@ -174,6 +277,7 @@ class GeminiLive:
 
 @asynccontextmanager
 async def connect(workflow_id: str, handle: str | None):
+    recognize = await asyncio.to_thread(read_model.load) if workflow_id == "personal_loans" else None
     async with (
         # The SDK defaults to v1, which does not expose BidiGenerateContent.
         genai.Client(
@@ -183,4 +287,8 @@ async def connect(workflow_id: str, handle: str | None):
     ):
         if live.setup_complete is None:
             raise ConnectionError("Live setup incomplete")
-        yield GeminiLive(live)
+        provider = GeminiLive(live, recognize=recognize)
+        try:
+            yield provider
+        finally:
+            provider.discard_input()

@@ -3,6 +3,7 @@
 import re
 from decimal import Decimal
 
+from app.mock_enterprise.seed import PROFILES
 from .evidence import SMALL, TENS, words
 
 FOREIGN = re.compile(
@@ -96,7 +97,7 @@ def asks_about_increase(text: str) -> bool:
         re.search(
             r"\b(?:emi|payment|installment)\s+(?:(?:has|is|was)\s+)?"
             r"(?:increased|went up|gone up|changed|higher|different)\b"
-            r"|\bwhy (?:did|does) (?:my |the )?(?:monthly )?(?:emi|payment|installment) "
+            r"|\b(?:did|why does) (?:my |the )?(?:monthly )?(?:emi|payment|installment) "
             r"(?:increase|go up|change)\b",
             text,
             re.IGNORECASE,
@@ -105,7 +106,16 @@ def asks_about_increase(text: str) -> bool:
 
 
 def denied(session, text: str) -> bool:
-    other = r"\b(elena|rostova)\b" if session.customer_id == "cust_marcus_01" else r"\b(marcus|vance)\b"
+    other = (
+        r"\b(?:"
+        + "|".join(
+            re.escape(part)
+            for profile in PROFILES
+            if profile["id"] != session.customer_id
+            for part in profile["name"].split()
+        )
+        + r")\b"
+    )
     return bool(
         re.search(
             other + r"|\b(?:cust_|sess_|[lc][nc]-\d)|someone else|another customer", text, re.IGNORECASE
@@ -175,8 +185,9 @@ def parse(session, message: str) -> tuple[str, dict]:
         return "help", {}
     if re.search(r"failed|failures?|declined|bounce|return fee|waiv|missed", text):
         return "failed_payments", {}
-    if re.search(r"emi|payment|installment", text) and re.search(
-        r"differ|went up|increas|higher|gone up|change", text
+    if re.search(r"emi|payment|installment", text) and (
+        re.search(r"differ|went up|increas|higher|gone up|change", text)
+        or (value is None and asks_about_increase(text))
     ):
         return ("compare_payment", args) if value is not None else ("explain_payment", {})
     if re.search(

@@ -7,6 +7,7 @@ from typing import Annotated
 from fastapi import Depends, HTTPException, Request
 
 from app.config import settings
+from app.platform_core.state_store import sessions
 
 from . import chaos, seed
 
@@ -33,8 +34,18 @@ async def context(request: Request) -> Context:
     session = headers.get("x-session-id")
     account = headers.get("x-account-id")
     owner = seed.CUSTOMERS.get(customer)
+    isolated = settings.preview_limits or not settings.allow_operator
+    visit = sessions.get(session) if session else None
+    if isolated:
+        if (
+            not visit
+            or visit.retired
+            or (tenant, customer, account)
+            != (visit.tenant_id, visit.customer_id, visit.active_account_id)
+        ):
+            raise HTTPException(403, "Invalid review scope")
     if (
-        tenant != seed.TENANT
+        (not isolated and tenant != seed.TENANT)
         or not owner
         or not session
         or not account

@@ -1,0 +1,40 @@
+{
+  "guided_load": [
+    {"concurrency": 1, "completed": 20, "errors": 0, "first_ms": {"n": 20, "min": 161.98, "max": 849.36, "p50": 342.6, "p95": 824.31}, "total_ms": {"n": 20, "min": 162.52, "max": 849.7, "p50": 342.92, "p95": 824.56}, "calculation_ms": {"n": 10, "min": 0.0, "max": 0.17, "p50": 0.01}},
+    {"concurrency": 10, "completed": 40, "errors": 0, "first_ms": {"n": 40, "min": 190.7, "max": 933.55, "p50": 373.8, "p95": 791.2}, "total_ms": {"n": 40, "min": 191.05, "max": 934.0, "p50": 374.22, "p95": 792.06}, "calculation_ms": {"n": 20, "min": 0.0, "max": 0.14, "p50": 0.01, "p95": 0.14}},
+    {"concurrency": 50, "completed": 200, "errors": 0, "first_ms": {"n": 200, "min": 183.07, "max": 1016.12, "p50": 454.43, "p95": 962.1, "p99": 996.6}, "total_ms": {"n": 200, "min": 183.55, "max": 1016.78, "p50": 454.84, "p95": 963.14, "p99": 997.61}, "calculation_ms": {"n": 100, "min": 0.0, "max": 1.83, "p50": 0.02, "p95": 0.18, "p99": 0.3}}
+  ],
+  "failure_recovery": [
+    {"preset": "normal", "ok": true, "total_ms": 727.16, "retries": 0},
+    {"preset": "slow_payments", "ok": true, "total_ms": 1517.12, "retries": 0},
+    {"preset": "payments_unavailable", "ok": true, "total_ms": 2504.86, "retries": 1},
+    {"preset": "normal", "ok": true, "total_ms": 576.9, "retries": 0}
+  ],
+  "actions": [
+    {"case": "race", "ok": true, "duration_ms": 425.7, "approval_http": [200, 200], "tickets": 1, "audit_events": 1, "replayed": true},
+    {"case": "otp", "ok": true, "duration_ms": 762.25, "approval_http": [200], "tickets": 1, "audit_events": 1, "replayed": true},
+    {"case": "lost_receipt", "ok": true, "duration_ms": 601.31, "approval_http": [504], "tickets": 1, "audit_events": 1, "replayed": true}
+  ],
+  "live_text": [
+    {"expected": ["payment_change", "scenario_comparison"], "received": ["payment_change", "scenario_comparison"], "first_ms": 2164.5, "total_ms": 2164.9, "mode": "Live", "ok": true},
+    {"expected": ["scenario_comparison"], "received": ["scenario_comparison"], "first_ms": 2597.0, "total_ms": 2597.4, "mode": "Live", "ok": true},
+    {"expected": ["failed_payments"], "received": ["failed_payments"], "first_ms": 2187.3, "total_ms": 2187.6, "mode": "Live", "ok": true},
+    {"expected": ["eligibility"], "received": ["eligibility"], "first_ms": 1978.7, "total_ms": 1979.1, "mode": "Live", "ok": true},
+    {"expected": ["result"], "received": ["result"], "first_ms": 2808.2, "total_ms": 2808.4, "mode": "Live", "ok": true},
+    {"expected": ["payment_change"], "received": ["payment_change"], "first_ms": 2226.5, "total_ms": 2226.9, "mode": "Live", "ok": true},
+    {"expected": ["eligibility"], "received": ["eligibility"], "first_ms": 1983.2, "total_ms": 1984.3, "mode": "Live", "ok": true},
+    {"expected": ["scenario_comparison"], "received": ["scenario_comparison"], "first_ms": 1921.7, "total_ms": 1922.1, "mode": "Live", "ok": true},
+    {"expected": ["transaction_review"], "received": ["transaction_review"], "first_ms": 1284.1, "total_ms": 1284.4, "mode": "Live", "ok": true},
+    {"expected": ["transaction_review"], "received": ["transaction_review"], "first_ms": 1307.7, "total_ms": 1308.4, "mode": "Live", "ok": true},
+    {"expected": ["payment_change", "scenario_comparison"], "received": ["payment_change", "scenario_comparison"], "first_ms": 1343.8, "total_ms": 1344.4, "mode": "Live", "ok": true},
+    {"expected": ["scenario_comparison"], "received": ["scenario_comparison"], "first_ms": 1527.4, "total_ms": 1527.8, "mode": "Live", "ok": true},
+    {"expected": ["failed_payments"], "received": ["failed_payments"], "first_ms": 1570.2, "total_ms": 1570.5, "mode": "Live", "ok": true},
+    {"expected": ["eligibility"], "received": ["eligibility"], "first_ms": 1258.8, "total_ms": 1259.1, "mode": "Live", "ok": true},
+    {"expected": ["result"], "received": ["result"], "first_ms": 1303.9, "total_ms": 1304.2, "mode": "Live", "ok": true},
+    {"expected": ["payment_change"], "received": ["payment_change"], "first_ms": 1348.7, "total_ms": 1349.2, "mode": "Live", "ok": true},
+    {"expected": ["eligibility"], "received": ["eligibility"], "first_ms": 1411.6, "total_ms": 1412.2, "mode": "Live", "ok": true},
+    {"expected": ["scenario_comparison"], "received": ["scenario_comparison"], "first_ms": 1600.6, "total_ms": 1601.0, "mode": "Live", "ok": true},
+    {"expected": ["transaction_review"], "received": ["transaction_review"], "first_ms": 1012.7, "total_ms": 1013.0, "mode": "Live", "ok": true},
+    {"expected": ["transaction_review"], "received": ["transaction_review"], "first_ms": 1165.6, "total_ms": 1166.1, "mode": "Live", "ok": true}
+  ]
+}

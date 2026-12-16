@@ -17,13 +17,22 @@ def explain_payment(data: dict) -> dict:
     old, current = loan["prior_scheduled_cents"], loan["scheduled_cents"]
     if not loan.get("reset_date"):
         return result(
-            "Your fixed-rate schedule shows no increase.",
+            f"Your fixed monthly payment is {usd(current)}."
+            + (
+                f" The total due is {usd(loan['due_cents'])}. Check failed payments for the fee details."
+                if loan["due_cents"] > current
+                else " Your rate has not changed."
+            ),
             card(
                 "result",
                 "Current installment",
                 ["Loan repayment schedule"],
                 scheduled_payment_cents=current,
-                rows=[{"label": "Scheduled payment", "value": usd(current)}],
+                total_due_cents=loan["due_cents"],
+                rows=[
+                    {"label": "Scheduled payment", "value": usd(current)},
+                    {"label": "Total due", "value": usd(loan["due_cents"])},
+                ],
             ),
         )
     with telemetry.span("calculation"):
@@ -96,6 +105,12 @@ def prepayment(session, data: dict, amount: int, strategy: str, request: bool) -
     policy = rule(data, "POL-PP-01")
     if not loan or not policy or policy["fee_percent"] != "0.00":
         return unavailable("the loan" if not loan else "the prepayment policy")
+    if loan["principal_cents"] <= policy["minimum_cents"]:
+        return {
+            "text": f"Your remaining principal of {usd(loan['principal_cents'])} is at or below the {usd(policy['minimum_cents'])} minimum for a partial prepayment. Check early payoff instead.",
+            "supersede": True,
+            "last_scenario": None,
+        }
     if amount >= loan["principal_cents"]:
         return {
             "text": "That would cover the outstanding principal. Ask about early payoff for a payoff review."
@@ -305,6 +320,10 @@ def failed_payments(data: dict) -> dict:
     text = f"{recovered} of {len(failures)} failed payments were recovered."
     if eligible:
         text += f" You can request a one-time review of the {usd(charged[0]['fee_cents'])} return fee."
+    elif charged and ledger["waiver_used"]:
+        text += " The one-time fee waiver has already been used."
+    if recovered < len(failures):
+        text += " Check the outstanding payment before trying again."
     return result(text, evidence)
 
 
@@ -335,7 +354,10 @@ def early_payoff(data: dict, *, options: bool = False) -> dict:
     policies = [policy]
     rows = []
     if options:
-        if extra := rule(data, "POL-PP-01"):
+        if (extra := rule(data, "POL-PP-01")) and loan["principal_cents"] <= extra["minimum_cents"]:
+            policies.append(extra)
+            answer += " The remaining principal is too low for a partial prepayment."
+        elif extra:
             policies.append(extra)
             partial = (
                 f"Alternatively, compare a partial prepayment of at least {usd(extra['minimum_cents'])} "

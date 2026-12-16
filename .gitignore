@@ -3,6 +3,7 @@
 .env.*
 !.env.example
 .venv/
+.voice-model/
 __pycache__/
 *.pyc
 *.sqlite*

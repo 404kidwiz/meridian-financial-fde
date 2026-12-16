@@ -50,6 +50,17 @@ class VoiceReads:
                 if dep in IMMUTABLE and dep not in self.tasks:
                     self.tasks[dep] = asyncio.create_task(self._read(dep))
 
+    def refresh_expiring(self, lead: float):
+        """Replace snapshots that will be stale at speech end, while ASR runs."""
+        if not self._current() or not self._eligible():
+            return
+        deadline = time.monotonic() + lead
+        for dep, task in self.tasks.items():
+            if task.done() and not task.cancelled():
+                data, _, finished = task.result()
+                if data and deadline - finished > MAX_AGE:
+                    self.tasks[dep] = asyncio.create_task(self._read(dep))
+
     async def _read(self, dep):
         # No status or trace may escape before a verified tool actually needs the read.
         telemetry.active.set(None)

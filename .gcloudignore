@@ -29,4 +29,5 @@ frontend/test-results/
 **/.ruff_cache/
 **/node_modules/
 **/.venv/
+backend/.voice-model/
 **/dist/

@@ -5,6 +5,7 @@ export type Session = {
   customer_id: string;
   workflow_id: Workflow;
   customer: { name: string };
+  profiles: { id: string; name: string; has_card: boolean }[];
   operator: boolean;
   capabilities: {
     text: "Guided" | "Live" | "Degraded";
@@ -13,7 +14,7 @@ export type Session = {
   active_account_id: string;
 };
 export const marcus = "cust_marcus_01";
-export const elena = "cust_elena_02";
+
 export const loans = "personal_loans";
 export const cards = "credit_cards";
 

@@ -11,7 +11,7 @@ from fastapi.testclient import TestClient
 from app.config import settings
 from app.main import app
 from app.platform_core import llm_client, orchestrator, preview_limits as limits
-from app.platform_core.state_store import SessionState
+from app.platform_core.state_store import sessions
 from app.voice import gemini_live
 
 
@@ -46,7 +46,8 @@ async def test_exhausted_text_budget_uses_verified_guided_path(client, monkeypat
     monkeypatch.setattr(settings, "openrouter_api_key", "offline")
     monkeypatch.setattr(limits, "text", limits.HourlyLimit(0))
     for _ in range(2):
-        s = SessionState()
+        issued = await client.post("/api/auth/session", json={})
+        s = sessions[issued.json()["session_id"]]
         turn = await orchestrator.begin_turn(s)
         events = await orchestrator.execute(s, turn, "What was my last payment?")
         assert events[-1]["text_mode"] == "Degraded"

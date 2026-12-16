@@ -9,6 +9,7 @@ export class PcmPlayer {
   private readonly cleanups = new Set<() => void>()
   private gain: GainNode
   private cursor = 0
+  private maxGap = 0
   private carry?: number
   private generation = -1
 
@@ -32,7 +33,11 @@ export class PcmPlayer {
   }
 
   private handleStateChange = () => {
-    if (this.context.state === 'running' && this.playing && this.cursor < this.context.currentTime) {
+    if (
+      this.context.state === 'running' &&
+      this.playing &&
+      this.cursor < this.context.currentTime
+    ) {
       this.cursor = this.context.currentTime
     }
     this.onStateChange?.(this.context.state)
@@ -45,6 +50,9 @@ export class PcmPlayer {
 
   get queuedMs() {
     return Math.max(0, this.cursor - this.context.currentTime) * 1000
+  }
+  get maxGapMs() {
+    return this.maxGap * 1000
   }
   get playing() {
     return this.sources.size > 0
@@ -86,6 +94,7 @@ export class PcmPlayer {
     }
     this.sources.add(source)
     const start = Math.max(this.context.currentTime, this.cursor)
+    if (this.cursor) this.maxGap = Math.max(this.maxGap, start - this.cursor)
     source.start(start)
     this.cursor = start + buffer.duration
     return start
@@ -98,6 +107,7 @@ export class PcmPlayer {
     this.sources.clear()
     this.carry = undefined
     this.cursor = 0
+    this.maxGap = 0
 
     if (!oldSources.length) return queued
 

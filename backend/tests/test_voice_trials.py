@@ -24,6 +24,51 @@ class Socket:
         return event if isinstance(event, bytes) else json.dumps(event)
 
 
+@pytest.mark.parametrize("marker", [1, 2, None, True])
+async def test_only_explicit_same_turn_readback_can_finish_a_recovery(marker):
+    ws = Socket(
+        {"type": "calculation", "kind": "eligibility", "generation": 1},
+        {"type": "status", "phase": "reconnecting", "preserve_generation": 1},
+        {"type": "ready", "preserve_generation": marker},
+        {"type": "audio_start", "generation": 1},
+        PCM,
+        {"type": "turn_complete", "generation": 1, "grounding_warning": False},
+    )
+    result = await trial(ws, "payoff", "eligibility", {"payoff": b""})
+    if type(marker) is int and marker == 1:
+        assert result["pass"] and result["recovered"] and result["first_pcm_ms"] >= result["evidence_ms"]
+    else:
+        assert not result["pass"]
+
+
+@pytest.mark.parametrize("bad_event", [None, "audio", "wrong_card", "no_card", "early_audio", "twice"])
+async def test_recovery_cannot_hide_missing_or_replayed_evidence(bad_event):
+    reconnect = {"type": "status", "phase": "reconnecting", "preserve_generation": 1}
+    start = {"type": "audio_start", "generation": 1}
+    frames = []
+    if bad_event != "no_card":
+        frames.append(
+            {
+                "type": "calculation",
+                "kind": "eligibility",
+                "generation": 2 if bad_event == "wrong_card" else 1,
+            }
+        )
+    if bad_event == "audio":
+        frames.extend([start, PCM])
+    frames.append(reconnect if bad_event else {"type": "status", "phase": "reconnecting"})
+    if bad_event == "early_audio":
+        frames.extend([start, PCM])
+    frames.append({"type": "ready", "preserve_generation": 1})
+    if bad_event == "twice":
+        frames.extend([reconnect, frames[-1]])
+    ws = Socket(
+        *frames, start, PCM, {"type": "turn_complete", "generation": 1, "grounding_warning": False}
+    )
+    result = await trial(ws, "payoff", "eligibility", {"payoff": b""})
+    assert not result["pass"]
+
+
 async def test_unexpected_interrupt_exits_before_timeout():
     ws = Socket(
         {"type": "audio_start", "generation": 3},
@@ -53,6 +98,72 @@ async def test_only_the_replacement_generation_can_pass_interruption(replacement
     assert result["pass"] is replacement
     assert result["cards"] == ["eligibility"]
     assert result["pcm_bytes"] == (len(PCM) if replacement else 0)
+
+
+@pytest.mark.parametrize("flush", [True, False])
+async def test_hosted_barge_in_needs_real_flush_and_replacement(flush):
+    frames = [
+        {"type": "calculation", "kind": "failed_payments", "generation": 6},
+        {"type": "audio_start", "generation": 6},
+        PCM,
+    ]
+    if flush:
+        frames += [
+            {"type": "interrupt_flush", "generation": 6, "source": "provider"},
+            {"type": "calculation", "kind": "eligibility", "generation": 8},
+            {"type": "audio_start", "generation": 8},
+            PCM,
+        ]
+    frames.append({"type": "turn_complete", "generation": 8 if flush else 6, "grounding_warning": False})
+    row = await trial(
+        Socket(*frames), "interrupt", "eligibility", {"history": b"", "interrupt": b""}, hosted=True
+    )
+    assert row["pass"] is flush
+    assert row["interruption_trigger"] == "audio_start" and row["replacement_sent"]
+    if flush:
+        assert row["cards"] == ["eligibility"]
+        assert row["card_generations"] == [row["audio_generation"]] == [8]
+        assert row["pcm_bytes"] == len(PCM)
+
+
+async def test_public_trial_uses_servicing_only_and_no_chaos(monkeypatch):
+    from unittest.mock import AsyncMock, MagicMock
+
+    conversation = driver["conversation"]
+    session = {
+        "operator": False,
+        "scopes": ["servicing"],
+        "capabilities": {"voice": "Live"},
+        "token": "synthetic",
+        "session_id": "fixture",
+    }
+    response = MagicMock()
+    response.raise_for_status.return_value.json.return_value = session
+    client = MagicMock()
+    client.return_value.__aenter__.return_value.post = AsyncMock(return_value=response)
+    stream = MagicMock()
+    stream.return_value.__aenter__.return_value = Socket(
+        {"type": "ready"},
+        {"type": "audio_start", "generation": 1},
+        PCM,
+        {"type": "interrupt_flush", "generation": 1, "source": "provider"},
+        {"type": "calculation", "kind": "eligibility", "generation": 3},
+        {"type": "audio_start", "generation": 3},
+        PCM,
+        {"type": "turn_complete", "generation": 3, "grounding_warning": False},
+    )
+    monkeypatch.setattr(driver["httpx"], "AsyncClient", client)
+    monkeypatch.setitem(conversation.__globals__, "connect", stream)
+    assert await conversation(
+        8000, [("interrupt", "", "eligibility")], {"history": b"", "interrupt": b""}, hosted=True
+    )
+    origin = driver["PREVIEW"]
+    assert client.call_args.kwargs["base_url"] == origin
+    client.return_value.__aenter__.return_value.post.assert_awaited_once_with(
+        "/api/auth/session", json={"operator": False}, headers={"Origin": origin}
+    )
+    assert stream.call_args.args[0] == origin.replace("https:", "wss:") + "/ws/voice/fixture"
+    assert stream.call_args.kwargs["origin"] == origin
 
 
 def test_acceptance_distinguishes_speed_reliability_and_missing_evidence():
@@ -195,6 +306,7 @@ async def test_live_projection_checks_reject_stale_terms_and_wrong_strategy(
                 "type": "turn_complete",
                 "generation": 7,
                 "grounding_warning": False,
+                "voice_route": "verified_read",
                 "voice_ms": {"dispatch": 17.8, "untrusted": "sensitive", "transcript_wait": "sensitive"},
             },
         )
@@ -202,6 +314,7 @@ async def test_live_projection_checks_reject_stale_terms_and_wrong_strategy(
         assert result["pass"] is (not override)
         assert result["pcm_bytes"] == len(PCM)
         assert result["voice_ms"] == {"dispatch": 17.8}
+        assert result["voice_route"] == "verified_read"
         assert "sensitive" not in json.dumps(result)
         if not override:
             for key in ("correct_savings", "correct_strategy", "signal", "generation"):

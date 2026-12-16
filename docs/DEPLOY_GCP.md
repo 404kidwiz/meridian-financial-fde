@@ -2,11 +2,32 @@
 
 The root Dockerfile builds the Vite bundle and serves it with FastAPI in one container. The process listens on 0.0.0.0 at the supplied PORT, defaults to 8080, enables `--proxy-headers --forwarded-allow-ips='*'` so Cloud Run's `X-Forwarded-Proto: https` header maps WebSocket upgrades to `wss` behind TLS termination, and uses loopback at that port for internal HTTP. The root `.gcloudignore` excludes `.env`, `.git`, local SQLite files, virtualenvs, `node_modules`, and test outputs from Cloud Build source uploads. Docker Compose binds to localhost. This handoff covers configuration only; verify the deployed revision and retire it after the review.
 
+## Voice dependencies
+
+The build downloads the [English recognizer](../backend/app/voice/NOTICE.txt) from the k2-fsa GitHub release. The installer checks the archive and both files against pinned SHA-256 digests. The image includes about 132 MB of model files. No recognition model download or extra provider credential is needed at runtime.
+
+The first loan call loads the model. Each worker allows one local inference at a time and sends competing or slow inputs to native Gemini. Check setup time, memory and the proportion of `verified_read` and `native` turns on the target CPU. The [voice measurements](FINAL-QA.md) cover sequential calls. Simultaneous voice capacity still needs separate measurement.
+
 ## Shared review preview
 
-The existing public preview is a short-lived exception for synthetic data. It uses `ALLOW_OPERATOR=false` and `PREVIEW_LIMITS=true`. The API denies operator scopes even when the browser requests them. Engineering, policy reload, reset and fault injection are available locally. Ticket history is shared by synthetic customer and account.
+The existing public preview is a short-lived exception for synthetic data. It uses `ALLOW_OPERATOR=false` and `PREVIEW_LIMITS=true`. The API denies operator scopes even when the browser requests them. Engineering, policy reload, reset and fault injection are available locally. The server assigns a private review scope on each fresh visit. Authenticated switches retain that scope. Ticket history and verification failures are separated by review and customer. Public reloads start a fresh synthetic visit. This separation is for demonstrations only.
 
 One process admits four simultaneous calls for up to 12 minutes each. Each rolling hour allows 20 Gemini connection attempts, including reconnects, and 120 OpenRouter planning requests. Voice reports capacity and leaves text available. Text falls back to guided rules and reports Degraded. These bounds reset on instance replacement. They cannot guarantee a billing ceiling or fairness between reviewers. Use project quotas, cost alerts and a controlled demo window. Retire the preview after review.
+
+## Checking the public release
+
+Verify the revision and traffic split before and after the sample. Check the serving image digest, health endpoint, asset hashes, a loan and a card snapshot, and denial of operator access. Leave public operator controls and fault injection disabled. Use synthetic read-only prompts and keep routine smoke checks read-only. Reserve synthetic submissions for an isolated acceptance walkthrough.
+
+The opt-in `--hosted` driver uses the fixed HTTPS preview origin and a servicing-only session. It sends real-time synthetic PCM over the public WebSocket. It needs macOS `say` and ffmpeg. It never needs a provider key on the client. **The hosted run incurs Gemini charges.** The report command grades the saved file offline.
+
+```bash
+cd backend
+records=$(mktemp -t meridian-voice)
+uv run --frozen python ../scripts/voice_trials.py --hosted --count 10 --runs 5 > "$records"
+uv run --frozen python ../scripts/voice_trials.py --report "$records"
+```
+
+During the sixth trial of each call, the hosted driver starts the replacement utterance at the first `audio_start` of the payment-history answer. It requires a real interruption flush and a new generation for the replacement answer. The local driver uses a deliberately slow lookup and interrupts at `pending`. Both measure first non-silent PCM from the end of the replacement question. Compare the two runs with that difference in mind. An incomplete sequence or failed threshold produces a nonzero report exit code.
 
 ## Private demo configuration
 

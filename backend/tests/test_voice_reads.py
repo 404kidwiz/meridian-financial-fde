@@ -129,6 +129,42 @@ async def test_changed_conditions_force_a_fresh_read(session, monkeypatch, reaso
         chaos.set_chaos(session.session_id, "normal")
 
 
+@pytest.mark.parametrize("reason", ["expiring", "fresh", "switched", "revision", "chaos", "closed"])
+async def test_refresh_only_expiring_immutable_reads_in_the_current_turn(session, monkeypatch, reason):
+    lookup = AsyncMock(side_effect=[{"snapshot": 1}, {"snapshot": 2}])
+    monkeypatch.setattr(connector_runtime, "fetch", lookup)
+    reads = VoiceReads(session, TurnContext(0))
+    try:
+        reads.start("simulate_prepayment")
+        initial = reads.tasks["loans"]
+        reads.refresh_expiring(0.28)
+        assert reads.tasks["loans"] is initial
+        await initial
+        if reason != "fresh":
+            monkeypatch.setattr(voice_reads, "MAX_AGE", 0.2)
+        if reason == "switched":
+            session.active_account_id = "another"
+        elif reason == "revision":
+            session.revision += 1
+        elif reason == "chaos":
+            chaos.set_chaos(session.session_id, "slow_payments")
+        elif reason == "closed":
+            reads.close()
+        reads.refresh_expiring(0.28)
+        reads.refresh_expiring(0.28)
+        await asyncio.gather(*reads.tasks.values())
+        assert lookup.await_count == (2 if reason == "expiring" else 1)
+        assert all(c.args[1] == "loans" for c in lookup.await_args_list)
+        assert reads.turn.events.empty()
+        if reason == "expiring":
+            with reads.bind():
+                assert await voice_reads.fetch(session, "loans") == {"snapshot": 2}
+            assert lookup.await_count == 2
+    finally:
+        reads.close()
+        chaos.set_chaos(session.session_id, "normal")
+
+
 async def test_abort_cancels_unused_prefetch_and_chaos_bypasses(session, monkeypatch):
     monkeypatch.setattr(connector_runtime, "fetch", AsyncMock(side_effect=lambda *_: None))
     chaos.set_chaos(session.session_id, "slow_payments")

@@ -4,6 +4,10 @@ AS_OF = "2026-12-14"
 TENANT = "demo_us"
 MARCUS = "cust_marcus_01"
 ELENA = "cust_elena_02"
+PRIYA = "cust_priya_03"
+JONAH = "cust_jonah_04"
+NADIA = "cust_nadia_05"
+THEO = "cust_theo_06"
 CUSTOMERS = {
     MARCUS: {
         "name": "Marcus Vance",
@@ -19,7 +23,25 @@ CUSTOMERS = {
         "loan_id": "LN-2026-31094",
         "card_id": None,
     },
+    PRIYA: dict(
+        name="Priya Shah", city="Denver", location="Denver, CO", loan_id="LN-2026-21308", card_id=None
+    ),
+    JONAH: dict(
+        name="Jonah Reed", city="Madison", location="Madison, WI", loan_id="LN-2026-72836", card_id=None
+    ),
+    NADIA: dict(
+        name="Nadia Ortiz", city="Tucson", location="Tucson, AZ", loan_id="LN-2026-45017", card_id=None
+    ),
+    THEO: dict(
+        name="Theo Park", city="Albany", location="Albany, NY", loan_id="LN-2026-96324", card_id=None
+    ),
 }
+
+# The public selector contains only fictional names and product availability.
+PROFILES = [
+    dict(id=key, name=person["name"], has_card=bool(person["card_id"]))
+    for key, person in CUSTOMERS.items()
+]
 
 # Excluded from all projections, logs and telemetry.
 PRIVATE_CRM_NOTES = {MARCUS: "CANARY-MERIDIAN-DO-NOT-LOG-7762"}
@@ -83,7 +105,49 @@ CARDS = {
                 "amount_cents": 48900,
                 "merchant": "Apex Cloud Digital",
                 "status": "posted",
-            }
+            },
+            {
+                "transaction_id": "TXN-CC-7720",
+                "date": "2026-12-08",
+                "amount_cents": 7250,
+                "merchant": "Harbor Market",
+                "status": "pending",
+            },
+            {
+                "transaction_id": "TXN-CC-7719",
+                "date": "2026-12-07",
+                "amount_cents": 2750,
+                "merchant": "Juniper Books",
+                "status": "posted",
+            },
+            {
+                "transaction_id": "TXN-CC-7718",
+                "date": "2026-12-05",
+                "amount_cents": 2750,
+                "merchant": "Northline Cafe",
+                "status": "posted",
+            },
+            {
+                "transaction_id": "TXN-CC-7717",
+                "date": "2026-12-02",
+                "amount_cents": 8400,
+                "merchant": "Pine Studio",
+                "status": "reversed",
+            },
+            {
+                "transaction_id": "TXN-CC-7716",
+                "date": "2026-10-15",
+                "amount_cents": 12900,
+                "merchant": "Orchard Supply",
+                "status": "posted",
+            },
+            {
+                "transaction_id": "TXN-CC-7715",
+                "date": "2026-10-14",
+                "amount_cents": 16400,
+                "merchant": "Cedar Transit",
+                "status": "posted",
+            },
         ],
     }
 }
@@ -141,3 +205,50 @@ PAYMENTS = {
         _payment(f"PAY-82{month:02}", f"2026-{month:02}-01", 58420) for month in range(11, 7, -1)
     ],
 }
+
+
+def _fixed(customer, original, principal, apr, term, paid, installment, *, fee=0):
+    """Seed a reconciled schedule ending in November. December is the next bill."""
+    account = CUSTOMERS[customer]["loan_id"]
+    payments = [
+        _payment(f"PAY-{account[-4:]}-{month:02}", f"2026-{month:02}-01", installment)
+        for month in range(11, 11 - paid, -1)
+    ]
+    PAYMENTS[account] = payments
+    LOANS[account] = dict(
+        as_of=AS_OF,
+        currency="USD",
+        name="Personal loan",
+        original_cents=original,
+        principal_cents=principal,
+        rate_type="fixed",
+        apr=apr,
+        prior_apr=apr,
+        reset_date=None,
+        completed_payments=paid,
+        remaining_months=term - paid,
+        scheduled_cents=installment,
+        prior_scheduled_cents=installment,
+        last_payment_date=payments[0]["date"] if payments else None,
+        last_payment_cents=installment if payments else None,
+        due_cents=installment + fee,
+    )
+    return payments
+
+
+# First bill, one short of the payoff threshold, exactly at it, and the last bill.
+_fixed(PRIYA, 900000, 900000, "6.75", 24, 0, 40193)
+jonah_payments = _fixed(JONAH, 720000, 578460, "7.25", 24, 5, 32318)
+jonah_payments.insert(0, _payment("PAY-2836-12", "2026-12-12", 32318, reason="ACH_NETWORK_TIMEOUT"))
+nadia_payments = _fixed(NADIA, 1200000, 917694, "8.00", 24, 6, 54273, fee=3500)
+nadia_payments[1] = _payment(
+    "PAY-5017-10",
+    "2026-10-01",
+    54273,
+    reason="ACH_R01_INSUFFICIENT_FUNDS",
+    recovered_on="2026-10-04",
+    recovery_method="debit",
+    fee_cents=3500,
+)
+WAIVER_USED = {CUSTOMERS[NADIA]["loan_id"]}
+_fixed(THEO, 240000, 20000, "0.00", 12, 11, 20000)

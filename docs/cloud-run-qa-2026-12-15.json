@@ -1,0 +1,415 @@
+{
+  "public_url": "https://meridian-demo-k3trjsynja-uw.a.run.app",
+  "region": "us-west1",
+  "promotion_verified_utc": "2026-12-15T23:43:16Z",
+  "revision": "meridian-demo-voice-2ddd831e6ed0",
+  "previous_revision": "meridian-demo-r0c4be41",
+  "traffic_percent": 100,
+  "build_id": "912da598-802e-4723-82e3-30ec677831fe",
+  "build_status": "SUCCESS",
+  "image_digest": "sha256:f5fef3c263a39e091fb99e715a1a446fb7a8ee9b438336c588dc4398746fd5a5",
+  "source": {
+    "file_count": 91,
+    "cloud_build_resolved_archive_verified": true,
+    "manifest_sha256": "2ddd831e6ed0ad649bd155bedf5986a70abe65f0878b00bb2ce2c8bc9982a1bb",
+    "method": "SHA256 of sorted two-space JSON mapping relative upload paths to file SHA256, with trailing newline."
+  },
+  "configuration": {
+    "resource_limits": {
+      "cpu": "1",
+      "memory": "1Gi"
+    },
+    "operator_enabled": false,
+    "preview_limits": true,
+    "runtime_identity_and_environment_unchanged": true,
+    "model": "gemini-3.8-live"
+  },
+  "pre_traffic_and_public_assets_match": true,
+  "public": {
+    "health": 200,
+    "homepage": 200,
+    "assets": {
+      "/assets/index-FkCtBIW2.js": "562b57ae68e2fcbce39ffc24aba919304875cf827922eb2aaa3ce8555f003213",
+      "/assets/index-CTtYjaCP.css": "00493b54ccc0c63b98c6e0606cd7107e2c847f9ed7357d54c9ed7dfb68fc5523"
+    },
+    "personal_loans": {
+      "live": {
+        "text": "Live",
+        "voice": "Live"
+      },
+      "scoped": true,
+      "snapshot": true,
+      "operator_denied": true
+    },
+    "credit_cards": {
+      "live": {
+        "text": "Live",
+        "voice": "Live"
+      },
+      "scoped": true,
+      "snapshot": true,
+      "operator_denied": true
+    }
+  },
+  "qa_agent": {
+    "pass": true,
+    "checks": {
+      "health": true,
+      "unauthenticated_http_rejected": true,
+      "public_live_servicing_session": true,
+      "loan_snapshot": true,
+      "operator_access_blocked": true,
+      "loan_text_reads_and_corrections": true,
+      "account_isolation": true,
+      "session_guard": true,
+      "loan_to_card_switch_retires_old_session": true,
+      "card_public_scope": true,
+      "card_text_read": true,
+      "websocket_wrong_origin_rejected": true,
+      "websocket_unauthenticated_rejected": true,
+      "fresh_generic_card_requires_clarification": true,
+      "same_session_card_followup": true
+    },
+    "hosted_text_prompts": 12,
+    "first_pass_prompts": 8,
+    "resume_prompts": 4,
+    "actions_or_approvals": 0,
+    "voice_sessions": 0,
+    "identifiers_stored": false,
+    "card_read": {
+      "fresh_generic": {
+        "clarified_without_card_or_proposal": true,
+        "total_ms": 1263.1
+      },
+      "scripted_first_turn": {
+        "transaction_review": true,
+        "amount_cents": 48900,
+        "merchant": "Apex Cloud Digital",
+        "total_ms": 1402.1
+      },
+      "scripted_same_session_followup": {
+        "transaction_review": true,
+        "amount_cents": 48900,
+        "merchant": "Apex Cloud Digital",
+        "total_ms": 1200.1
+      },
+      "initial_finding_explained": "Two earlier fresh generic prompts correctly returned no card because no amount, merchant, or prior selection was present."
+    }
+  },
+  "browser": {
+    "read_only_text_prompts": 4,
+    "audio_check_controls_visible": true,
+    "no_operator_controls": true,
+    "guided_comparison_amount_cents": 200000,
+    "interest_saved_cents": [
+      40440,
+      20656
+    ],
+    "card_review_cents": 48900,
+    "second_persona_payoff_fee_percent": 3,
+    "physical_microphone_tested": false
+  },
+  "offline_recognition_probe": {
+    "environment": "AMD64 emulation, 1 vCPU, 1 GiB limit, no network. Independent fixtures, no Gemini. This does not measure Cloud Run CPU time.",
+    "recognition_budget_ms": 240,
+    "fixtures": [
+      {
+        "question": "explain",
+        "recognition_ms": 267,
+        "tool_identified": "explain_payment",
+        "route": "native"
+      },
+      {
+        "question": "compare",
+        "recognition_ms": 449,
+        "tool_identified": "simulate_prepayment",
+        "route": "native"
+      },
+      {
+        "question": "change",
+        "recognition_ms": 283,
+        "tool_identified": "simulate_prepayment",
+        "route": "native"
+      },
+      {
+        "question": "latest",
+        "recognition_ms": 184,
+        "tool_identified": "last_payment",
+        "route": "verified_read"
+      },
+      {
+        "question": "history",
+        "recognition_ms": 267,
+        "tool_identified": "failed_payments",
+        "route": "native"
+      },
+      {
+        "question": "interrupt",
+        "recognition_ms": 283,
+        "tool_identified": "early_payoff",
+        "route": "native"
+      },
+      {
+        "question": "payoff",
+        "recognition_ms": 322,
+        "tool_identified": "early_payoff",
+        "route": "native"
+      },
+      {
+        "question": "shorter",
+        "recognition_ms": 365,
+        "tool_identified": "simulate_prepayment",
+        "route": "native"
+      },
+      {
+        "question": "fees",
+        "recognition_ms": 222,
+        "tool_identified": "explain_payment",
+        "route": "verified_read"
+      },
+      {
+        "question": "currency",
+        "recognition_ms": 373,
+        "tool_identified": "clarify_currency",
+        "route": "native"
+      }
+    ]
+  },
+  "hosted_voice": {
+    "summary": {
+      "n": 50,
+      "passed": 50,
+      "median_ms": 1637.0,
+      "p95_ms": 4383,
+      "max_ms": 5778,
+      "over_2000_ms": 24,
+      "recovered": 2
+    },
+    "by_route": {
+      "verified_read": {
+        "n": 22,
+        "passed": 22,
+        "median_ms": 1098.0,
+        "p95_ms": 1236,
+        "max_ms": 1497,
+        "over_2000_ms": 0,
+        "recovered": 0
+      },
+      "native": {
+        "n": 28,
+        "passed": 28,
+        "median_ms": 3382.0,
+        "p95_ms": 5512,
+        "max_ms": 5778,
+        "over_2000_ms": 24,
+        "recovered": 2
+      }
+    },
+    "by_call": [
+      {
+        "n": 10,
+        "passed": 10,
+        "median_ms": 1176.0,
+        "p95_ms": 5778,
+        "max_ms": 5778,
+        "over_2000_ms": 3,
+        "recovered": 1
+      },
+      {
+        "n": 10,
+        "passed": 10,
+        "median_ms": 3561.5,
+        "p95_ms": 5512,
+        "max_ms": 5512,
+        "over_2000_ms": 6,
+        "recovered": 1
+      },
+      {
+        "n": 10,
+        "passed": 10,
+        "median_ms": 2083.0,
+        "p95_ms": 3683,
+        "max_ms": 3683,
+        "over_2000_ms": 5,
+        "recovered": 0
+      },
+      {
+        "n": 10,
+        "passed": 10,
+        "median_ms": 2086.5,
+        "p95_ms": 3559,
+        "max_ms": 3559,
+        "over_2000_ms": 5,
+        "recovered": 0
+      },
+      {
+        "n": 10,
+        "passed": 10,
+        "median_ms": 2059.0,
+        "p95_ms": 4003,
+        "max_ms": 4003,
+        "over_2000_ms": 5,
+        "recovered": 0
+      }
+    ],
+    "by_question": {
+      "explain": {
+        "n": 5,
+        "passed": 5,
+        "median_ms": 1119,
+        "p95_ms": 1236,
+        "max_ms": 1236,
+        "over_2000_ms": 0,
+        "recovered": 0
+      },
+      "compare": {
+        "n": 5,
+        "passed": 5,
+        "median_ms": 4003,
+        "p95_ms": 5778,
+        "max_ms": 5778,
+        "over_2000_ms": 5,
+        "recovered": 2
+      },
+      "change": {
+        "n": 5,
+        "passed": 5,
+        "median_ms": 1148,
+        "p95_ms": 4383,
+        "max_ms": 4383,
+        "over_2000_ms": 2,
+        "recovered": 0
+      },
+      "latest": {
+        "n": 5,
+        "passed": 5,
+        "median_ms": 1046,
+        "p95_ms": 1097,
+        "max_ms": 1097,
+        "over_2000_ms": 0,
+        "recovered": 0
+      },
+      "history": {
+        "n": 5,
+        "passed": 5,
+        "median_ms": 1208,
+        "p95_ms": 3414,
+        "max_ms": 3414,
+        "over_2000_ms": 2,
+        "recovered": 0
+      },
+      "interrupt": {
+        "n": 5,
+        "passed": 5,
+        "median_ms": 1628,
+        "p95_ms": 4121,
+        "max_ms": 4121,
+        "over_2000_ms": 1,
+        "recovered": 0
+      },
+      "payoff": {
+        "n": 5,
+        "passed": 5,
+        "median_ms": 2588,
+        "p95_ms": 4056,
+        "max_ms": 4056,
+        "over_2000_ms": 4,
+        "recovered": 0
+      },
+      "shorter": {
+        "n": 5,
+        "passed": 5,
+        "median_ms": 2884,
+        "p95_ms": 3643,
+        "max_ms": 3643,
+        "over_2000_ms": 5,
+        "recovered": 0
+      },
+      "fees": {
+        "n": 5,
+        "passed": 5,
+        "median_ms": 1099,
+        "p95_ms": 1497,
+        "max_ms": 1497,
+        "over_2000_ms": 0,
+        "recovered": 0
+      },
+      "currency": {
+        "n": 5,
+        "passed": 5,
+        "median_ms": 3503,
+        "p95_ms": 3559,
+        "max_ms": 3559,
+        "over_2000_ms": 5,
+        "recovered": 0
+      }
+    },
+    "setup_ms": [
+      4916,
+      669,
+      525,
+      641,
+      522
+    ],
+    "grounding_warnings": 0,
+    "verifier": {
+      "turns": 50,
+      "verified": 50,
+      "verified_read_turns": 22,
+      "recovered_turns": 2,
+      "audio_median_ms": 1637.0,
+      "audio_p95_ms": 4383,
+      "audio_within_target": 19,
+      "stages_ms": {
+        "dispatch": {
+          "n": 50,
+          "median": 57.3,
+          "p95": 353.32
+        },
+        "endpoint_to_pcm": {
+          "n": 48,
+          "median": 1053.16,
+          "p95": 3378.19
+        },
+        "endpoint_to_tool": {
+          "n": 50,
+          "median": 518.66,
+          "p95": 1750.55
+        },
+        "result_to_pcm": {
+          "n": 50,
+          "median": 507.38,
+          "p95": 2091.17
+        },
+        "result_to_recovery": {
+          "n": 2,
+          "median": 2001.27,
+          "p95": 2001.77
+        },
+        "transcript_wait": {
+          "n": 50,
+          "median": 0.05,
+          "p95": 327.56
+        },
+        "upstream_gap": {
+          "n": 45,
+          "median": 0,
+          "p95": 0
+        }
+      },
+      "cards_within_target": 45,
+      "card_max_ms": 2942,
+      "flush_max_ms": 184,
+      "gates": {
+        "functional": true,
+        "audio_median": false,
+        "audio_p95": false,
+        "evidence": true,
+        "interrupt": true
+      }
+    },
+    "input_sha256": "8e2851643077aea2180bda1637680c6201766111fb7c2a6ca4b9cdd8d271ef91",
+    "trigger": "Replace speech at first audio_start because fault injection is disabled",
+    "clock": "End of real-time synthetic audio input to first non-silent response packet at the public WebSocket client"
+  }
+}

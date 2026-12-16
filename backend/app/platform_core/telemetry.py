@@ -9,6 +9,14 @@ from contextvars import ContextVar
 from collections import deque
 from decimal import Decimal
 from app.config import settings
+from app.mock_enterprise.seed import PROFILES
+
+_PROFILE_NAMES = re.compile(
+    r"\b(?:"
+    + "|".join(re.escape(part) for p in PROFILES for part in [p["name"], *p["name"].split()])
+    + r")\b",
+    re.I,
+)
 
 records = deque(maxlen=500)
 active = ContextVar("trace", default=None)
@@ -19,8 +27,9 @@ def pseudonym(s):
 
 
 def redact(text: str) -> str:
+    text = _PROFILE_NAMES.sub("[private]", text)
     text = re.sub(
-        r"(?i)\b(?:Marcus(?: Vance)?|Elena(?: Rostova)?)\b|(?:\+?1[ .-]?)?\(?\d{3}\)?[ .-]\d{3}[ .-]\d{4}|\d{3}-\d{2}-\d{4}",
+        r"(?:\+?1[ .-]?)?\(?\d{3}\)?[ .-]\d{3}[ .-]\d{4}|\d{3}-\d{2}-\d{4}",
         "[private]",
         text,
     )

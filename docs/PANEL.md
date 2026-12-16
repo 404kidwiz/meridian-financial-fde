@@ -1,4 +1,4 @@
-# Meridian · eight-minute panel demo
+# Meridian · eight-minute local presenter demo
 
 Marcus wants to understand a higher payment and decide whether to make an extra one. This route takes him through the guided approval first. Use the [alternate technical walkthrough](WALKTHROUGH.md) if the panel wants to compare borrowers.
 
@@ -8,13 +8,13 @@ Use a fresh synthetic Marcus Vance loan session on the local build with operator
 
 Before the live call, open **Check audio**. Choose **Play test tone**, then **Test mic** and speak. Check that the meter moves and that the mic turns off. The [local check](screenshots/neo-check-audio.jpg) works without starting a Gemini session. For room echo, try headphones or push-to-talk.
 
-**If the microphone or provider fails**, end the call and type the same question. Say “I’m continuing in the same workspace using text.” If starting from scratch without keys, use **Start guided demo**. The guide supports the entire comparison and approval. Describe only the channel the audience can see.
+**If the microphone or provider fails**, end the call and type the same question. Say “I’m continuing in the same workspace using text.” If starting from scratch without keys, use **Compare loan options**. The guide supports the entire comparison and approval. Describe only the channel the audience can see.
 
 ## The run of show
 
 ### 0:00–1:15 · Reconcile the bill
 
-Select **Start guided demo**. Open **Sources** on the payment explanation and point to the three numbers.
+Select **Compare loan options**. Open **Sources** on the payment explanation and point to the three numbers.
 
 > “Marcus used to pay $789.19. His rate reset added $6.20 to the scheduled payment. That brings it to $795.39. The separate $35 ACH fee takes December’s bill to $830.39. The distinction matters because the extra $35 is a carried fee. It doesn’t belong in every future installment.”
 
@@ -56,9 +56,9 @@ Choose **Dispute a charge** for Marcus. Inspect the $489 Apex Cloud Digital tran
 
 ### 6:30–8:00 · Defend the measurements and offer a change
 
-Show **Engineering → Audit** and the [December 15 release checks](FINAL-QA.md). The [December 14 retest](FINAL-QA.md#historical-submission-retest) used an earlier build. Keep the standard ten questions separate from repeated currency checks.
+Use the local build for **Engineering → Audit**. Show the [December 15 public release checks](FINAL-QA.md) and distinguish them from the earlier local results.
 
-> “All ten questions in the December 15 call retest passed. Median time to first audio was 1.596 seconds against our 1.2-second goal. All nine evidence cards arrived within 1.268 seconds. When we interrupted a slow lookup, the client received the flush signal in 44 milliseconds. That measures cancellation inside the app. A listener may hear a longer delay.”
+> “The public app answered all 50 synthetic questions. The median wait for the first audio packet was 1,088 ms. At the 95th percentile it was 1,613 ms. Both first-audio targets passed. The clock stops before the browser buffers and plays the reply.”
 
 Open the two workflow manifests side by side.
 
@@ -68,7 +68,7 @@ Open the two workflow manifests side by side.
 
 | Panel question | Short answer |
 | --- | --- |
-| Why two models? | OpenRouter selects tools for text. Gemini Live streams audio and calls tools through the server. Both use the same account scope, [tool registry](../backend/app/platform_core/tool_registry.py), calculations and review state. |
+| How do the models divide the work? | OpenRouter selects tools for text. For short loan questions, the server can recognize the request and select a read-only tool. Gemini Live speaks the result and handles other voice requests directly. Both use the same account scope, [tool registry](../backend/app/platform_core/tool_registry.py), calculations and review state. |
 | Can I change a customer ID in a prompt? | The session binds the customer and account. Tool arguments cannot select another identity. The allowlisted demo personas need enterprise authentication before any real rollout. |
 | What happens with the brief’s ₹50,000 question? | The payment explanation is independent of the currency. Show the rate reset and fee on the card. Voice asks for a USD amount. The service makes no exchange-rate assumption and retires old terms before accepting a correction. |
 | What prevents a double submission? | Approvals bind to a proposal revision and signed terms. The [request ledger](../backend/app/mock_enterprise/db.py) scopes an idempotency key by tenant, customer and operation. A matching retry returns the receipt. Changed terms are rejected. |

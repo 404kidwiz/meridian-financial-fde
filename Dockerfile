@@ -8,6 +8,8 @@ RUN pnpm build
 
 FROM python:3.13-slim
 WORKDIR /workspace/backend
+COPY backend/app/voice/read_model.py app/voice/read_model.py
+RUN python -m app.voice.read_model
 RUN pip install --no-cache-dir uv==0.12.18 && useradd --system --create-home meridian && mkdir /data && chown meridian /data
 COPY backend/pyproject.toml backend/uv.lock ./
 RUN uv sync --frozen --no-dev --no-install-project
