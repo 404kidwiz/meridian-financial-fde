@@ -73,6 +73,9 @@ test("a first-time reviewer can complete the loan guide without typing a prompt"
   await expect(page.getByRole("dialog")).toHaveCount(0);
   await expect(page.locator(".ticket")).toHaveCount(0);
   await expect(page.getByRole("log")).not.toContainText("Ticket created");
+  const log = page.getByRole("log");
+  await expect(log).toHaveAttribute("aria-live", "off");
+  await expect(log.locator('.turn[aria-live="polite"]')).toHaveCount(1);
   await page.setViewportSize({ width: 1024, height: 720 });
   await expect(button("Review and confirm")).toBeInViewport({ ratio: 1 });
   await button("Review and confirm").press("Enter");
@@ -81,6 +84,8 @@ test("a first-time reviewer can complete the loan guide without typing a prompt"
   await page.getByLabel("Digit 1").pressSequentially(code);
   await button("Verify and submit").press("Enter");
   await expect(guide).toContainText("Guide complete");
+  await expect(log.locator('.turn[aria-live="polite"]')).toHaveCount(0);
+  await expect(log.getByRole("status")).toContainText("Ticket created.");
   await expect(page.getByRole("log")).toContainText(
     "Ticket created. Your loan balance has not changed.",
   );

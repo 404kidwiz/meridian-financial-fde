@@ -127,10 +127,12 @@ function MessageRow({
   turn: t,
   send,
   archived = false,
+  announce = false,
 }: {
   turn: Turn;
   send: (message: string) => void;
   archived?: boolean;
+  announce?: boolean;
 }) {
   if (t.divider)
     return (
@@ -143,7 +145,7 @@ function MessageRow({
   return (
     <div
       className={"turn stack " + (archived ? "archived" : "")}
-      aria-live={t.final ? "polite" : "off"}
+      aria-live={announce && t.final ? "polite" : "off"}
     >
       {t.customer && (
         <div
@@ -260,6 +262,7 @@ export function ConversationPane({
         <div
           ref={log}
           role="log"
+          aria-live="off"
           aria-label="Conversation history"
           tabIndex={0}
           aria-busy={!!turns.length && !turns.at(-1)?.final}
@@ -273,8 +276,20 @@ export function ConversationPane({
           {history.map((t) => (
             <MessageRow key={t.id} turn={t} send={send} archived />
           ))}
+          {/* Closing a modal exposes the log again. Never re-announce a past
+              proposal alongside its receipt, or talk over spoken replies. */}
           {turns.map((t) => (
-            <MessageRow key={t.id} turn={t} send={send} />
+            <MessageRow
+              key={t.id}
+              turn={t}
+              send={send}
+              announce={
+                t === turns.at(-1) &&
+                !receipt &&
+                !disabled &&
+                (!t.voice || t.textOnly)
+              }
+            />
           ))}
           {receipt?.state === "requested" &&
             (receipt.ticket_id || receipt.receipt?.ticket_id) && (
