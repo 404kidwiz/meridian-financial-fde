@@ -1,6 +1,6 @@
 # Independent QA Report
 
-See the [December 15 release checks](FINAL-QA.md) for current test counts and limits. The rest of this document records the December 14 checkpoint, including the earlier submission retest on `0c5be70`.
+See the [December 16 release checks](FINAL-QA.md) for current test counts and limits. The rest of this document records the December 14 checkpoint, including the earlier submission retest on `0c5be70`.
 
 **Historical checkpoint date** · December 14, 2026
 

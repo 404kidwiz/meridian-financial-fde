@@ -1,0 +1,669 @@
+{
+  "commit": "9e6379be8a9b0eb6430bf0aab0363a4452622024",
+  "revision": "meridian-demo-voice-7a371842c23f",
+  "ci": "https://github.com/404kidwiz/meridian-financial-fde/actions/runs/49864855979",
+  "live_loan": {
+    "summary": {
+      "n": 50,
+      "passed": 50,
+      "median_ms": 1060.0,
+      "p95_ms": 1575,
+      "max_ms": 6365,
+      "over_2000_ms": 2,
+      "recovered": 0
+    },
+    "by_route": {
+      "verified_read": {
+        "n": 44,
+        "passed": 44,
+        "median_ms": 1024.0,
+        "p95_ms": 1489,
+        "max_ms": 1517,
+        "over_2000_ms": 0,
+        "recovered": 0
+      },
+      "native": {
+        "n": 6,
+        "passed": 6,
+        "median_ms": 1550.5,
+        "p95_ms": 6365,
+        "max_ms": 6365,
+        "over_2000_ms": 2,
+        "recovered": 0
+      }
+    },
+    "by_call": [
+      {
+        "n": 10,
+        "passed": 10,
+        "median_ms": 1120.0,
+        "p95_ms": 1489,
+        "max_ms": 1489,
+        "over_2000_ms": 0,
+        "recovered": 0
+      },
+      {
+        "n": 10,
+        "passed": 10,
+        "median_ms": 1060.0,
+        "p95_ms": 6365,
+        "max_ms": 6365,
+        "over_2000_ms": 1,
+        "recovered": 0
+      },
+      {
+        "n": 10,
+        "passed": 10,
+        "median_ms": 1071.0,
+        "p95_ms": 1526,
+        "max_ms": 1526,
+        "over_2000_ms": 0,
+        "recovered": 0
+      },
+      {
+        "n": 10,
+        "passed": 10,
+        "median_ms": 990.5,
+        "p95_ms": 3215,
+        "max_ms": 3215,
+        "over_2000_ms": 1,
+        "recovered": 0
+      },
+      {
+        "n": 10,
+        "passed": 10,
+        "median_ms": 986.5,
+        "p95_ms": 1485,
+        "max_ms": 1485,
+        "over_2000_ms": 0,
+        "recovered": 0
+      }
+    ],
+    "by_question": {
+      "explain": {
+        "n": 5,
+        "passed": 5,
+        "median_ms": 1008,
+        "p95_ms": 1092,
+        "max_ms": 1092,
+        "over_2000_ms": 0,
+        "recovered": 0
+      },
+      "compare": {
+        "n": 5,
+        "passed": 5,
+        "median_ms": 1272,
+        "p95_ms": 3215,
+        "max_ms": 3215,
+        "over_2000_ms": 1,
+        "recovered": 0
+      },
+      "change": {
+        "n": 5,
+        "passed": 5,
+        "median_ms": 927,
+        "p95_ms": 1011,
+        "max_ms": 1011,
+        "over_2000_ms": 0,
+        "recovered": 0
+      },
+      "latest": {
+        "n": 5,
+        "passed": 5,
+        "median_ms": 789,
+        "p95_ms": 861,
+        "max_ms": 861,
+        "over_2000_ms": 0,
+        "recovered": 0
+      },
+      "history": {
+        "n": 5,
+        "passed": 5,
+        "median_ms": 1051,
+        "p95_ms": 1172,
+        "max_ms": 1172,
+        "over_2000_ms": 0,
+        "recovered": 0
+      },
+      "interrupt": {
+        "n": 5,
+        "passed": 5,
+        "median_ms": 1526,
+        "p95_ms": 6365,
+        "max_ms": 6365,
+        "over_2000_ms": 1,
+        "recovered": 0
+      },
+      "payoff": {
+        "n": 5,
+        "passed": 5,
+        "median_ms": 1028,
+        "p95_ms": 1098,
+        "max_ms": 1098,
+        "over_2000_ms": 0,
+        "recovered": 0
+      },
+      "shorter": {
+        "n": 5,
+        "passed": 5,
+        "median_ms": 1142,
+        "p95_ms": 1196,
+        "max_ms": 1196,
+        "over_2000_ms": 0,
+        "recovered": 0
+      },
+      "fees": {
+        "n": 5,
+        "passed": 5,
+        "median_ms": 968,
+        "p95_ms": 1024,
+        "max_ms": 1024,
+        "over_2000_ms": 0,
+        "recovered": 0
+      },
+      "currency": {
+        "n": 5,
+        "passed": 5,
+        "median_ms": 1489,
+        "p95_ms": 1517,
+        "max_ms": 1517,
+        "over_2000_ms": 0,
+        "recovered": 0
+      }
+    },
+    "setup_ms": [
+      418,
+      267,
+      250,
+      216,
+      209
+    ],
+    "grounding_warnings": 0,
+    "verifier": {
+      "turns": 50,
+      "verified": 50,
+      "verified_read_turns": 44,
+      "recovered_turns": 0,
+      "audio_median_ms": 1060.0,
+      "audio_p95_ms": 1575,
+      "audio_within_target": 36,
+      "stages_ms": {
+        "dispatch": {
+          "n": 50,
+          "median": 45.23,
+          "p95": 85.17
+        },
+        "endpoint_to_pcm": {
+          "n": 50,
+          "median": 543.01,
+          "p95": 1148.64
+        },
+        "endpoint_to_tool": {
+          "n": 50,
+          "median": 0.39,
+          "p95": 460.64
+        },
+        "result_to_pcm": {
+          "n": 50,
+          "median": 477.56,
+          "p95": 767.02
+        },
+        "transcript_wait": {
+          "n": 50,
+          "median": 0.03,
+          "p95": 0.38
+        },
+        "upstream_gap": {
+          "n": 45,
+          "median": 0,
+          "p95": 0
+        }
+      },
+      "cards_within_target": 44,
+      "card_max_ms": 5706,
+      "flush_max_ms": 55,
+      "gates": {
+        "functional": true,
+        "audio_median": true,
+        "audio_p95": true,
+        "evidence": false,
+        "interrupt": true
+      }
+    },
+    "input_sha256": "9ed53c791201f6addaa486de8194077b965b79a25d349ca71dadc61fad9c97c5"
+  },
+  "live_card": {
+    "suite": "cards",
+    "observed": 10,
+    "verified": 6,
+    "complete": true,
+    "functional": false,
+    "first_pcm_ms": {
+      "median": 1649.5,
+      "p95": 3994
+    }
+  },
+  "live_text": {
+    "suite": "planner",
+    "observed": 5,
+    "verified": 5,
+    "complete": true,
+    "functional": true
+  },
+  "card_rows": [
+    {
+      "trial": "posted",
+      "checks": 2,
+      "cards": [
+        "transaction_review"
+      ],
+      "card_generations": [
+        1
+      ],
+      "pcm_bytes": 389760,
+      "interrupted": false,
+      "evidence_ms": 658,
+      "first_pcm_ms": 1120,
+      "grounding_warning": false,
+      "voice_route": "verified_read",
+      "voice_ms": {
+        "endpoint_to_tool": 0.45,
+        "transcript_wait": 0.3,
+        "dispatch": 47.35,
+        "endpoint_to_pcm": 502.07,
+        "result_to_pcm": 453.08,
+        "upstream_gap": 0
+      },
+      "signal": true,
+      "refreshed": false,
+      "generation": 1,
+      "audio_generation": 1,
+      "pass": true,
+      "correct_charge": true
+    },
+    {
+      "trial": "pending",
+      "checks": 2,
+      "cards": [],
+      "card_generations": [],
+      "pcm_bytes": 186240,
+      "interrupted": false,
+      "before_evidence": true,
+      "first_pcm_ms": 3068,
+      "grounding_warning": false,
+      "voice_route": "native",
+      "voice_ms": {
+        "endpoint_to_pcm": 2069.31,
+        "upstream_gap": 0
+      },
+      "signal": true,
+      "refreshed": false,
+      "generation": 2,
+      "audio_generation": 2,
+      "pass": false,
+      "correct_charge": false
+    },
+    {
+      "trial": "books",
+      "checks": 2,
+      "cards": [],
+      "card_generations": [],
+      "pcm_bytes": 183360,
+      "interrupted": false,
+      "before_evidence": true,
+      "first_pcm_ms": 2067,
+      "grounding_warning": false,
+      "voice_route": "native",
+      "voice_ms": {
+        "endpoint_to_pcm": 1072.87,
+        "upstream_gap": 0
+      },
+      "signal": true,
+      "refreshed": false,
+      "generation": 3,
+      "audio_generation": 3,
+      "pass": false,
+      "correct_charge": false
+    },
+    {
+      "trial": "cafe",
+      "checks": 2,
+      "cards": [
+        "transaction_review"
+      ],
+      "card_generations": [
+        4
+      ],
+      "pcm_bytes": 387840,
+      "interrupted": false,
+      "evidence_ms": 637,
+      "first_pcm_ms": 1187,
+      "grounding_warning": false,
+      "voice_route": "verified_read",
+      "voice_ms": {
+        "endpoint_to_tool": 2.04,
+        "transcript_wait": 0.04,
+        "dispatch": 72.26,
+        "endpoint_to_pcm": 612.42,
+        "result_to_pcm": 536.88,
+        "upstream_gap": 0
+      },
+      "signal": true,
+      "refreshed": false,
+      "generation": 4,
+      "audio_generation": 4,
+      "pass": true,
+      "correct_charge": true
+    },
+    {
+      "trial": "reversed",
+      "checks": 2,
+      "cards": [
+        "transaction_review"
+      ],
+      "card_generations": [
+        5
+      ],
+      "pcm_bytes": 200640,
+      "interrupted": false,
+      "evidence_ms": 552,
+      "first_pcm_ms": 1028,
+      "grounding_warning": false,
+      "voice_route": "verified_read",
+      "voice_ms": {
+        "endpoint_to_tool": 0.26,
+        "transcript_wait": 0.02,
+        "dispatch": 70.48,
+        "endpoint_to_pcm": 547.69,
+        "result_to_pcm": 474.97,
+        "upstream_gap": 0
+      },
+      "signal": true,
+      "refreshed": false,
+      "generation": 5,
+      "audio_generation": 5,
+      "pass": true,
+      "correct_charge": true
+    },
+    {
+      "trial": "day_60",
+      "checks": 2,
+      "cards": [
+        "transaction_review"
+      ],
+      "card_generations": [
+        6
+      ],
+      "pcm_bytes": 293280,
+      "interrupted": false,
+      "evidence_ms": 3383,
+      "first_pcm_ms": 3994,
+      "grounding_warning": false,
+      "voice_route": "native",
+      "voice_ms": {
+        "endpoint_to_tool": 1335.56,
+        "transcript_wait": 800.35,
+        "dispatch": 586.5,
+        "endpoint_to_pcm": 3333.21,
+        "result_to_pcm": 604.8,
+        "upstream_gap": 0
+      },
+      "signal": true,
+      "refreshed": false,
+      "generation": 6,
+      "audio_generation": 6,
+      "pass": true,
+      "correct_charge": true
+    },
+    {
+      "trial": "day_61",
+      "checks": 2,
+      "cards": [
+        "transaction_review"
+      ],
+      "card_generations": [
+        7
+      ],
+      "pcm_bytes": 241920,
+      "interrupted": false,
+      "evidence_ms": 711,
+      "first_pcm_ms": 1232,
+      "grounding_warning": false,
+      "voice_route": "verified_read",
+      "voice_ms": {
+        "endpoint_to_tool": 0.68,
+        "transcript_wait": 0.03,
+        "dispatch": 46.44,
+        "endpoint_to_pcm": 570.44,
+        "result_to_pcm": 520.46,
+        "upstream_gap": 0
+      },
+      "signal": true,
+      "refreshed": false,
+      "generation": 7,
+      "audio_generation": 7,
+      "pass": true,
+      "correct_charge": true
+    },
+    {
+      "trial": "supply",
+      "checks": 2,
+      "cards": [],
+      "card_generations": [],
+      "pcm_bytes": 205440,
+      "interrupted": false,
+      "before_evidence": true,
+      "first_pcm_ms": 2276,
+      "grounding_warning": false,
+      "voice_route": "native",
+      "voice_ms": {
+        "endpoint_to_pcm": 1222.89,
+        "upstream_gap": 0
+      },
+      "signal": true,
+      "refreshed": false,
+      "generation": 8,
+      "audio_generation": 8,
+      "pass": false,
+      "correct_charge": false
+    },
+    {
+      "trial": "cloud",
+      "checks": 2,
+      "cards": [
+        "transaction_review"
+      ],
+      "card_generations": [
+        9
+      ],
+      "pcm_bytes": 398880,
+      "interrupted": false,
+      "evidence_ms": 588,
+      "first_pcm_ms": 1082,
+      "grounding_warning": false,
+      "voice_route": "verified_read",
+      "voice_ms": {
+        "endpoint_to_tool": 0.35,
+        "transcript_wait": 0.02,
+        "dispatch": 83.53,
+        "endpoint_to_pcm": 577.73,
+        "result_to_pcm": 492.8,
+        "upstream_gap": 0
+      },
+      "signal": true,
+      "refreshed": false,
+      "generation": 9,
+      "audio_generation": 9,
+      "pass": true,
+      "correct_charge": true
+    },
+    {
+      "trial": "studio",
+      "checks": 2,
+      "cards": [],
+      "card_generations": [],
+      "pcm_bytes": 177120,
+      "interrupted": false,
+      "before_evidence": true,
+      "first_pcm_ms": 2201,
+      "grounding_warning": false,
+      "voice_route": "native",
+      "voice_ms": {
+        "endpoint_to_pcm": 1201.5,
+        "upstream_gap": 0
+      },
+      "signal": true,
+      "refreshed": false,
+      "generation": 10,
+      "audio_generation": 10,
+      "pass": false,
+      "correct_charge": false
+    }
+  ],
+  "mac_loan": [
+    {
+      "call": 1
+    },
+    {
+      "setup_ms": 489
+    },
+    {
+      "trial": "explain",
+      "checks": 2,
+      "cards": [
+        "payment_change"
+      ],
+      "card_generations": [
+        1
+      ],
+      "pcm_bytes": 0,
+      "interrupted": false,
+      "evidence_ms": 583,
+      "source": "controller",
+      "pass": false,
+      "error": "unexpected_interrupt"
+    }
+  ],
+  "mac_simultaneous": {
+    "distinct_sessions": 3,
+    "scheduled_end_spread_ms": 0.93,
+    "rows": [
+      {
+        "trial": "explain",
+        "checks": 2,
+        "cards": [
+          "payment_change"
+        ],
+        "card_generations": [
+          1
+        ],
+        "pcm_bytes": 567840,
+        "interrupted": false,
+        "evidence_ms": 1341,
+        "first_pcm_ms": 1885,
+        "grounding_warning": false,
+        "voice_route": "verified_read",
+        "voice_ms": {
+          "endpoint_to_tool": 0.74,
+          "transcript_wait": 0.03,
+          "dispatch": 75.84,
+          "endpoint_to_pcm": 614.92,
+          "result_to_pcm": 534.96,
+          "upstream_gap": 0
+        },
+        "signal": true,
+        "refreshed": false,
+        "generation": 1,
+        "audio_generation": 1,
+        "pass": true,
+        "auth_setup_ms": 1156,
+        "verified": true
+      },
+      {
+        "trial": "compare",
+        "checks": 2,
+        "cards": [
+          "scenario_comparison"
+        ],
+        "card_generations": [
+          1
+        ],
+        "pcm_bytes": 366720,
+        "interrupted": false,
+        "evidence_ms": 2321,
+        "correct_amount": true,
+        "correct_strategy": true,
+        "correct_savings": true,
+        "first_pcm_ms": 2980,
+        "grounding_warning": false,
+        "voice_route": "native",
+        "voice_ms": {
+          "endpoint_to_tool": 1415.46,
+          "transcript_wait": 0.24,
+          "dispatch": 44.16,
+          "endpoint_to_pcm": 2053.82,
+          "result_to_pcm": 592.15,
+          "upstream_gap": 0
+        },
+        "signal": true,
+        "refreshed": false,
+        "generation": 1,
+        "audio_generation": 1,
+        "pass": true,
+        "auth_setup_ms": 1082,
+        "verified": true
+      },
+      {
+        "trial": "latest",
+        "checks": 2,
+        "cards": [
+          "result"
+        ],
+        "card_generations": [
+          1
+        ],
+        "pcm_bytes": 307200,
+        "interrupted": false,
+        "evidence_ms": 892,
+        "first_pcm_ms": 1341,
+        "grounding_warning": false,
+        "voice_route": "verified_read",
+        "voice_ms": {
+          "endpoint_to_tool": 6.99,
+          "transcript_wait": 0.03,
+          "dispatch": 2.31,
+          "endpoint_to_pcm": 464.65,
+          "result_to_pcm": 454.23,
+          "upstream_gap": 0
+        },
+        "signal": true,
+        "refreshed": false,
+        "generation": 1,
+        "audio_generation": 1,
+        "pass": true,
+        "auth_setup_ms": 1061,
+        "verified": true
+      }
+    ]
+  },
+  "browser": {
+    "summary": "Built-in browser on deployed preview with synthetic microphone, live provider, and desktop output listening. Heard a full English greeting, separate $6.20 increase and $35 fee totalling $830.39 due, $2,000 follow-up saving three months or reducing payment to $707.13, and English clarification after que. No audible dropout or language switch on this call. End returned to Start call, microphone restored. No physical speaker, headset, acoustic echo or human microphone check.",
+    "first_audio_scheduled_after_clip_ms": [
+      1009,
+      1225,
+      1323
+    ],
+    "reply_24khz_buffers": [
+      36,
+      22,
+      1
+    ],
+    "max_gap_between_scheduled_buffers_ms": [
+      0,
+      0,
+      0
+    ],
+    "clock": "Clip end to first Web Audio schedule call, not time to audible playback or the WebSocket benchmark."
+  },
+  "finding": "4 missing card matches in the regional sample. Four decoder timeouts and native fallbacks logged during the same call. Mac after the simultaneous calls: the initial payment question got evidence then a provider APIError. The controller flushed before speaking. This is the first specific upstream exception tied to one of these failures. It does not establish the cause of previous failures or why the provider errored."
+}

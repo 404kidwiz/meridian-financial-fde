@@ -1,6 +1,28 @@
 # Meridian Financial · Antigravity release audit
 
-## December 16, 2026 · Startup and recovery release 4dce034
+## December 16, 2026 · Deployed release bfbf3a8
+
+**74/100. Submission remains on hold.** Google Antigravity judged the synthetic take-home demo shareable with caveats. It advised against a real-bank pilot. The score fell from 78 to 74 and remains below the requested score above 95. It is an independent readiness judgment, separate from the pass rates below.
+
+[Live preview](https://meridian-demo-k3trjsynja-uw.a.run.app/) · [Test results and recordings summary](FINAL-QA.md) · [Release record](cloud-run-qa-validation-2026-12-16.json) · [Source](https://github.com/404kidwiz/meridian-financial-fde/commit/bfbf3a8e84d42ad9195981e9094abd501f74811c) · [CI](https://github.com/404kidwiz/meridian-financial-fde/actions/runs/49869845193)
+
+Gemini 4 Neon High ran at high effort in a separate read-only review. It read 22 distinct files, including the deployment record, earlier failures, test data, changes and source. It received neither the previous rating nor the target score. It recomputed the regional loan results from all five calls. The review found the bounded microphone queue wait, card evidence checks, pre-audio reconnect and screen-reader fixes sound for the synthetic scope.
+
+| Check | Evidence reviewed | Finding |
+| --- | --- | --- |
+| Regional loan calls | 50/50 verified. Middle values 973 and 977 ms. Rank 48 was 1,576 ms. | Median 975 ms and p95 1,576 ms met both limits. |
+| Loan evidence and interruptions | 45/45 within 991 ms and 5/5 within 56 ms | Both limits met. |
+| Regional cards and text | 10/10 correct card lookups, up from 6/10. All five live text questions passed. | Card median 1,118 ms. A $129 lookup needed 3,137 ms for evidence and 3,903 ms for audio. Both exceeded the references. |
+| Separate Mac checks | 10/10 at 1,064 ms median on one call. Three simultaneous calls verified. | All concurrent replies took over three seconds. This test has no bearing on 1,000-call capacity. |
+| Built-in browser | Two English greetings, clear loan answers and correct Harbor Market status. Orchard Supply input stopped after “Orchard.” | The first reply was scheduled after 18.05 seconds. Two clarifications appeared. Both keyboard lookups passed. |
+
+### What still needs verification
+
+1. **Merchant recognition and delay.** [Changing the starting position of the synthetic clip](LIVE.md#frame-alignment-check) changed the recognition path. This did not establish the cause of the browser stall. Trace each stage from the last capture frame through the server speech endpoint, tool, first packet and scheduled playback using durations only. Test the same amount and merchant separately and together under concurrent load. Preserve the complete-name requirement.
+2. **Playback and recovery.** The reviewer capped the score at 84 without physical listening and a live provider-fault exercise. Test speakers and headphones, check screen-reader feedback with a user, and verify a controlled upstream disconnect in an isolated deployment. Check that a reply with partial audio never replays. The public rollback and restore used an earlier revision. The final revision passed zero-traffic checks and full-traffic smoke testing. It did not undergo another rollback.
+3. **Bank pilot.** Use durable identity and independent verification, shared state and quotas, reconciled bank records and multi-instance load testing before any real-customer use. See [production readiness](PRODUCTION-READINESS.md).
+
+## Earlier December 16 review · Startup and recovery release 4dce034
 
 **78/100, up from 68.** Google Antigravity recommended sharing only as a bounded synthetic preview. Independent QA passed the preview against its acceptance criteria. The requested score above 95 remains unmet, so the reviewer package stays internal. This review does not clear real banking use.
 

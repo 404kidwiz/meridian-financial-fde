@@ -1,6 +1,6 @@
 # Meridian Financial
 
-**Synthetic preview only.** All 65 live checks passed functionally. Loan voice met both latency targets. The [December 16 audit](docs/ANTIGRAVITY-AUDIT.md) scored the release 78/100. External handoff remains on hold pending a score above 95.
+**Synthetic preview only.** [Regional QA](docs/FINAL-QA.md) verified 50/50 loan voice turns, 10/10 card lookups and 5/5 text requests. One browser lookup took 18 seconds and needed clarification. See the [reliability limits](docs/FINAL-QA.md#connection-history) before a walkthrough. Submission remains on hold. [Independent review, 74/100](docs/ANTIGRAVITY-AUDIT.md)
 
 A servicing workspace for synthetic US loans and cards. Ask why a payment changed, compare options and submit a request with explicit approval. All amounts are illustrative. No money moves.
 
@@ -100,9 +100,9 @@ For a read using an existing policy and source, register its handler in [workflo
 | `make test` | Isolated Python suite, browser client unit tests and production frontend build |
 | `make smoke` | Read-only loan and card questions against a running keyless API on port 8000 |
 | `cd backend && uv run --frozen python ../scripts/voice_trials.py --report ../docs/voice-gemini-latency.jsonl` | Recheck the 50 local gateway trials offline. Both first-audio targets passed. |
-| `cd backend && uv run --frozen python ../scripts/voice_trials.py --report ../docs/voice-cloud-run-recovery-2026-12-16.jsonl` | Recheck the [latest 50 public voice trials](docs/FINAL-QA.md) offline. Both first-audio targets passed. |
-| `cd backend && uv run --frozen python ../scripts/preview_trials.py cards --report ../docs/cards-cloud-run-recovery-2026-12-16.jsonl` | Grade the ten synthetic card lookups offline. |
-| `cd backend && uv run --frozen python ../scripts/preview_trials.py planner --report ../docs/planner-cloud-run-recovery-2026-12-16.jsonl` | Grade the five free-form text checks offline. |
+| `cd backend && uv run --frozen python ../scripts/voice_trials.py --report ../docs/voice-cloud-run-validation-2026-12-16.jsonl` | Recheck the [latest 50 public voice trials](docs/FINAL-QA.md) offline. Both loan latency targets passed. |
+| `cd backend && uv run --frozen python ../scripts/preview_trials.py cards --report ../docs/cards-cloud-run-validation-2026-12-16.jsonl` | Grade the ten synthetic card lookups offline. |
+| `cd backend && uv run --frozen python ../scripts/preview_trials.py planner --report ../docs/planner-cloud-run-validation-2026-12-16.jsonl` | Grade the five free-form text checks offline. |
 | `cd backend && uv run --frozen python ../scripts/replay_card_reads.py` | Local Mac replay of ten synthetic card reads using say, ffmpeg and the English model. No provider credentials needed. |
 | `make benchmark` | Isolated external HTTP driver, 1/10/50 sessions, faults and action races. Replaces docs/benchmark.json. |
 | `cd frontend && pnpm test:e2e` | Local Chrome against keyless Vite. Resets synthetic accounts. Use `BASE_URL=http://127.0.0.1:8080 pnpm test:e2e` for Docker. |

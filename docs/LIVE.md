@@ -1,8 +1,32 @@
 # Live provider acceptance
 
+## December 16 · Voice and receipt checks on `meridian-demo-voice-9be721b237ad`
+
+In the same region as Cloud Run, QA verified 50/50 loan voice turns. Median first audio was 975 ms and p95 was 1,576 ms. Both loan latency targets passed. In the regional test, card first audio was 1,118 ms at the median and 3,903 ms at p95. Timing ends at the first non-silent packet and excludes device playback. [Final QA](FINAL-QA.md) · [50 loan turns](voice-cloud-run-validation-2026-12-16.jsonl) · [10 card turns](cards-cloud-run-validation-2026-12-16.jsonl)
+
+I tested the deployed preview in the built-in browser with a synthetic microphone and recorded the system audio. Both calls played a complete English greeting. I heard the $6.20 increase, $35 fee and $830.39 total, the $2,000 comparison with three months or $707.13, an English clarification after “qué” and the correct pending status at Harbor Market. No cutouts or switch to Spanish were audible in those recordings. The Orchard Supply question failed in this browser. The first 15 seconds of recording were silent. At 18.05 seconds Web Audio scheduled a reply. The displayed input stopped at “Find the Orchard” and two clarifications appeared. I could not verify that late reply by ear. The call ended normally, the microphone override was removed and the workspace returned to a fresh loan visit. The test overlapped the regional card check. No physical speaker or microphone was tested.
+
+### Frame alignment check
+
+After the browser failure, a local test varied the start of each synthetic clip by 0 through 17.5 ms in 2.5 ms steps. The test passed 16 kHz mono PCM through the current voice detector and recognizer in 20 ms frames at playback speed, with silence before and after each question. A stand-in counted the utterances that would go to Gemini. No provider received audio. Each input produced one local read or one handoff. The last four prompts are additional phrasings, separate from the regional score.
+
+| Synthetic question | Local read | Handoff |
+| --- | --- | --- |
+| Find the Orchard Supply transaction. | 3/8 | 5/8 |
+| Check the Harbor Market purchase. | 5/8 | 3/8 |
+| Show the Juniper Books charge. | 8/8 | 0/8 |
+| Show the Pine Studio purchase. | 8/8 | 0/8 |
+| Review the one hundred twenty nine dollar charge. | 0/8 | 8/8 |
+| Show the Orchard Supply charge. | 8/8 | 0/8 |
+| Review the Orchard Supply charge. | 8/8 | 0/8 |
+| Review the Orchard Supply purchase. | 8/8 | 0/8 |
+| Show the one hundred twenty nine dollar charge. | 0/8 | 8/8 |
+
+For the first prompt, recognition errors in the merchant or the word “transaction” prevented a complete match in five positions. The shorter “Show the Orchard Supply charge” matched in all eight. This small test uses one synthesized voice. It cannot establish real-world accuracy or explain a network delay. In a walkthrough, use the text box or select the merchant under **Activity & requests** if the name is unclear. Check the evidence before taking any action.
+
 ## December 16 · Voice retest on `meridian-demo-voice-b40803671805`
 
-QA verified 50/50 loan voice turns. Median first audio was 1,090 ms and p95 was 1,910 ms. Both first-audio targets passed. Separate samples verified 10/10 card lookups and 5/5 free-form text requests. Card first audio had a median of 1,437 ms and a p95 of 1,700 ms. The first connection took 0.52 seconds. [Current results](FINAL-QA.md) · [Loans](voice-cloud-run-recovery-2026-12-16.jsonl) · [Cards](cards-cloud-run-recovery-2026-12-16.jsonl) · [Free-form text](planner-cloud-run-recovery-2026-12-16.jsonl)
+QA verified 50/50 loan voice turns. Median first audio was 1,090 ms and p95 was 1,910 ms. Both first-audio targets passed. Separate samples verified 10/10 card lookups and 5/5 free-form text requests. Card first audio had a median of 1,437 ms and a p95 of 1,700 ms. The first connection took 0.52 seconds. [Earlier results](FINAL-QA.md) · [Loans](voice-cloud-run-recovery-2026-12-16.jsonl) · [Cards](cards-cloud-run-recovery-2026-12-16.jsonl) · [Free-form text](planner-cloud-run-recovery-2026-12-16.jsonl)
 
 ## December 16 · Voice retest on `meridian-demo-voice-a9bed4452672`
 

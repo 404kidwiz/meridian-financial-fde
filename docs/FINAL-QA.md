@@ -1,8 +1,59 @@
 # Meridian release checks · December 16, 2026
 
-**Synthetic preview only.** All 65 live checks passed functionally. Loan voice met both latency targets. The [December 16 audit](ANTIGRAVITY-AUDIT.md) scored the release 78/100. External handoff remains on hold pending a score above 95.
+## December 16 · Delivery, voice and receipt verification
 
-[Customer preview](https://meridian-demo-k3trjsynja-uw.a.run.app/) · [Audit](ANTIGRAVITY-AUDIT.md) · [Release record](cloud-run-qa-recovery-2026-12-16.json) · [CI](https://github.com/404kidwiz/meridian-financial-fde/actions/runs/49819914379)
+[Release record](cloud-run-qa-validation-2026-12-16.json) · [Source](https://github.com/404kidwiz/meridian-financial-fde/commit/bfbf3a8e84d42ad9195981e9094abd501f74811c) · [CI](https://github.com/404kidwiz/meridian-financial-fde/actions/runs/49869845193) · [Independent review](ANTIGRAVITY-AUDIT.md)
+
+Cloud Run served `meridian-demo-voice-9be721b237ad` at 100%. All 91 files in the build archive matched commit `bfbf3a8`. Cloud Build in us-west1 ran the [original measurement clients](../scripts/voice_trials.py) against the public URL with synthetic Mac-generated audio clips. Only speech synthesis was replaced with the stored clips. Each call ran independently so a failed connection could not cancel later calls. The timings below apply to this short network path. A Mac on a wider network can have different results. The loan set used five sequential calls of ten turns. No turns were removed. The comparison thresholds for the smaller card sample are the same as for loans.
+
+| Live check | Result | Reference |
+| --- | --- | --- |
+| [Loan voice](voice-cloud-run-validation-2026-12-16.jsonl) | 50/50 verified | 50/50 |
+| Loan median and p95 | 975 and 1,576 ms | ≤1,200 and ≤2,000 ms |
+| Loan evidence cards | 45/45 on time, 991 ms maximum | 45/45 within 3,000 ms |
+| Interruption stops | 5/5 on time, 56 ms maximum | 5/5 within 300 ms |
+| [Card voice](cards-cloud-run-validation-2026-12-16.jsonl) | 10/10 verified, 1,118 and 3,903 ms median and p95 | 10/10, same timing reference |
+| [Live text](planner-cloud-run-validation-2026-12-16.jsonl) | 5/5 verified | Live, complete, grounded, no proposal |
+
+First audio measures the interval from the end of synthetic speech to the first non-silent audio packet. Setup and playout are separate. 38 loan replies arrived within 1.2 seconds. The slowest took 1,712 ms. The first connection took 209 ms.
+
+**How the call recovers.** If the provider disconnects before any answer audio, Meridian may start a fresh stream with just the verified read. This requires current evidence and a completed result. A cancellation, new speech, ticket, pending action or switch to text rules it out. It consumes the same reconnect budget as a silent read. A new regression test first reproduced the lost answer, then verified one readback of the same generation. A second test drops the provider after speech begins and proves that partial speech is never replayed. The provider error was injected locally. We did not force a live provider failure.
+
+**Merchant lookup.** The card recognizer can take a second pass at a short, unclear merchant name. It now has up to 840 ms after the pause to finish, instead of 420 ms. It proceeds immediately on a complete result. Loans keep the 420 ms limit. For merchant-only requests, the Gemini instructions explicitly allow an empty amount. If the model skips a lookup, the server withholds the proposed audio. A settled, explicit read can trigger a fresh lookup. Otherwise the service asks for clarification in English. This path cannot dispute a transaction or submit a request.
+
+**Card timing.** The slowest lookup, the $129 purchase by amount, returned evidence in 3,137 ms and first audio in 3,903 ms. Both exceeded the reference limits. The same transaction by name took 992 ms for evidence and 1,472 ms for audio. With only ten observations, the nearest-rank p95 is the slowest response. The built-in browser test overlapped this regional card test. Its results appear separately below.
+
+**Microphone bursts.** In the regression test, a burst of 135 microphone frames filled the queue before the writer got a chance to drain it. A nearly full input queue now gives the writer up to 80 ms to drain before recovery. Under ordinary load there is no additional wait. Stopping a call, retiring a session or replacing the stream discards a waiting frame. The test reproduces one local failure mechanism. It does not establish what caused the earlier live interruptions.
+
+Card dispatch previously took 298.15 ms at the median. The measured median was 47.70 ms on the Mac after the first change and 59.9 ms in this regional sample. The service starts the read-only dispute lookup while the customer speaks. It checks for writes after the other reads finish and requests fresh history if the version is uncertain. Policy, request status and writes still read fresh. Silent readback has a three-second deadline on both retry paths. Transcript fragments cannot extend it. Once speech starts, the regular playback watchdog takes over.
+
+## Connection history
+
+**Mac check on the deployed patch.** A separate ten-turn call from the Mac returned 10 replies and verified 10/10. Across 10 measured replies the median was 1,064 ms and the slowest took 1,714 ms. This small sample is separate from the five regional calls. The [release record](cloud-run-qa-validation-2026-12-16.json) includes the individual measurements under `mac_canary`.
+
+**Before the card and disconnect fixes, release 9e6379b.** In the same region, [50/50 loan replies](voice-cloud-run-before-card-fix-2026-12-16.jsonl) verified at 1,060 ms median and 1,575 ms p95. The slowest reply took 6,365 ms. Evidence for one interrupted turn arrived in 5,706 ms, missing the three-second limit. The client verified [5/5 text requests](planner-cloud-run-before-card-fix-2026-12-16.jsonl) and [6/10 spoken card lookups](cards-cloud-run-before-card-fix-2026-12-16.jsonl). Four merchant questions produced speech without matching evidence. During that call, the server recorded four recognition timeouts. The trial retained no spoken transcript. It cannot establish whether these replies were clarifications or unsupported claims.
+
+On the Mac, three concurrent calls verified. A separate ten-turn call stopped on the first question. Evidence arrived at 583 ms, then an upstream API error preceded an interruption before any speech. The system logged the exception class and no provider message. The underlying cause remains unknown. The [pre-fix report](voice-before-card-fix-2026-12-16.json) includes the incomplete call.
+
+**Earlier Mac sample, release 33035bf.** Two initial attempts ended after two and six correct replies respectively. The first WebSocket closed shortly before the instance shut down. The second failed with a client exception group. The [five-call sample](voice-cloud-run-mac-2026-12-16.jsonl) that followed verified 32 of 50 planned turns. It recorded 35 replies. Two stopped during playback and one started without the expected evidence. One connection timed out. The final two calls completed. Every official loan gate failed on this sample because coverage was incomplete.
+
+The same client verified [10/10 card lookups](cards-cloud-run-mac-2026-12-16.jsonl) and [5/5 text requests](planner-cloud-run-mac-2026-12-16.jsonl). Card first audio missed both targets at 1,360 ms median and 4,125 ms p95. The slowest lookup returned evidence in 854 ms. The gateway recorded 989 ms between sending the result and receiving speech. The remaining delay cannot be attributed to one source with these measurements. The [earlier report](voice-mac-report-2026-12-16.json) includes both aborted runs, the timing stages and three simultaneous calls. Of 18 supplemental health probes, one timed out and another took 6.49 seconds.
+
+**Browser audio.** I tested the deployed preview in the built-in browser with a synthetic microphone and recorded the system audio. Both calls played a complete English greeting. I heard the $6.20 increase, $35 fee and $830.39 total, the $2,000 comparison with three months or $707.13, an English clarification after “qué” and the correct pending status at Harbor Market. No cutouts or switch to Spanish were audible in those recordings. The Orchard Supply question failed in this browser. The first 15 seconds of recording were silent. At 18.05 seconds Web Audio scheduled a reply. The displayed input stopped at “Find the Orchard” and two clarifications appeared. I could not verify that late reply by ear. The call ended normally, the microphone override was removed and the workspace returned to a fresh loan visit. The test overlapped the regional card check. No physical speaker or microphone was tested.
+
+**Walkthrough and accessibility.** The development and Docker builds each passed four smoke checks and 35 Chrome journeys. All 539 backend and 118 frontend tests passed. Public Chrome covered six customers, seven card charges, microphone denial, mobile layouts and 13 axe scans. On the byte-identical frontend from the previous release, automated Orca navigation confirmed 11 controls. The approval flow focused the code entry and receipt. After verification the two final screen-reader runs announced completion without replaying the old proposal. One also announced the ticket separately. A local screen reader can echo typed digits. No physical microphone, room echo or human assistive-technology acceptance is claimed.
+
+**Fallback for the failed lookup.** On the live preview, a separate Chrome run typed “Check the Harbor Market purchase” followed by “Find the Orchard Supply transaction.” The evidence showed the correct $72.50 pending authorization and $129 posted purchase. Choosing **Cards → Activity & requests → Review** beside Orchard Supply also worked. No flow proposed a dispute. The [frame alignment check](LIVE.md#frame-alignment-check) below the live results helps explain why the voice path varies. It cannot identify the source of the 18-second delay.
+
+**Offline speech routing.** Across 144 synthetic utterances, 117 produced the expected decision, 27 deferred to Gemini and 0 selected a wrong local route. The set includes explicit refusals, similar merchant names and added noise at 15 dB signal-to-noise ratio. A deferral is not a verified Gemini answer.
+
+**Capacity and recovery.** Three additional live calls ran together with distinct sessions and synchronized speech endpoints. 3/3 verified (explain 3,218 ms, compare 4,461 ms, latest 3,129 ms). All three exceeded the two-second audio reference and the three-second evidence limit. These three calls are separate from the 50 sequential turns. A separate local WebSocket test used a simulated provider to hold one of four calls, reject the fifth without consuming quota, then accept a replacement when capacity returned. The [Guided test](benchmark-validation-2026-12-16.json) completed 260 requests with zero errors. These samples do not establish capacity for 1,000 live conversations.
+
+**Rollback.** Before the last three fixes, the public rehearsal moved from 6275884a725e to b40803671805 and back to 6275884a725e. The latest build subsequently passed checks at zero and full traffic. No additional rollback was attempted. During the rehearsal, both products passed health, asset, account-scope and operator-denial checks on all three legs. Revisions use temporary state. Start a new synthetic visit after a switch.
+
+## Earlier evidence
+
+[Customer preview](https://meridian-demo-k3trjsynja-uw.a.run.app/)
 
 ## December 16 · Startup, recovery and merchant recognition
 

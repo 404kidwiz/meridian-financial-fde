@@ -1,5 +1,7 @@
 # Guided servicing performance
 
+**December 16, 2026 · Release `bfbf3a8`.** The [Guided benchmark](benchmark-validation-2026-12-16.json) completed 260 requests across 1, 10 and 50 sessions without errors. The 200 requests at 50 sessions took 541.16 ms at p50, 975.05 ms at p95 and 1,029.64 ms at p99. This local run overlapped browser checks. All four fault checks and three action cases passed. See [live voice measurements](FINAL-QA.md) for real provider calls.
+
 **December 16, 2026 · Release `4dce034`.** The [Guided benchmark](benchmark-recovery-2026-12-16.json) completed 260 requests with zero errors at 1, 10 and 50 concurrent sessions. At 50 sessions, the 200 requests took 559.6 ms at p50, 1,006.7 ms at p95 and 1,052.8 ms at p99. This run overlapped browser tests and a container build. Four fault checks and three action cases passed. See [provider testing](FINAL-QA.md) for the separate live latency samples.
 
 **December 16, 2026 · Release `be21421`.** The [Guided benchmark](benchmark-retest-2026-12-16.json) completed 260 requests with zero errors at 1, 10 and 50 concurrent sessions. At 50 sessions, the 200 requests took 731.6 ms at p50, 1,185.3 ms at p95 and 1,221.3 ms at p99. This run overlapped browser and recognition testing. Four fault checks and three action cases passed. See [provider testing](FINAL-QA.md) for the separate live latency samples.

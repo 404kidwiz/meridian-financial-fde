@@ -1,6 +1,6 @@
 # Meridian Financial | Production readiness
 
-**Synthetic preview only.** All 65 live checks passed functionally. Loan voice met both latency targets. The [December 16 audit](ANTIGRAVITY-AUDIT.md) scored the release 78/100. External handoff remains on hold pending a score above 95.
+**Synthetic preview only.** [Regional QA](FINAL-QA.md) verified 50/50 loan voice turns, 10/10 card lookups and 5/5 text requests. One browser lookup took 18 seconds and needed clarification. See the [reliability limits](FINAL-QA.md#connection-history) before a walkthrough. Submission remains on hold. [Independent review, 74/100](ANTIGRAVITY-AUDIT.md)
 
 **Decision for reviewers** · Evaluate the customer journey with fictional accounts. Meridian has no connection to a bank, credit bureau or payment network. A submitted request creates a simulated servicing ticket. The balance stays unchanged.
 

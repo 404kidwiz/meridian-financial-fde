@@ -100,13 +100,13 @@ gcloud run services delete meridian-demo --project=PROJECT_ID --region=REGION --
 
 Stop the walkthrough if the wrong account or charge appears, approvals duplicate, or operator controls become available. Pause access for any isolation or authorization failure. Only switch to a revision known to be unaffected.
 
-The immediately preceding build `meridian-demo-voice-a9bed4452672` was Ready when checked. Its image digest was `sha256:9555296a30d733e5076fa1fe7bddb7719007e2e9e6a244639c687ff7e41eadae`. That build passed all 65 functional checks but missed both loan audio targets. Use it only for a regression unique to the current release and disclose those limits. The isolated rehearsal verified account scoping, operator denial, health and four smoke flows on the new, prior and restored builds. The commands below are an operator procedure. Traffic on Cloud Run was never rolled back.
+The [public rehearsal](FINAL-QA.md) switched all traffic from `meridian-demo-voice-6275884a725e` to the known earlier build `meridian-demo-voice-b40803671805` and back. We verified traffic, digests, health, assets, both products and operator denial at each step. The current release `meridian-demo-voice-9be721b237ad` was promoted later and has not been rolled back. The commands below use the earlier rehearsed target. Recheck its readiness and image digest `sha256:e6fc8fe0e846c844a6e119136af7516adf0ee3535bfac20633bd1d72424df4b8` before a switch. It predates the latest accessibility, recovery and card lookup changes. Always verify that a regression is absent there before routing visitors.
 
 ```bash
 gcloud run services describe meridian-demo --project=creditai-465215 --region=us-west1 --format='yaml(status.traffic)'
-gcloud run revisions describe meridian-demo-voice-a9bed4452672 --project=creditai-465215 --region=us-west1 --format='yaml(status.conditions,status.imageDigest)'
+gcloud run revisions describe meridian-demo-voice-b40803671805 --project=creditai-465215 --region=us-west1 --format='yaml(status.conditions,status.imageDigest)'
 # Only during an approved rollback to this known revision
-gcloud run services update-traffic meridian-demo --project=creditai-465215 --region=us-west1 --to-revisions=meridian-demo-voice-a9bed4452672=100
+gcloud run services update-traffic meridian-demo --project=creditai-465215 --region=us-west1 --to-revisions=meridian-demo-voice-b40803671805=100
 ```
 
 Repeat the traffic check. Start a fresh synthetic visit and check health, assets, both account snapshots, operator denial, microphone denial and text fallback. Expect open sessions to need a restart. Record the incident and keep the offline tour available until a corrected candidate passes the zero-traffic checks and the public walkthrough.
