@@ -6,6 +6,8 @@ import secrets
 from dataclasses import dataclass, field
 from typing import TypedDict
 
+from app.platform_core import preview_limits
+
 TTL = 3600
 MAX_SESSIONS = 2048
 
@@ -67,6 +69,9 @@ class SessionState:
     history: list[dict] = field(default_factory=list)
     lock: asyncio.Lock = field(default_factory=asyncio.Lock)
     text_degraded: bool = False
+    voice_budget: preview_limits.HourlyLimit = field(
+        default_factory=lambda: preview_limits.HourlyLimit(preview_limits.MAX_VISIT_ATTEMPTS)
+    )
 
     def provider_scenario(self):
         if self.last_scenario is None:

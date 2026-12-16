@@ -72,6 +72,8 @@ async def login(body: Login, request: Request):
         active_account_id=account,
         operator=body.operator and settings.allow_operator,
     )
+    if auth:
+        s.voice_budget = previous.voice_budget
     sessions[s.session_id] = s
     return dict(
         token=issue(s),

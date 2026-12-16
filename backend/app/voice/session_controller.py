@@ -1080,7 +1080,9 @@ class Call:
             or not self.can_restore(reply, refresh=discard_started is not None)
         ):
             return False
-        if not preview_limits.voice.available(reserve=preview_limits.MAX_CALLS):
+        if not self.session.voice_budget.available() or not preview_limits.voice.available(
+            reserve=preview_limits.MAX_CALLS
+        ):
             return False
         self.early_recovery_used = True
         reply.fresh_readback = True
@@ -1234,7 +1236,7 @@ class Call:
         while not self.stop.is_set() and not self.session.retired:
             # Charge each provider attempt, including reconnects on a held socket.
             reserve = preview_limits.MAX_CALLS if restoring and restoring.fresh_readback else 0
-            if not preview_limits.voice.allow(reserve=reserve):
+            if not preview_limits.start_voice(self.session.voice_budget, reserve=reserve):
                 if restoring:
                     self.text_fallback(restoring)
                 reason = "capacity"

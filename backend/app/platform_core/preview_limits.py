@@ -8,6 +8,8 @@ from app.config import settings
 
 MAX_CALL_SECONDS = 12 * 60
 MAX_CALLS = 4
+# A reconnect loop within one visit must leave capacity for other reviewers.
+MAX_VISIT_ATTEMPTS = 8
 _active = 0
 
 
@@ -37,6 +39,13 @@ visits = HourlyLimit(240)
 chat_turns = HourlyLimit(2400)
 text = HourlyLimit(120)
 voice = HourlyLimit(20)
+
+
+def start_voice(visit: HourlyLimit, *, reserve: int = 0) -> bool:
+    """Charge both budgets or neither. Runs without an await on the ASGI loop."""
+    if not visit.available() or not voice.allow(reserve=reserve):
+        return False
+    return visit.allow()
 
 
 @contextmanager

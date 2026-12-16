@@ -205,3 +205,38 @@ async def test_expired_isolated_history_pruned_and_chat_limited(client, monkeypa
     s.expires_at = 0
     assert (await client.post("/api/auth/session", json={})).status_code == 200
     assert not await db.audits(s.tenant_id, s.customer_id)
+
+
+def test_an_exhausted_visit_preserves_other_reviewers_and_survives_switches(voice_client, monkeypatch):
+    monkeypatch.setattr(limits, "MAX_VISIT_ATTEMPTS", 1)
+    issued = voice_client.post("/api/auth/session", json={}).json()
+    assert limits.start_voice(sessions[issued["session_id"]].voice_budget)
+    switched = voice_client.post(
+        "/api/auth/session",
+        json={"workflow_id": "credit_cards"},
+        headers={"authorization": "Bearer " + issued["token"]},
+    ).json()
+    with voice_client.websocket_connect(
+        "/ws/voice/" + switched["session_id"], headers={"origin": "http://localhost:5173"}
+    ) as ws:
+        ws.send_json({"type": "authenticate", "token": switched["token"]})
+        assert "hourly" in ws.receive_json()["message"]
+        assert ws.receive()["code"] == 1000
+    assert len(limits.voice.starts) == 1
+    with open_call(voice_client) as second:
+        assert second.receive_json()["type"] == "ready"
+        second.send_json({"type": "stop"})
+        assert second.receive()["code"] == 1000
+    assert len(limits.voice.starts) == 2
+
+
+def test_reserved_attempt_does_not_debit_visit_and_window_expires(monkeypatch):
+    now = 10
+    monkeypatch.setattr(limits, "monotonic", lambda: now)
+    visit = limits.HourlyLimit(1)
+    assert not limits.start_voice(visit, reserve=20)
+    assert not visit.starts
+    assert limits.start_voice(visit)
+    assert not limits.start_voice(visit)
+    now += 3600
+    assert limits.start_voice(visit)
