@@ -78,14 +78,33 @@ def _amount_read(text: str) -> str:
     return text
 
 
+def _align_card_pcm(pcm: bytes) -> bytes:
+    """Stabilize the recognizer's frame alignment on digitally gated microphones."""
+    # A few samples of extra silence can change CTC currency words. Only
+    # standardize whole zero-valued PCM16 samples at the edges. Leave room
+    # noise, quiet consonants, internal pauses and the original stream intact.
+    if not pcm or len(pcm) % 2 or len(pcm) > 4 * 32000:
+        return pcm
+    start = (len(pcm) - len(pcm.lstrip(b"\0"))) // 2 * 2
+    end = len(pcm.rstrip(b"\0"))
+    end += end % 2
+    if start < 640 or start >= end or len(pcm) - end < 640:
+        return pcm
+    # The VAD has ten 20 ms frames of pre-roll, including three voiced
+    # frames. Retain the normal seven quiet frames and eight trailing frames.
+    return bytes(7 * 640) + pcm[start:end] + bytes(8 * 640)
+
+
 def recognize_card(decode: Callable[[bytes], str], pcm: bytes) -> str:
     """Try a slower decoder input once for a short, unclear merchant lookup."""
+    original_length = len(pcm)
+    pcm = _align_card_pcm(pcm)
     first = _amount_read(decode(pcm))
     query = card_text(first).strip(" .?!,")
     if (
         not query
         or len(query.split()) > 8
-        or len(pcm) > 4 * 32000
+        or original_length > 4 * 32000
         or _card_lookup(first)
         or not re.search(r"\b(?:charge|purchase|trans[a-z]*action)$", query)
         or _UNSAFE.search(_card_guard(query))

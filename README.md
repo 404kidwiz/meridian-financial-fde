@@ -4,7 +4,7 @@
 
 A servicing workspace for synthetic US loans and cards. Ask why a payment changed, compare options and submit a request with explicit approval. All amounts are illustrative. No money moves.
 
-**[Open the customer preview](https://meridian-demo-k3trjsynja-uw.a.run.app/)** · [Production readiness](docs/PRODUCTION-READINESS.md) · [Eight-minute presenter walkthrough (local only)](docs/PANEL.md) · [Test results and known limits](docs/FINAL-QA.md)
+**[Open the customer preview](https://meridian-demo-k3trjsynja-uw.a.run.app/)** · [Production readiness](docs/PRODUCTION-READINESS.md) · [Release verification](docs/RELEASE.md) · [Eight-minute presenter walkthrough (local only)](docs/PANEL.md) · [Test results and known limits](docs/FINAL-QA.md)
 
 For a one-minute review in Chrome, choose **Compare loan options**, then **Compare $2,000**. Look for three months and $404.40 saved. All financial data is synthetic.
 

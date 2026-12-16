@@ -1,0 +1,41 @@
+name: Live provider smoke
+on:
+  workflow_dispatch:
+    inputs:
+      confirm:
+        description: "Type RUN_LIVE_SYNTHETIC to spend preview quota on Gemini and OpenRouter"
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: meridian-live-preview
+  cancel-in-progress: false
+
+jobs:
+  live:
+    if: >-
+      github.repository == '404kidwiz/meridian-financial-fde' &&
+      github.ref == 'refs/heads/main' &&
+      github.event.repository.default_branch == 'main' &&
+      inputs.confirm == 'RUN_LIVE_SYNTHETIC'
+    runs-on: macos-15
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - name: Prepare the locked client and local synthetic speech tools
+        working-directory: backend
+        run: |
+          command -v say
+          command -v ffmpeg || brew install ffmpeg
+          command -v pipx || brew install pipx
+          pipx install uv==0.12.18
+          "$(pipx environment --value PIPX_BIN_DIR)/uv" sync --frozen --no-dev
+      - name: Verify the fixed synthetic preview
+        run: |
+          set -o pipefail
+          backend/.venv/bin/python scripts/live_preview.py --hosted | tee -a "$GITHUB_STEP_SUMMARY"

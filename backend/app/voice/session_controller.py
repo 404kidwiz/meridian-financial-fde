@@ -553,16 +553,21 @@ class Call:
         task.add_done_callback(self.tasks.discard)
         reply.calls[call.id] = task
 
+    def accepts_local_read(self):
+        return (
+            not self.session.pending_action_id
+            and not self.paused
+            and not self.text_active
+            and not self.ticket
+            and not self.ignore_output
+        )
+
     def can_buffer(self):
         reply = self.reply
         return (
             self.ready
-            and not self.session.pending_action_id
-            and not self.paused
-            and not self.text_active
-            and not self.ticket
             and not self.rotate.is_set()
-            and not self.ignore_output
+            and self.accepts_local_read()
             and (not reply or (reply.direct_read and reply.fetching_read))
         )
 
@@ -1470,6 +1475,19 @@ class Call:
                         await self.readback()
                         await self.exchange(provider)
                     finally:
+                        # A resumed handle must suppress output until a native
+                        # transcript arrives. For an idle local reader, rebuild
+                        # from verified session context on the same reconnect
+                        # instead, so the first read can use local recognition.
+                        if (
+                            self.input_adapter
+                            and not self.input_adapter.active
+                            and not self.reply
+                            and self.endpoint is None
+                            and not self.awaiting_replacement
+                            and self.accepts_local_read()
+                        ):
+                            self.handle = None
                         self.input_adapter = None
                         self.ready = False
                         cleanup = asyncio.create_task(self.retire_stream(stack.pop_all()))
