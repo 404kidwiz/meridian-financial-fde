@@ -700,7 +700,10 @@ class Call:
                 if reply.usd_audio is not None:
                     result = {"answer": USD_READBACK}
                 reply.verified_read = (
-                    name in ACCOUNT_READS | {"simulate_prepayment", "compare_payment"}
+                    (
+                        name in ACCOUNT_READS | PROJECTION_READS
+                        or (name == "review_charge" and (refresh or reply.direct_read))
+                    )
                     and bool(result.get("calculations"))
                     and not result.get("pending_action")
                 )
@@ -948,6 +951,46 @@ class Call:
             if reply.transcription_finished is False and not sc.turn_complete:
                 return
             reply.clarifying = True
+        # A native card reply can arrive without a lookup. Never let it claim
+        # a transaction status or a submitted dispute. Accept only the same
+        # complete read-only selectors allowed by the hands-free recognizer.
+        if (
+            self.session.workflow_id == "credit_cards"
+            and not reply.selected_call_id
+            and not reply.discarded_turn
+            and not reply.ticket_readback
+            and not reply.verified_text
+            and not reply.clarifying
+            and not reply.audio
+            and (chunks or output or sc.turn_complete)
+        ):
+            if not reply.final_input.is_set():
+                # Suppress early PCM while a late transcript or tool may arrive.
+                # Explicit interim input can never qualify as a settled read.
+                if (
+                    reply.transcription_finished is None
+                    and reply.last_transcript is not None
+                    and time.monotonic() - reply.last_transcript >= TRANSCRIPT_TIMEOUT
+                ):
+                    reply.final_input.set()
+                    self.finalize_input(reply)
+                elif not sc.turn_complete:
+                    return
+            selected = quick_read.select(self.session, reply.customer)
+            if (
+                reply.final_input.is_set()
+                and not reply.canceled
+                and selected
+                and selected[0] == "review_charge"
+            ):
+                reply.discarded_turn = asyncio.Event()
+                self.launch(
+                    reply,
+                    FunctionCall(id="local_refresh", name="review_charge", args=selected[1]),
+                    refresh=True,
+                )
+            else:
+                reply.clarifying = True
         if reply.clarifying:
             chunks, output = [CLARIFICATION_PCM], CLARIFICATION
         # Live occasionally reuses a prior answer without calling a tool.

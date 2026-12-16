@@ -23,6 +23,9 @@ PREDICT_QUIET_FRAMES = 2
 END_QUIET_FRAMES = 16
 MIN_DETECTOR_QUIET = 10  # Still require 16 consecutive low-peak frames.
 PREDICTION_GRACE_SECONDS = 0.42  # 280 ms of overlap + up to 420 ms on a busy CPU.
+# Short merchant names can require a second decode on the single-CPU preview.
+# This is a deadline, never a sleep. Completed reads still route immediately.
+CARD_PREDICTION_GRACE_SECONDS = 0.84
 # Preserve 160 ms of trailing context for the decoder without waiting for it.
 DECODER_PADDING = bytes((8 - PREDICT_QUIET_FRAMES) * 640)
 
@@ -51,6 +54,12 @@ say just the verified bottom line in one short sentence of at most 18 words.
 The breakdown is already on screen. Never ask a follow-up unless clarification
 is required. For a changed amount call simulate_prepayment again. A question
 about penalties requires a fresh early_payoff lookup even after eligibility."""
+
+CARD_INSTRUCTIONS = """
+For a card lookup by merchant, call review_charge even when the customer did
+not say an amount. Use an empty raw_amount_text and USD for a merchant-only
+lookup. The server checks the merchant from this turn's transcript. Look up
+pending and reversed transactions too. Never substitute a previous charge."""
 
 
 # Only these Live models accept ThinkingConfig. gemini-3.8-live rejects it during
@@ -94,18 +103,22 @@ def config(workflow_id: str, handle: str | None):
             sliding_window=types.SlidingWindow()
         ),
         session_resumption=types.SessionResumptionConfig(handle=handle),
-        system_instruction=INSTRUCTIONS,
+        system_instruction=INSTRUCTIONS + (CARD_INSTRUCTIONS if workflow_id == "credit_cards" else ""),
         tools=[types.Tool(function_declarations=functions)] if functions else None,
     )
 
 
 class GeminiLive:
-    def __init__(self, live, *, recognize=None):
+    def __init__(self, live, *, recognize=None, workflow_id: str = ""):
         self.live = live
         self.vad = webrtcvad.Vad(2)
         self.preroll = deque(maxlen=10)
         self.active = self.manual = False
         self.voiced = self.quiet = self.low_frames = 0
+        self.recognition_grace = PREDICTION_GRACE_SECONDS
+        if workflow_id == "credit_cards" and recognize:
+            recognize = partial(quick_read.recognize_card, recognize)
+            self.recognition_grace = CARD_PREDICTION_GRACE_SECONDS
         self.recognize = recognize
         self.can_buffer = lambda: True
         self.route_read = None
@@ -163,7 +176,7 @@ class GeminiLive:
             text = ""
             if self.prediction and self.quiet >= END_QUIET_FRAMES and not self.manual:
                 try:
-                    text = await asyncio.wait_for(self.prediction, timeout=PREDICTION_GRACE_SECONDS)
+                    text = await asyncio.wait_for(self.prediction, timeout=self.recognition_grace)
                 except TimeoutError:
                     log.info("voice recognition timed out, forwarding original audio")
                 except asyncio.CancelledError:
@@ -302,8 +315,6 @@ class GeminiLive:
 @asynccontextmanager
 async def connect(workflow_id: str, handle: str | None):
     recognize = await asyncio.to_thread(read_model.load) if workflow_id in {"personal_loans", "credit_cards"} else None
-    if workflow_id == "credit_cards" and recognize:
-        recognize = partial(quick_read.recognize_card, recognize)
     async with (
         # The SDK defaults to v1, which does not expose BidiGenerateContent.
         genai.Client(
@@ -313,7 +324,7 @@ async def connect(workflow_id: str, handle: str | None):
     ):
         if live.setup_complete is None:
             raise ConnectionError("Live setup incomplete")
-        provider = GeminiLive(live, recognize=recognize)
+        provider = GeminiLive(live, recognize=recognize, workflow_id=workflow_id)
         try:
             yield provider
         finally:

@@ -909,6 +909,102 @@ async def test_unverified_repeat_is_withheld_until_fresh_readback(call, client):
     await call.close()
 
 
+async def test_verified_direct_card_lookup_can_recover_before_first_speech_only(call, client):
+    call.session.workflow_id = "credit_cards"
+    call.session.active_account_id = "CC-4519"
+    reply = await call.begin()
+    assert call.route_read("Check the Harbor Market purchase.")
+    cmd = await asyncio.wait_for(call.queue.get(), 2)
+    assert cmd.kind == "readback" and "pending" in str(cmd.data)
+    assert reply.direct_read and reply.verified_read and not call.session.pending_action_id
+    assert not call.can_restore(reply)
+    reply.result_sent = asyncio.get_running_loop().time()
+    assert call.can_restore(reply)
+    reply.audio = True
+    assert not call.can_restore(reply)
+    await call.close()
+
+
+@pytest.mark.parametrize("settled", [False, True])
+async def test_skipped_card_read_discards_unverified_speech_until_fresh_charge(call, client, settled):
+    call.session.workflow_id = "credit_cards"
+    call.session.active_account_id = "CC-4519"
+    question = spoken("Check the Harbor Market purchase.")
+    if settled:
+        question.server_content.input_transcription.finished = None
+    await call.message(question)
+    if settled:
+        call.reply.last_transcript -= 1
+    await call.message(answer("Unverified. This posted yesterday."))
+    received = events(call)
+    assert all(isinstance(e, dict) and e["type"] != "audio_start" for e in received)
+    cmd = await asyncio.wait_for(call.queue.get(), 2)
+    assert cmd.kind == "readback" and "pending" in str(cmd.data)
+    received.extend(events(call))
+    assert "Unverified" not in str(received)
+    assert all(isinstance(e, dict) and e["type"] != "pending_action" for e in received)
+    [charge] = [e for e in received if e["type"] == "calculation"]
+    assert charge["merchant"] == "Harbor Market" and charge["status"] == "pending"
+    assert charge["amount_cents"] == 7250 and not call.session.pending_action_id
+    await call.message(answer("This charge is pending."))
+    done = events(call)
+    assert [e for e in done if isinstance(e, bytes)] == [PCM_A, PCM_B]
+    assert done[-1]["type"] == "turn_complete" and done[-1]["refreshed"]
+    assert call.reply is None and call.queue.empty()
+    await call.close()
+
+
+async def test_card_interim_withholds_preamble_but_allows_the_actual_tool(call, client):
+    call.session.workflow_id = "credit_cards"
+    call.session.active_account_id = "CC-4519"
+    partial = spoken("Show the Juniper Books charge")
+    partial.server_content.input_transcription.finished = False
+    await call.message(partial)
+    early = answer("Unverified.")
+    early.server_content.turn_complete = False
+    await call.message(early)
+    assert not call.reply.audio and not call.reply.input_done and call.queue.empty()
+    assert all(isinstance(e, dict) and e.get("role") != "assistant" for e in events(call))
+    await call.message(spoken("."))
+    await call.message(tool(name="review_charge", raw_amount_text="", currency="USD"))
+    cmd = await asyncio.wait_for(call.queue.get(), 2)
+    assert cmd.kind == "result"
+    assert cmd.data["response"]["calculations"][0]["amount_cents"] == 2750
+    [charge] = [e for e in events(call) if e["type"] == "calculation"]
+    assert charge["merchant"] == "Juniper Books"
+    await call.message(answer("This charge is posted."))
+    sent = events(call)
+    assert PCM_A in sent and not sent[-1]["refreshed"]
+    await call.close()
+
+
+@pytest.mark.parametrize(
+    "question",
+    [
+        "Dispute the Juniper Books charge.",
+        "Confirm my dispute.",
+        "Show the Harbor Books purchase.",
+        "Review the $45 or $489 charge.",
+        "",
+    ],
+)
+async def test_skipped_card_tool_cannot_invent_a_charge_or_action(call, monkeypatch, question):
+    call.session.workflow_id = "credit_cards"
+    call.session.active_account_id = "CC-4519"
+    execute = AsyncMock()
+    monkeypatch.setattr(orchestrator, "execute", execute)
+    await call.message(spoken(question))
+    await call.message(answer("Unverified. I filed the dispute."))
+    sent = events(call)
+    assert PCM_A not in sent and PCM_B not in sent
+    assert "Unverified" not in str(sent)
+    assert sent[-2]["text"] == "Could you repeat your question in English?"
+    assert sent[-1]["type"] == "turn_complete" and not sent[-1]["text_only"]
+    assert call.reply is None and call.queue.empty() and not call.session.pending_action_id
+    execute.assert_not_called()
+    await call.close()
+
+
 async def test_skipped_foreign_tool_withholds_conversion_and_invalidates_old_scenario(call, client):
     call.session.last_scenario = {"amount_cents": 500000, "strategy": "reduce_payment"}
     await call.message(spoken("Twenty thousand rupees extra, would that reduce my tenure?"))

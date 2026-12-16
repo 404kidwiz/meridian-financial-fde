@@ -8,7 +8,7 @@ from google.genai import types
 
 from app.platform_core.state_store import SessionState
 from app.voice import quick_read
-from app.voice.gemini_live import GeminiLive
+from app.voice.gemini_live import GeminiLive, config
 from app.voice.session_controller import Call
 from app.voice.transport import Browser, Command
 
@@ -69,9 +69,9 @@ def test_pending_review_and_other_products_are_never_handled_as_a_loan_read():
         assert quick_read.select(session, "What was my last payment?") is None
 
 
-def adapter(recognize):
+def adapter(recognize, workflow_id="personal_loans"):
     live = AsyncMock()
-    provider = GeminiLive(live, recognize=recognize)
+    provider = GeminiLive(live, recognize=recognize, workflow_id=workflow_id)
     provider.vad = Mock()
     provider.vad.is_speech.side_effect = lambda frame, rate: frame == VOICE
     return provider
@@ -80,6 +80,51 @@ def adapter(recognize):
 async def feed(provider, frames):
     for frame in frames:
         await provider.send(Command("audio", frame))
+
+
+def test_merchant_only_lookup_does_not_require_an_invented_amount():
+    assert "empty raw_amount_text" in config("credit_cards", None).system_instruction
+    assert "review_charge" not in config("personal_loans", None).system_instruction
+    session = SessionState(workflow_id="credit_cards", active_account_id="CC-4519")
+    assert quick_read.select(session, "Check the Harbor Market purchase.") == (
+        "review_charge", {"raw_amount_text": "", "currency": "USD"}
+    )
+
+
+async def test_card_retry_has_its_own_deadline_and_routes_as_soon_as_ready(monkeypatch):
+    question = "Show the Juniper Books charge."
+    decode = Mock(side_effect=["Show the June Books charge.", question])
+    provider = adapter(decode, "credit_cards")
+    provider.route_read = Mock(return_value=True)
+    assert adapter(decode).recognition_grace == 0.42
+    waits = []
+    original = asyncio.wait_for
+
+    async def bounded(task, timeout):
+        waits.append(timeout)
+        return await original(task, timeout)
+
+    monkeypatch.setattr(asyncio, "wait_for", bounded)
+    await feed(provider, [VOICE] * 25 + [QUIET] * 16)
+    assert waits == [0.84]
+    assert decode.call_count == 2
+    provider.route_read.assert_called_once_with(question)
+    provider.live.send_realtime_input.assert_not_called()
+
+
+async def test_stalled_card_prediction_preserves_mic_frames_once():
+    provider = adapter(Mock(), "credit_cards")
+    provider.route_read = Mock(return_value=True)
+    provider.prediction = asyncio.create_task(asyncio.Event().wait())
+    provider.buffer = [VOICE, QUIET]
+    provider.active = True
+    provider.quiet = 16
+    await asyncio.wait_for(provider.end(), 2)
+    provider.route_read.assert_not_called()
+    sent = [c.kwargs for c in provider.live.send_realtime_input.call_args_list]
+    assert [list(item) for item in sent] == [["activity_start"], ["audio"], ["audio"], ["activity_end"]]
+    assert [item["audio"].data for item in sent[1:-1]] == [VOICE, QUIET]
+    assert provider.buffer is provider.prediction is None
 
 
 async def test_predict_at_40_ms_with_decoder_padding_but_commit_only_at_320_ms():
