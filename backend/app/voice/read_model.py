@@ -93,6 +93,16 @@ def load():
         return None
 
 
+def warm_up():
+    """Prime one local inference before accepting calls. No microphone or provider traffic."""
+    recognize = load()
+    if recognize:
+        try:
+            recognize(bytes(32000))  # One second of mono PCM16 silence at 16 kHz.
+        except Exception as exc:
+            logging.getLogger("meridian.voice").warning("Recognition warmup failed: %s", type(exc).__name__)
+
+
 if __name__ == "__main__":
     install()
     print("Verified English recognition model")

@@ -24,7 +24,9 @@ from app.voice.transport import Browser, Command, Provider
 
 SETUP_TIMEOUT = 10
 ANSWER_TIMEOUT = 8
-FIRST_SPEECH_TIMEOUT = 2.0
+# Bound time waiting for the first packet after a verified result. Preserve
+# the separate transcript grace, one-reconnect budget and no-replay guards.
+FIRST_SPEECH_TIMEOUT = 1.25
 DISCARD_GRACE = 0.35
 TRANSCRIPT_AUDIO_GRACE = 0.35
 TRANSCRIPT_TIMEOUT = 0.8
@@ -672,8 +674,7 @@ class Call:
                         [
                             content(
                                 "user",
-                                "Server readback. Say only this verified answer in English, "
-                                "without calling a function: " + line,
+                                "Server readback. Speak only this verified answer now: " + line,
                             )
                         ],
                         turn.generation,

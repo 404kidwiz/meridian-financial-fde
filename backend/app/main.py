@@ -1,3 +1,4 @@
+import asyncio
 import logging
 from pathlib import Path
 from contextlib import asynccontextmanager
@@ -12,6 +13,7 @@ from app.api import auth_routes, workflow_routes, chat_routes, action_routes, vo
 from app.config import settings
 from app.platform_core import connector_runtime, llm_client, workflow_pack
 from app.platform_core.state_store import sessions
+from app.voice import read_model
 
 # Also protect direct uvicorn launches. Its HTTP and WS handshake logs include path IDs.
 logging.getLogger("uvicorn.access").disabled = True
@@ -44,6 +46,9 @@ for logger in ("httpx", "httpcore", "openai", "google_genai", "google.genai", "w
 @asynccontextmanager
 async def lifespan(app):
     app.state.packs = workflow_pack.load_packs()
+    if settings.gemini_api_key:
+        # Pay local decoder setup once at service startup, before the first microphone opens.
+        await asyncio.to_thread(read_model.warm_up)
     await mocks.startup()
     llm_client.setup()
     text_client = llm_client.client

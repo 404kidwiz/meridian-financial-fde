@@ -30,6 +30,11 @@ _UNSAFE = re.compile(
 )
 
 
+def _card_guard(text: str) -> str:
+    # Only the leading lookup verb is benign. Keep every subsequent instruction.
+    return re.sub(r"^(?:please )?review\b", "", text.replace("’", "'"), count=1, flags=re.I)
+
+
 def _card_lookup(text: str) -> bool:
     """Only a complete, explicit merchant or USD lookup can skip native recognition."""
     query = card_text(text).strip(" .?!,")
@@ -60,8 +65,11 @@ def recognize_card(decode: Callable[[bytes], str], pcm: bytes) -> str:
         or len(pcm) > 4 * 32000
         or _card_lookup(first)
         or not re.search(r"\b(?:charge|purchase|trans[a-z]*action)$", query)
-        or _UNSAFE.search(query.replace("’", "'"))
-        or re.search(r"\b(?:another|not|someone|other|except|refund|wrong|fraud|unauthorized|or)\b", query)
+        or _UNSAFE.search(_card_guard(query))
+        or re.search(
+            r"\b(?:another|not|someone|other|except|refund|wrong|fraud|unauthorized|disputed|disputing|or)\b",
+            query,
+        )
         or refuses_action(first)
         or telemetry.redact(first) != first
         or FOREIGN.search(query)
@@ -87,10 +95,12 @@ def recognize_card(decode: Callable[[bytes], str], pcm: bytes) -> str:
     # merchant word heard on both passes. No partial-name ledger lookup.
     original_words = set(re.findall(r"\w+", query.replace("'s", "s").replace("’s", "s")))
     retry = card_text(second)
-    if any(m in query and m not in retry for m in MERCHANTS):
-        return first
-    if any(m in retry and original_words.intersection(m.split()) for m in MERCHANTS):
-        return second
+    # A mixed name like "Harbor Books" cannot choose between two purchases.
+    candidates = {m for m in MERCHANTS if original_words.intersection(m.split())}
+    if len(candidates) == 1:
+        merchant = candidates.pop()
+        if re.search(r"\b" + re.escape(merchant) + r"\b", retry):
+            return second
     return first
 
 
@@ -106,9 +116,7 @@ def select(session: SessionState, text: str) -> tuple[str, dict] | None:
         or orchestrator.forbidden(session, text, {})
     ):
         return None
-    guard = text.replace("’", "'")
-    if session.workflow_id == "credit_cards":
-        guard = re.sub(r"^(?:please )?review\b", "", guard, count=1, flags=re.I)
+    guard = _card_guard(text) if session.workflow_id == "credit_cards" else text.replace("’", "'")
     if _UNSAFE.search(guard):
         return None
     name, args = tool_registry.parse(session, text)

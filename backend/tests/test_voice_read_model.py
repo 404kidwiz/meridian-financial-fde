@@ -64,3 +64,21 @@ def test_runtime_never_fetches_missing_or_corrupt_weights(archive):
         assert read_model.load() is None
     finally:
         read_model._load.cache_clear()
+
+
+def test_warmup_is_local_and_uses_only_silence(monkeypatch):
+    samples = []
+    monkeypatch.setattr(read_model, "load", lambda: samples.append)
+    read_model.warm_up()
+    assert samples == [bytes(32000)]
+
+
+def test_warmup_failure_leaves_native_fallback_available(monkeypatch, caplog):
+    def fail(_):
+        raise RuntimeError("private decoder details")
+
+    monkeypatch.setattr(read_model, "load", lambda: fail)
+    read_model.warm_up()
+    assert "private decoder details" not in caplog.text
+    monkeypatch.setattr(read_model, "load", lambda: None)
+    read_model.warm_up()

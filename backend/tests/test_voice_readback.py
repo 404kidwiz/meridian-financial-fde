@@ -231,6 +231,10 @@ async def test_local_read_needs_verified_card_then_actual_model_speech(client):
                 await asyncio.sleep(0.01)
         sent = provider.live.send_client_content.call_args.kwargs
         assert sent["turn_complete"] and "three thousand" in str(sent).lower()
+        # The watchdog starts after sending the result, never during recognition.
+        reply = call.reply
+        assert reply.first_speech_timer is not None
+        assert 1.24 <= reply.first_speech_timer.when() - reply.result_sent <= 1.30
         assert "What if I pay" not in str(sent) and "customer_id" not in str(sent)
         assert not provider.live.send_realtime_input.called
         assert not session.pending_action_id
@@ -251,6 +255,7 @@ async def test_local_read_needs_verified_card_then_actual_model_speech(client):
                 }
             )
         )
+        assert reply.first_speech_timer is None
         assert call.browser.queue.get_nowait()[1]["type"] == "transcript_partial"
         assert call.browser.queue.get_nowait()[1]["type"] == "audio_start"
         assert call.browser.queue.get_nowait()[1] == VOICE
@@ -440,3 +445,63 @@ async def test_incomplete_read_preserves_mid_amount_pause_despite_vad_hangover()
     assert provider.active and provider.buffer and not provider.live.send_realtime_input.called
     await feed(provider, [QUIET])
     assert not provider.active
+
+
+@pytest.mark.parametrize("prefix", ["Review", "Please review", "REVIEW"])
+def test_review_can_retry_an_unclear_merchant_without_authorizing_a_write(prefix):
+    corrected = "Review the Juniper Books charge."
+    decode = Mock(side_effect=[f"{prefix} the Juniper brooks charge.", corrected])
+    result = quick_read.recognize_card(decode, VOICE * 25)
+    assert result == corrected and decode.call_count == 2
+    session = SessionState(workflow_id="credit_cards", active_account_id="CC-4519")
+    assert quick_read.select(session, result)[0] == "review_charge"
+    session.pending_action_id = "existing"
+    assert quick_read.select(session, result) is None
+
+
+@pytest.mark.parametrize("question", [
+    "Review and approve the Juniper brooks charge",
+    "Please review my disputed Juniper brooks charge",
+    "Review the Juniper brooks refund charge",
+    "Review the Juniper brooks 50 dollar charge",
+    "Review the Juniper brooks and review charge",
+    "Review the Juniper brooks charge or another purchase",
+    "Please don't review the Juniper brooks charge",
+    "Review the Juniper Books purchase",
+])
+def test_review_cannot_bypass_retry_guards(question):
+    decode = Mock(side_effect=[question, "Review the Juniper Books charge"])
+    assert quick_read.recognize_card(decode, VOICE * 25) == question
+    decode.assert_called_once()
+
+
+def test_retry_cannot_combine_words_from_different_merchants():
+    first = "Review the Harbor Books charge"
+    decode = Mock(side_effect=[first, "Review the Juniper Books charge"])
+    assert quick_read.recognize_card(decode, VOICE * 25) == first
+
+
+async def test_sustained_quiet_can_cover_six_frames_of_detector_hangover():
+    provider = adapter(Mock(return_value="What was my last payment?"))
+    provider.route_read = Mock(return_value=True)
+    provider.vad.is_speech.side_effect = [True] * 30 + [False] * 10
+    await feed(provider, [VOICE] * 24 + [QUIET] * 15)
+    await asyncio.wait_for(provider.prediction, 1)
+    provider.route_read.assert_not_called()
+    await feed(provider, [QUIET])
+    provider.route_read.assert_called_once_with("What was my last payment?")
+    assert not provider.active and provider.buffer is None
+
+
+async def test_decoder_error_at_early_boundary_forwards_original_audio_once():
+    provider = adapter(Mock(side_effect=RuntimeError("failed decoder")))
+    provider.route_read = Mock(return_value=True)
+    provider.vad.is_speech.side_effect = [True] * 30 + [False] * 16
+    frames = [VOICE] * 24 + [QUIET] * 22
+    await feed(provider, frames[:39])
+    await asyncio.wait_for(provider.prediction, 1)
+    await feed(provider, frames[39:])
+    provider.route_read.assert_not_called()
+    calls = provider.live.send_realtime_input.call_args_list
+    assert len(calls) == len(frames) + 2
+    assert b"".join(c.kwargs["audio"].data for c in calls[1:-1]) == b"".join(frames)

@@ -21,6 +21,7 @@ log = logging.getLogger("meridian.voice")
 # but never use a partial transcript to shorten the speech boundary.
 PREDICT_QUIET_FRAMES = 2
 END_QUIET_FRAMES = 16
+MIN_DETECTOR_QUIET = 10  # Still require 16 consecutive low-peak frames.
 PREDICTION_GRACE_SECONDS = 0.42  # 280 ms of overlap + up to 420 ms on a busy CPU.
 # Preserve 160 ms of trailing context for the decoder without waiting for it.
 DECODER_PADDING = bytes((8 - PREDICT_QUIET_FRAMES) * 640)
@@ -228,11 +229,11 @@ class GeminiLive:
                 # Only the recognizer gets padding. Native fallback needs the exact microphone input.
                 pcm = self.decoder_prefix + b"".join(self.buffer) + DECODER_PADDING
                 self.prediction = asyncio.create_task(self.predict(pcm))
-            # Credit at most 60 ms of detector hangover, and only after a
-            # full 320 ms of near silence and a completed, safe read. Unknown
-            # requests and unfinished amounts retain the original VAD boundary.
+            # Count up to 120 ms of VAD hangover inside 320 ms of sustained
+            # near silence. Only a completed, safe read can use this boundary.
+            # A voiced frame cancels the prediction and restarts detector quiet.
             if (
-                self.quiet == END_QUIET_FRAMES - 3
+                MIN_DETECTOR_QUIET <= self.quiet < END_QUIET_FRAMES
                 and self.low_frames >= END_QUIET_FRAMES
                 and self.prediction
                 and self.prediction.done()
