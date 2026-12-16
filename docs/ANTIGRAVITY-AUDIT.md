@@ -1,5 +1,24 @@
 # Meridian Financial · Antigravity release audit
 
+## December 16 · Live provider CI · 0b97d83
+
+**82/100 · Share the synthetic preview with caveats. Hold any real-bank rollout.** Gemini 4 Neon High ran at high effort in Antigravity with 69 read-only file calls. It reviewed code, tests, CI and supplied [release evidence](voice-live-ci-2026-12-16.json), including the recorded playback assessment. It did not operate the deployment or listen to the audio itself. The prompt gave no target score. This assessment is independent of Blue Machines.
+
+### Why the score stayed at 82
+
+Neon accepted the live-provider CI and release verification. It applied the audit rubric’s 84-point ceiling because the end-to-end checks still lack a physical room and microphone test and a human screen-reader walkthrough. The rollback rehearsal covered the preceding release. The reviewer identified no blocking issue for this synthetic preview.
+
+### What improved and what remains
+
+- Neon recomputed 50/50 successful loan turns. All five over 1,200 ms were interruptions. First audio peaked at 1,616 ms and interruption flush at 53 ms. [Full measurements](FINAL-QA.md) distinguish regional packets, external clients and browser scheduling.
+- The $129 lookup took 974–1,109 ms in Chrome after the change. Digital silence normalization cannot address real room noise. One pending transaction lookup took 2,049 ms.
+- The $2,000 follow-up retained the comparison after a real idle disconnect. An injected warning preserved 31/31 remaining audio packets. No spontaneous provider warning occurred during speech. Four concurrent local callers passed all 16 turns.
+- Before broader use, repeat rollback on this release, test noisy speech and assistive technology with people, restrict repeated independent prepayment requests against the fixed demo balance and tighten inline style policy. A genuine bank rollout also needs identity, ledger reconciliation, durable storage, distributed controls and compliance review.
+
+---
+
+## Historical reviews
+
 ## December 16 · Restored release c3cf324
 
 **82/100 · Share the synthetic preview with caveats.** Antigravity ran Gemini 4 Neon High at high effort in a separate read-only workspace. It completed 49 file reads, reviewed the runtime and tests, and recomputed the [regional results](FINAL-QA.md). The audit prompt supplied no target score. It evaluated supplied evidence and did not directly control the live service. This is an independent assessment of readiness for a demonstration. Blue Machines has not graded this project.

@@ -1,5 +1,26 @@
 # Live provider acceptance
 
+## December 16 · Live provider verification · 0b97d83
+
+[Release evidence](voice-live-ci-2026-12-16.json) · [Preview QA](https://github.com/404kidwiz/meridian-financial-fde/actions/runs/49907322438) · [Live CI](https://github.com/404kidwiz/meridian-financial-fde/actions/runs/49908668719) · [Reproduce](RELEASE.md) · [Independent review](ANTIGRAVITY-AUDIT.md)
+
+QA verified 50/50 loan voice turns, 10/10 card lookups and 5/5 text requests on `meridian-demo-voice-b709d47e0b7e`. Regional loan first audio measured 831.5 ms at the median and 1,546 ms at p95. Card results were 850 and 960 ms respectively. Regional times stop at the first non-silent socket packet.
+
+| Test | Result |
+| --- | --- |
+| [Loans](voice-cloud-run-live-ci-2026-12-16.jsonl) | 50 returned, 50 verified. 45 within 1,200 ms. Evidence maximum 960 ms. Interruption flush maximum 53 ms. |
+| [Cards](cards-cloud-run-live-ci-2026-12-16.jsonl) | 10/10 verified. Evidence p95 546 ms. |
+| [Text](planner-cloud-run-live-ci-2026-12-16.jsonl) | 5/5 verified. |
+| GitHub-hosted macOS | Ten card turns and five text requests passed through the public preview. Slowest card first audio 1,938 ms. |
+| Mac to preview | 10/10 loan turns, 921 ms median, 1,781 ms maximum. Three synchronized callers verified at 1,279 / 1,111 / 879 ms. |
+| Chrome to preview | The $129 read took 974 ms in the four-card run and 1,024 / 1,109 / 1,008 ms when repeated, compared with 3,737 ms previously. One Harbor Market read took 2,049 ms. |
+
+The Chrome clock measures scheduled clip end to first Web Audio buffer scheduling. The three loan turns took 1,065 / 1,062 / 961 ms. All twelve browser turns matched with zero scheduling gaps over 20 ms. The assistant listened to the loan playback recording and heard the full English greeting and three accurate answers. Physical speakers, microphones and human screen-reader acceptance remain open.
+
+[Local fault, concurrency and release evidence](FINAL-QA.md)
+
+---
+
 ## December 16 · Restored release c3cf324
 
 [GitHub CI](https://github.com/404kidwiz/meridian-financial-fde/actions/runs/49896627180) · [Live checks](voice-recovery-2026-12-16.json) · [Independent audit](ANTIGRAVITY-AUDIT.md)

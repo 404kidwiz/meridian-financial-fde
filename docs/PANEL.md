@@ -58,7 +58,7 @@ Choose **Dispute a charge** for Marcus. Inspect the $489 Apex Cloud Digital tran
 
 Use the local build for **Engineering → Audit**. Show the [December 16 public release checks](FINAL-QA.md) and distinguish them from the earlier local results.
 
-> “QA verified 50/50 loan voice turns, 10/10 card lookups and 5/5 text requests. Regional loan first audio measured 866 ms at the median and 1,463 ms at p95. Card results were 845 and 999 ms respectively. The clock stops at the first non-silent packet and excludes speaker playback.”
+> “QA verified 50/50 loan voice turns, 10/10 card lookups and 5/5 text requests. Regional loan first audio measured 831.5 ms at the median and 1,546 ms at p95. Card results were 850 and 960 ms respectively. The clock stops at the first non-silent packet and excludes speaker playback.”
 
 Open the two workflow manifests side by side.
 

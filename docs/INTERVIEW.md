@@ -129,10 +129,10 @@ from pathlib import Path
 for run in json.loads(Path("../docs/benchmark-validation-2026-12-16.json").read_text())["load"]:
     print(run["concurrency"], run["completed"], run["errors"], run["total_ms"]["p95"])
 PY
-uv run --frozen python ../scripts/voice_trials.py --report ../docs/voice-cloud-run-restored-2026-12-16.jsonl
+uv run --frozen python ../scripts/voice_trials.py --report ../docs/voice-cloud-run-live-ci-2026-12-16.jsonl
 ```
 
-Guided completed 260 turns across 1, 10 and 50 concurrent sessions with zero errors. At 50 sessions the total p95 was 975.05 ms. The second command grades five sequential calls from the same region as Cloud Run, each with ten planned turns. Regional loan first audio measured 866 ms at the median and 1,463 ms at p95. Card results were 845 and 999 ms respectively. The command exits with status 1 if any target is missed. These samples do not measure 1,000 simultaneous calls.
+Guided completed 260 turns across 1, 10 and 50 concurrent sessions with zero errors. At 50 sessions the total p95 was 975.05 ms. The second command grades five sequential calls from the same region as Cloud Run, each with ten planned turns. Regional loan first audio measured 831.5 ms at the median and 1,546 ms at p95. Card results were 850 and 960 ms respectively. The command exits with status 1 if any target is missed. These samples do not measure 1,000 simultaneous calls.
 
 - **Demand.** At one turn per 15 seconds per session, 1,000 sessions average about 67 turns/s. Three dependencies yield 200 requests/s. A 500 ms mean implies about 100 in-flight connector requests before bursts and retries.
 - **Audio.** Continuous mono PCM16 at 16 kHz in and 24 kHz out means 32 MB/s inbound and 48 MB/s outbound per 1,000 continuously active streams on the browser leg. Budget the provider leg, encoding, TLS and quotas separately.
