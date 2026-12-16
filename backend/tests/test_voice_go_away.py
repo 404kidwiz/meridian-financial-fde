@@ -87,3 +87,12 @@ async def test_notice_then_actual_disconnect_restores_only_verified_unsent_speec
             received = [await next_event(call) for _ in range(6)]
             assert [x for x in received if isinstance(x, bytes)] == [PCM_A, PCM_B]
             assert received[-1]["type"] == "turn_complete"
+
+
+async def test_advisory_between_activity_end_and_transcript_preserves_question(call):
+    call.input_adapter = voice.gemini_live.GeminiLive(None)
+    call.endpoint = voice.time.monotonic()
+    await call.message(message(go_away={"time_left": "20s"}))
+    assert call.ready and not call.rotate.is_set()
+    await call.message(spoken("Why did my payment change?"))
+    assert call.reply.customer == "Why did my payment change?"

@@ -896,6 +896,7 @@ class Call:
             # disconnect recovery in charge while a turn is in flight.
             if not (
                 self.reply
+                or self.endpoint is not None
                 or (self.input_adapter and self.input_adapter.active)
                 or msg.server_content
                 or msg.tool_call
