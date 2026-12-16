@@ -58,7 +58,7 @@ Choose **Dispute a charge** for Marcus. Inspect the $489 Apex Cloud Digital tran
 
 Use the local build for **Engineering → Audit**. Show the [December 15 public release checks](FINAL-QA.md) and distinguish them from the earlier local results.
 
-> “QA verified 50/50 synthetic voice turns. Median first audio was 1,090.5 ms and p95 was 1,650 ms. Both first-audio targets passed. The clock stops before the browser buffers and plays the reply.”
+> “QA verified 50/50 synthetic voice turns. Median first audio was 1,122.5 ms and p95 was 1,636 ms. Both first-audio targets passed. The clock stops before the browser buffers and plays the reply.”
 
 Open the two workflow manifests side by side.
 
@@ -75,6 +75,6 @@ Open the two workflow manifests side by side.
 | Does speech always match the card? | The server calculates the card and passes verified terms to the model. The tests check card amounts, strategy, savings, audio and grounding warnings. They cannot certify every spoken word. |
 | Is the code real MFA? | The same-screen code simulates step-up. Real servicing needs independent verification. Keep codes out of speech and transcripts. |
 | Is the platform fully declarative? | The manifests select approved handlers, dependencies and policies. A new calculation needs Python and tests. An additional product also needs identity, account and interface support. |
-| What did you measure at load? | [Guided text](PERFORMANCE.md) reached a 968.34 ms total p95 at 50 concurrent sessions. That result excludes model inference. [The scaling drill](INTERVIEW.md#5-size-1000-conversations) covers media bandwidth and shared state. |
+| What did you measure at load? | [Guided text](PERFORMANCE.md) reached a 945.68 ms total p95 at 50 concurrent sessions. That result excludes model inference. [The scaling drill](INTERVIEW.md#5-size-1000-conversations) covers media bandwidth and shared state. |
 
 For an unexpected requirement, clarify the customer, the exact boundary and what happens to existing approvals. Then use the closest [live-edit drill](INTERVIEW.md).

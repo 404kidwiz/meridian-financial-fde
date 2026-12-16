@@ -42,7 +42,7 @@ These are proposed responsibilities and release criteria. Each requires evidence
 
 ## Operating limits and rollout
 
-The public Cloud Run preview uses one instance at most. Each process permits four simultaneous calls, up to 12 minutes per call, 20 Gemini connection attempts per hour including retries, and 120 text planning attempts per hour. A restart resets these limits. Reloading loses access to the previous visit. These settings limit preview use and establish no production capacity.
+The public Cloud Run preview uses one instance at most. Each process permits four simultaneous calls lasting up to 12 minutes each. Per rolling hour, it allows 240 new visits, 2,400 authenticated chat turns, 20 Gemini connection attempts including retries and 120 OpenRouter planning attempts. Guided requests can skip the planner. A restart resets these limits. Reloading loses access to the previous visit. These settings limit preview use and establish no production capacity.
 
 The [release checks](FINAL-QA.md) measure from the end of synthetic speech to the first non-silent audio packet. The median target is **1,200 ms or less** and the 95th percentile target is **2,000 ms or less**. Connection setup, browser buffering and sound at the listener’s ear require separate measurement.
 

@@ -1,10 +1,36 @@
 # Meridian release checks · December 15, 2026
 
-**[Customer preview](https://meridian-demo-k3trjsynja-uw.a.run.app/)** · [Production readiness](PRODUCTION-READINESS.md) · [Release evidence](cloud-run-review-qa-2026-12-15.json) · [Raw synthetic trials](voice-cloud-run-review-2026-12-15.jsonl)
+**[Customer preview](https://meridian-demo-k3trjsynja-uw.a.run.app/)** · [Production readiness](PRODUCTION-READINESS.md) · [Release evidence](cloud-run-neon-qa-2026-12-15.json) · [Raw synthetic trials](voice-cloud-run-neon-2026-12-15.jsonl)
 
-## Customer preview with six synthetic profiles
+## Post-audit customer preview
 
-Cloud Run serves `meridian-demo-voice-6b42e6ff6889` at 100% traffic from [source e773477](https://github.com/404kidwiz/meridian-financial-fde/commit/e773477ab94783988a11ba9b08cdcc014018671d). QA verified 50/50 synthetic voice turns. Median first audio was 1,090.5 ms and p95 was 1,650 ms. All five checks passed, including both first-audio targets.
+Cloud Run serves `meridian-demo-voice-d306ecb248f1` at 100% traffic from [source a94ee8c](https://github.com/404kidwiz/meridian-financial-fde/commit/a94ee8ce0803d693f3fe7123e4e709668fbcbab5). QA verified 50/50 synthetic voice turns. Median first audio was 1,122.5 ms and p95 was 1,636 ms. All five checks passed, including both first-audio targets.
+
+| Check | Observed | Release target | Result |
+| --- | ---: | --- | --- |
+| Verified voice turns | 50/50 | 50/50 | Pass |
+| Median first audio | 1,122.5 ms | ≤1,200 ms | Pass |
+| p95 first audio | 1,636 ms | ≤2,000 ms | Pass |
+| Slowest evidence card | 1,074 ms | ≤3,000 ms across 45 cards | Pass |
+| Slowest interruption signal | 213 ms | ≤300 ms across five interruptions | Pass |
+
+**Measurement.** Five calls each used the same ten synthetic questions on Marcus’s loan. All turns count. Median uses positions 25 and 26, and p95 uses position 48. The clock starts at the end of speech and stops at the first non-silent response packet. Of the 50 replies, 31 arrived within 1,200 ms and 0 exceeded 2,000 ms. The slowest took 1,728 ms. Browser buffering, device sound, accents and human listening remain outside this sample.
+
+**Which turns took longer?** The 45 verified reads had a 1,105 ms median and 1,497 ms p95. The five interruption replies used the native route and took 1,594 to 1,728 ms, with a 1,636 ms median. This measures when the replacement answer starts. The separate 213 ms maximum measures the signal to clear the previous audio. The latency targets apply to the full sample. The first connection took 6.12 seconds and the next four took 0.52 to 0.75 seconds.
+
+**Audit and walkthrough.** Chrome verified that “Something else” retired a $489 draft. A follow-up could not submit it. A $27.50 request needed a merchant choice, Northline Cafe produced one ticket, a repeat found the existing dispute and a fresh visit showed no ticket. Google Antigravity reviewed source and saved evidence separately. See [the audit and remaining improvements](ANTIGRAVITY-AUDIT.md).
+
+**Deployment.** A first deployment (`meridian-demo-voice-8aec54937d04`) revealed a skipped heading level in the account panel. We fixed that before the new voice sample and repeated the browser checks. The final archive matched all 91 source files. Health, the home page, packaged JavaScript and CSS, both account snapshots and operator denial passed at zero traffic and again at full traffic. The checked revision and image digest were unchanged after QA. Hosted Chrome checks covered six profiles, seven transactions, history filtering, the privacy disclosure, denied microphone access, text fallback and mobile product switches.
+
+**Local checks.** All 442 backend tests including Chrome, 110 frontend tests, 32 browser tests per build and four smoke flows per build passed. Developer and packaged runs used synthetic data. The 14 speech fixtures and four decoder pause checks passed. The nine-screen offline tour passed all 36 navigation checks. The production build reported a 521.13 kB minified JavaScript bundle, 216.79 kB compressed.
+
+**Limits.** This release is for bounded synthetic review. The public preview caps simultaneous calls at four and Gemini connection attempts at 20 per hour per process. See [the deployment notes](DEPLOY_GCP.md) and [the pilot requirements](PRODUCTION-READINESS.md).
+
+## December 15 · Previous measured release `meridian-demo-voice-6b42e6ff6889`
+
+[Archived evidence](cloud-run-review-qa-2026-12-15.json) · [50 prior turns](voice-cloud-run-review-2026-12-15.jsonl)
+
+Cloud Run previously served `meridian-demo-voice-6b42e6ff6889` at 100% traffic from [source e773477](https://github.com/404kidwiz/meridian-financial-fde/commit/e773477ab94783988a11ba9b08cdcc014018671d). QA verified 50/50 synthetic voice turns. Median first audio was 1,090.5 ms and p95 was 1,650 ms. All five checks passed, including both first-audio targets.
 
 | Check | Observed | Release target | Result |
 | --- | ---: | --- | --- |

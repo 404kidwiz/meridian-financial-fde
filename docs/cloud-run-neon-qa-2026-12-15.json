@@ -1,0 +1,398 @@
+{
+  "public_url": "https://meridian-demo-k3trjsynja-uw.a.run.app",
+  "region": "us-west1",
+  "promotion_verified_utc": "2026-12-16T02:45:26Z",
+  "source_commit": "a94ee8ce0803d693f3fe7123e4e709668fbcbab5",
+  "revision": "meridian-demo-voice-d306ecb248f1",
+  "previous_revision": "meridian-demo-voice-8aec54937d04",
+  "traffic_percent": 100,
+  "same_revision_before_and_after_sample": true,
+  "build_id": "b5e94aef-c50f-408b-93fd-15a625806533",
+  "build_status": "SUCCESS",
+  "image_digest": "sha256:56bc57c716555bd8fc26cfc044ba6d1b5430ca2c0c769acda47015952a482c4b",
+  "uploaded_files_sha256_matched": "91/91",
+  "manifest_sha256": "d306ecb248f141ef01ff619f2da67d6d75f4a3114faac7956bcfdea78960a3f8",
+  "checks_at_zero_and_full_traffic": {
+    "health": 200,
+    "homepage": 200,
+    "browser_headers": true,
+    "assets": {
+      "/assets/index-DHfAFBRC.js": "427102f0ebc12379bf8804503e7058fda6abb762bc8ff6c958b546c971775e07",
+      "/assets/index-LcOV634U.css": "1eb3ed8ba3e5452202df3396afc2cf6188f2dd6533fb97cc519604868333c7e0"
+    },
+    "personal_loans": {
+      "live": {
+        "text": "Live",
+        "voice": "Live"
+      },
+      "scoped": true,
+      "snapshot": true,
+      "operator_denied": true
+    },
+    "credit_cards": {
+      "live": {
+        "text": "Live",
+        "voice": "Live"
+      },
+      "scoped": true,
+      "snapshot": true,
+      "operator_denied": true
+    }
+  },
+  "local": {
+    "backend_tests": 442,
+    "frontend_tests": 110,
+    "browser_tests_per_build": 32,
+    "smoke_per_build": 4,
+    "builds": [
+      "development",
+      "arm64_container"
+    ],
+    "speech_fixtures": 14,
+    "decoder_pauses": 4,
+    "offline_tour_actions": 36,
+    "benchmark": "benchmark-neon.json",
+    "benchmark_completed": 260
+  },
+  "browser": {
+    "hosted_synthetic_profiles": 6,
+    "card_transactions": 7,
+    "mic_denial": true,
+    "text_fallback": true,
+    "mobile_viewport": [
+      390,
+      844
+    ],
+    "independent_walkthrough": "Chrome verified that \u201cSomething else\u201d retired a $489 draft. A follow-up could not submit it. A $27.50 request needed a merchant choice, Northline Cafe produced one ticket, a repeat found the existing dispute and a fresh visit showed no ticket. Google Antigravity reviewed source and saved evidence separately. See [the audit and remaining improvements](ANTIGRAVITY-AUDIT.md).",
+    "automated_accessibility_scans": [
+      {
+        "state": "check audio",
+        "passed_rules": 20,
+        "violations": 0
+      },
+      {
+        "state": "cards",
+        "passed_rules": 38,
+        "violations": 0
+      },
+      {
+        "state": "Elena",
+        "passed_rules": 38,
+        "violations": 0
+      },
+      {
+        "state": "desktop home",
+        "passed_rules": 38,
+        "violations": 0
+      },
+      {
+        "state": "disclosure",
+        "passed_rules": 17,
+        "violations": 0
+      },
+      {
+        "state": "filtered history",
+        "passed_rules": 19,
+        "violations": 0
+      },
+      {
+        "state": "card ledger",
+        "passed_rules": 21,
+        "violations": 0
+      },
+      {
+        "state": "Priya Shah",
+        "passed_rules": 38,
+        "violations": 0
+      },
+      {
+        "state": "Jonah Reed",
+        "passed_rules": 38,
+        "violations": 0
+      },
+      {
+        "state": "Nadia Ortiz",
+        "passed_rules": 38,
+        "violations": 0
+      },
+      {
+        "state": "Theo Park",
+        "passed_rules": 38,
+        "violations": 0
+      },
+      {
+        "state": "Elena Rostova",
+        "passed_rules": 38,
+        "violations": 0
+      },
+      {
+        "state": "Marcus Vance",
+        "passed_rules": 38,
+        "violations": 0
+      }
+    ],
+    "tooltip_viewport_widths_px": [
+      320,
+      390,
+      740,
+      1024,
+      1280,
+      1440
+    ],
+    "hosted_card_regression": {
+      "status": "pass",
+      "scope": "New synthetic visit",
+      "checks": [
+        "JPY prompts for USD and retires prepayment",
+        "Something else clears $489 dispute",
+        "Dispute this charge cannot reuse abandoned purchase",
+        "Two $27.50 purchases require clarification",
+        "Northline Cafe opens one ticket",
+        "Repeat request reuses prior dispute",
+        "Reload starts with no open requests"
+      ]
+    }
+  },
+  "voice": {
+    "start_utc": "2026-12-16T02:46:20Z",
+    "finish_utc": "2026-12-16T02:57:07Z",
+    "sample": "voice-cloud-run-neon-2026-12-15.jsonl",
+    "accounts": "Marcus Vance, personal loan only",
+    "measurement": "End of synthetic speech to first non-silent response packet, excluding setup, playout and device latency.",
+    "summary": {
+      "n": 50,
+      "passed": 50,
+      "median_ms": 1122.5,
+      "p95_ms": 1636,
+      "max_ms": 1728,
+      "over_2000_ms": 0,
+      "recovered": 0
+    },
+    "by_route": {
+      "verified_read": {
+        "n": 45,
+        "passed": 45,
+        "median_ms": 1105,
+        "p95_ms": 1497,
+        "max_ms": 1629,
+        "over_2000_ms": 0,
+        "recovered": 0
+      },
+      "native": {
+        "n": 5,
+        "passed": 5,
+        "median_ms": 1636,
+        "p95_ms": 1728,
+        "max_ms": 1728,
+        "over_2000_ms": 0,
+        "recovered": 0
+      }
+    },
+    "by_call": [
+      {
+        "n": 10,
+        "passed": 10,
+        "median_ms": 1122.5,
+        "p95_ms": 1636,
+        "max_ms": 1636,
+        "over_2000_ms": 0,
+        "recovered": 0
+      },
+      {
+        "n": 10,
+        "passed": 10,
+        "median_ms": 1133.5,
+        "p95_ms": 1684,
+        "max_ms": 1684,
+        "over_2000_ms": 0,
+        "recovered": 0
+      },
+      {
+        "n": 10,
+        "passed": 10,
+        "median_ms": 1081.5,
+        "p95_ms": 1594,
+        "max_ms": 1594,
+        "over_2000_ms": 0,
+        "recovered": 0
+      },
+      {
+        "n": 10,
+        "passed": 10,
+        "median_ms": 1157.0,
+        "p95_ms": 1728,
+        "max_ms": 1728,
+        "over_2000_ms": 0,
+        "recovered": 0
+      },
+      {
+        "n": 10,
+        "passed": 10,
+        "median_ms": 1144.5,
+        "p95_ms": 1599,
+        "max_ms": 1599,
+        "over_2000_ms": 0,
+        "recovered": 0
+      }
+    ],
+    "by_question": {
+      "explain": {
+        "n": 5,
+        "passed": 5,
+        "median_ms": 1114,
+        "p95_ms": 1285,
+        "max_ms": 1285,
+        "over_2000_ms": 0,
+        "recovered": 0
+      },
+      "compare": {
+        "n": 5,
+        "passed": 5,
+        "median_ms": 1283,
+        "p95_ms": 1407,
+        "max_ms": 1407,
+        "over_2000_ms": 0,
+        "recovered": 0
+      },
+      "change": {
+        "n": 5,
+        "passed": 5,
+        "median_ms": 1087,
+        "p95_ms": 1161,
+        "max_ms": 1161,
+        "over_2000_ms": 0,
+        "recovered": 0
+      },
+      "latest": {
+        "n": 5,
+        "passed": 5,
+        "median_ms": 962,
+        "p95_ms": 1011,
+        "max_ms": 1011,
+        "over_2000_ms": 0,
+        "recovered": 0
+      },
+      "history": {
+        "n": 5,
+        "passed": 5,
+        "median_ms": 1060,
+        "p95_ms": 1084,
+        "max_ms": 1084,
+        "over_2000_ms": 0,
+        "recovered": 0
+      },
+      "interrupt": {
+        "n": 5,
+        "passed": 5,
+        "median_ms": 1636,
+        "p95_ms": 1728,
+        "max_ms": 1728,
+        "over_2000_ms": 0,
+        "recovered": 0
+      },
+      "payoff": {
+        "n": 5,
+        "passed": 5,
+        "median_ms": 1005,
+        "p95_ms": 1144,
+        "max_ms": 1144,
+        "over_2000_ms": 0,
+        "recovered": 0
+      },
+      "shorter": {
+        "n": 5,
+        "passed": 5,
+        "median_ms": 1209,
+        "p95_ms": 1376,
+        "max_ms": 1376,
+        "over_2000_ms": 0,
+        "recovered": 0
+      },
+      "fees": {
+        "n": 5,
+        "passed": 5,
+        "median_ms": 1105,
+        "p95_ms": 1174,
+        "max_ms": 1174,
+        "over_2000_ms": 0,
+        "recovered": 0
+      },
+      "currency": {
+        "n": 5,
+        "passed": 5,
+        "median_ms": 1497,
+        "p95_ms": 1629,
+        "max_ms": 1629,
+        "over_2000_ms": 0,
+        "recovered": 0
+      }
+    },
+    "setup_ms": [
+      6121,
+      750,
+      517,
+      538,
+      754
+    ],
+    "grounding_warnings": 0,
+    "verifier": {
+      "turns": 50,
+      "verified": 50,
+      "verified_read_turns": 45,
+      "recovered_turns": 0,
+      "audio_median_ms": 1122.5,
+      "audio_p95_ms": 1636,
+      "audio_within_target": 31,
+      "stages_ms": {
+        "dispatch": {
+          "n": 50,
+          "median": 40.05,
+          "p95": 72.5
+        },
+        "endpoint_to_pcm": {
+          "n": 50,
+          "median": 535.27,
+          "p95": 1094.0
+        },
+        "endpoint_to_tool": {
+          "n": 50,
+          "median": 0.36,
+          "p95": 433.99
+        },
+        "result_to_pcm": {
+          "n": 50,
+          "median": 483.6,
+          "p95": 748.34
+        },
+        "transcript_wait": {
+          "n": 50,
+          "median": 0.03,
+          "p95": 0.34
+        },
+        "upstream_gap": {
+          "n": 45,
+          "median": 0,
+          "p95": 0
+        }
+      },
+      "cards_within_target": 45,
+      "card_max_ms": 1074,
+      "flush_max_ms": 213,
+      "gates": {
+        "functional": true,
+        "audio_median": true,
+        "audio_p95": true,
+        "evidence": true,
+        "interrupt": true
+      }
+    },
+    "input_sha256": "61ccbcab5aa0ad96115aef16802f3613a1c6d5dca0504dc54bf26ea1d4054b03"
+  },
+  "audit": {
+    "reviewer": "Google Antigravity",
+    "model": "gemini-4-neon-high",
+    "effort": "high",
+    "scope": "Source and recorded evidence. Separate browser and synthetic checks.",
+    "report": "ANTIGRAVITY-AUDIT.md"
+  }
+}

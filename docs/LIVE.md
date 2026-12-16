@@ -1,6 +1,10 @@
 # Live provider acceptance
 
-QA verified 50/50 synthetic voice turns. Median first audio was 1,090.5 ms and p95 was 1,650 ms. Both first-audio targets passed. [Current results](FINAL-QA.md) · [All 50 turns](voice-cloud-run-review-2026-12-15.jsonl). The measurement excludes connection setup, browser buffering and device playback.
+QA verified 50/50 synthetic voice turns. Median first audio was 1,122.5 ms and p95 was 1,636 ms. Both first-audio targets passed. [Current results](FINAL-QA.md) · [All 50 turns](voice-cloud-run-neon-2026-12-15.jsonl). The measurement excludes connection setup, browser buffering and device playback.
+
+## Before the Antigravity audit
+
+QA verified 50/50 synthetic voice turns. Median first audio was 1,090.5 ms and p95 was 1,650 ms. Both first-audio targets passed. [Earlier results](FINAL-QA.md) · [All 50 turns](voice-cloud-run-review-2026-12-15.jsonl). The measurement excludes connection setup, browser buffering and device playback.
 
 ## Previous Cloud Run release
 

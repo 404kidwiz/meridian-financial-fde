@@ -66,7 +66,7 @@ Copy `.env.example` to `.env` if missing. Add keys there, never under `frontend/
 
 On a slow account lookup, a [progress message](docs/screenshots/voice-checking.png) shows what Meridian is checking. Turn on **Push-to-talk** to enable the optional **Wait tone**. The tone plays only while the mic is closed and a lookup is still pending. You can keep reading the verified card while Gemini prepares the spoken reply.
 
-**Use synthetic data only.** OpenRouter receives redacted text with recent context. Native Gemini input sends microphone audio before transcription can redact it. The demo serves allowlisted personas and enables local operator tools by default. A simulated code on the same screen cannot prove possession of another device. Keep new installations private. Set `ALLOW_OPERATOR=false` to hide operator tools and deny those routes. Setting `DEMO_MODE=false` disables persona issuance. The shared preview uses [per-process limits](docs/DEPLOY_GCP.md#shared-review-preview).
+**Use synthetic data only.** Guided questions can bypass planning. When external planning is needed, OpenRouter receives redacted text with recent context. A successful guided smoke check alone does not establish live planner availability. Native Gemini input sends microphone audio before transcription can redact it. The demo serves allowlisted personas and enables local operator tools by default. A simulated code on the same screen cannot prove possession of another device. Keep new installations private. Set `ALLOW_OPERATOR=false` to hide operator tools and deny those routes. Setting `DEMO_MODE=false` disables persona issuance. The shared preview uses [per-process limits](docs/DEPLOY_GCP.md#shared-review-preview).
 
 ### Voice routing and model setup
 
@@ -98,7 +98,7 @@ For a read using an existing policy and source, register its handler in [workflo
 | `make test` | Isolated Python suite, browser client unit tests and production frontend build |
 | `make smoke` | Read-only loan and card questions against a running keyless API on port 8000 |
 | `cd backend && uv run --frozen python ../scripts/voice_trials.py --report ../docs/voice-gemini-latency.jsonl` | Recheck the 50 local gateway trials offline. Both first-audio targets passed. |
-| `cd backend && uv run --frozen python ../scripts/voice_trials.py --report ../docs/voice-cloud-run-review-2026-12-15.jsonl` | Recheck the [latest 50 public voice trials](docs/FINAL-QA.md) offline. All five checks passed. |
+| `cd backend && uv run --frozen python ../scripts/voice_trials.py --report ../docs/voice-cloud-run-neon-2026-12-15.jsonl` | Recheck the [latest 50 public voice trials](docs/FINAL-QA.md) offline. All five checks passed. |
 | `make benchmark` | Isolated external HTTP driver, 1/10/50 sessions, faults and action races. Replaces docs/benchmark.json. |
 | `cd frontend && pnpm test:e2e` | Local Chrome against keyless Vite. Resets synthetic accounts. Use `BASE_URL=http://127.0.0.1:8080 pnpm test:e2e` for Docker. |
 
