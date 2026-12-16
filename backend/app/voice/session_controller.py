@@ -890,8 +890,22 @@ class Call:
         if update:
             self.handle = update.new_handle if update.resumable else None
         if msg.go_away:
-            self.recover("go_away")
-            return
+            # Live warns before the transport closes. A forced reconnect now
+            # flushes queued PCM, and rotating at turn_complete can lose the
+            # caller's next utterance. Leave the existing watchdog and actual
+            # disconnect recovery in charge while a turn is in flight.
+            if not (
+                self.reply
+                or (self.input_adapter and self.input_adapter.active)
+                or msg.server_content
+                or msg.tool_call
+            ):
+                self.recover("go_away")
+                return
+            remaining = msg.go_away.time_left or ""
+            if self.reply and re.fullmatch(r"[0-9]{1,6}(?:[.][0-9]{1,9})?s", remaining):
+                self.reply.timings["go_away_remaining"] = round(float(remaining[:-1]) * 1000, 2)
+            log.info("voice go_away deferred playing=%s", bool(self.reply and self.reply.audio))
         sc = msg.server_content
         if self.card_answered and not self.reply:
             if self.draining_clarification and sc and sc.turn_complete:
