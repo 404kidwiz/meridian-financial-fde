@@ -62,6 +62,7 @@ export class VoiceClient {
   private interruptTimer?: number
   private tailTimer?: number
   private welcome?: ArrayBuffer
+  private welcomeRequest?: AbortController
   private protectedPlayback = false
   private voiceInterrupt = false
   private workletLoaded = false
@@ -162,9 +163,35 @@ export class VoiceClient {
     this.emitLevel(0)
   }
 
-  async start(welcome?: ArrayBuffer) {
+  // Fetch the optional local greeting alongside mic and socket setup. Never
+  // wait for it on ready or let late audio interrupt a customer's first turn.
+  private async loadWelcome(url: string) {
+    const request = (this.welcomeRequest = new AbortController())
+    try {
+      const response = await fetch(url, {
+        signal: request.signal,
+        mode: 'same-origin',
+        // Raw PCM16 has no header. Reject HTML fallbacks or damaged audio.
+        integrity: 'sha256-vuN75f8AjL1SPfKQc2qdEs7vQZ9UDV0AwKBUGwc32vo=',
+      })
+      if (!response.ok) return
+      const pcm = await response.arrayBuffer()
+      if (!request.signal.aborted && pcm.byteLength && pcm.byteLength % 2 === 0)
+        this.welcome = pcm
+    } catch {
+      // Cancellation or an unavailable greeting must not fail a call.
+    }
+  }
+
+  private clearWelcome() {
+    this.welcomeRequest?.abort()
+    this.welcomeRequest = undefined
+    this.welcome = undefined
+  }
+
+  async start(welcomeUrl?: string) {
     if (this.context) return
-    this.welcome = welcome
+    if (welcomeUrl) void this.loadWelcome(welcomeUrl)
     this.retried = false
     await this.connect()
   }
@@ -402,7 +429,7 @@ export class VoiceClient {
       this.ready = true
       if (this.paused) this.send('verification', { paused: true })
       const welcome = this.welcome
-      this.welcome = undefined
+      this.clearWelcome()
       if (welcome?.byteLength && !this.typing && !this.paused && !this.muted && !resume) {
         // Local greeting only. No model turn, session revision or latency sample.
         this.protectPlayback(true)
@@ -533,7 +560,7 @@ export class VoiceClient {
   }
 
   textStarted() {
-    this.welcome = undefined
+    this.clearWelcome()
     this.typing = true
     this.flush()
     this.gate()
@@ -615,6 +642,7 @@ export class VoiceClient {
 
   private release({ keepContext = false }: { keepContext?: boolean } = {}) {
     this.connection++
+    this.clearWelcome()
     this.ready = false
     this.setHeld(false)
     this.lastLevel = -1
@@ -652,7 +680,6 @@ export class VoiceClient {
   end() {
     this.send('stop')
     this.release()
-    this.welcome = undefined
     this.voiceInterrupt = false
     this.typing = this.muted = this.manual = this.paused = this.waitTone = false
     this.transition('idle')

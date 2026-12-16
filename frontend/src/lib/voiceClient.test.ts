@@ -624,9 +624,78 @@ test.each([
   },
 )
 
+async function startWithWelcome(client: VoiceClient) {
+  vi.stubGlobal(
+    'fetch',
+    vi.fn().mockResolvedValue({
+      ok: true,
+      arrayBuffer: async () => new ArrayBuffer(24000),
+    }),
+  )
+  await client.start('/welcome.pcm')
+}
+
+test.each(['offline', 'missing', 'odd', 'empty'])(
+  'an unavailable greeting (%s) never blocks listening',
+  async (error) => {
+    const { client, sockets, states, source, track } = fixture()
+    const fetch = vi.fn(async () => {
+      if (error === 'offline') throw new TypeError('offline')
+      return {
+        ok: error !== 'missing',
+        arrayBuffer: async () => new ArrayBuffer(error === 'odd' ? 3 : error === 'empty' ? 0 : 8),
+      }
+    })
+    vi.stubGlobal('fetch', fetch)
+    await client.start('/welcome.pcm')
+    expect(fetch).toHaveBeenCalledWith(
+      '/welcome.pcm',
+      expect.objectContaining({ mode: 'same-origin' }),
+    )
+    sockets[0].onmessage({ data: JSON.stringify({ type: 'ready' }) })
+    expect(states.at(-1)).toBe('listening')
+    expect(track.enabled).toBe(true)
+    expect(source.start).not.toHaveBeenCalled()
+    client.end()
+  },
+)
+
+test.each(['ready', 'typing', 'end', 'failure'])(
+  'cancel delayed greeting on %s and never replay it on a later call',
+  async (reason) => {
+    const { client, sockets, states, source, track } = fixture()
+    let finish!: (pcm: ArrayBuffer) => void
+    const pending = new Promise<ArrayBuffer>((resolve) => {
+      finish = resolve
+    })
+    let signal!: AbortSignal
+    vi.stubGlobal('fetch', async (_url: string, options: RequestInit) => {
+      signal = options.signal!
+      return { ok: true, arrayBuffer: () => pending }
+    })
+    await client.start('/welcome.pcm')
+    expect(signal.aborted).toBe(false)
+    const ready = () => sockets.at(-1)!.onmessage({ data: JSON.stringify({ type: 'ready' }) })
+    if (reason === 'ready') {
+      ready()
+      expect(track.enabled).toBe(true)
+    } else if (reason === 'typing') client.textStarted()
+    else if (reason === 'failure') sockets[0].onclose({ code: 4400 })
+    else client.end()
+    expect(signal.aborted).toBe(true)
+    if (reason === 'end' || reason === 'failure') await client.start()
+    finish(new ArrayBuffer(24000))
+    await pending
+    ready()
+    expect(states.at(-1)).toBe(reason === 'typing' ? 'thinking' : 'listening')
+    expect(source.start).not.toHaveBeenCalled()
+    client.end()
+  },
+)
+
 test('one welcome per call, no capture or synthetic customer turn, even after reconnect', async () => {
   const { client, sockets, track, source, states, events } = fixture()
-  await client.start(new ArrayBuffer(24000))
+  await startWithWelcome(client)
   const send = (data: object) => sockets[0].onmessage({ data: JSON.stringify(data) })
   send({ type: 'ready' })
   expect(states.at(-1)).toBe('greeting')
@@ -674,7 +743,7 @@ test('speaker protection spans stream gaps, queued audio and the echo tail', asy
 
 test('ending or typing during the welcome cancels it without unlocking capture later', async () => {
   const { client, sockets, track, source, states } = fixture()
-  await client.start(new ArrayBuffer(24000))
+  await startWithWelcome(client)
   sockets[0].onmessage({ data: JSON.stringify({ type: 'ready' }) })
   client.textStarted()
   expect(source.stop).toHaveBeenCalledOnce()
@@ -686,7 +755,7 @@ test('ending or typing during the welcome cancels it without unlocking capture l
 
 test('skipping the local greeting keeps the echo tail gated without rotating Gemini', async () => {
   const { client, sockets, track, source, states } = fixture()
-  await client.start(new ArrayBuffer(24000))
+  await startWithWelcome(client)
   sockets[0].onmessage({ data: JSON.stringify({ type: 'ready' }) })
   client.interrupt()
   expect(source.stop).toHaveBeenCalledOnce()

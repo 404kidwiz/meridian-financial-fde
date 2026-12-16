@@ -13,7 +13,7 @@ import {
   Route,
 } from "lucide-react";
 import { VoiceClient, type VoiceState } from "../lib/voiceClient";
-import welcome from "../lib/welcome.pcm?url&inline";
+import welcome from "../lib/welcome.pcm?url";
 import { checking } from "../lib/format";
 import type { Session, WireEvent } from "../lib/api";
 import type { reducer } from "../state/session";
@@ -32,19 +32,6 @@ const names: Record<VoiceState, string> = {
   reconnecting: "Reconnecting…",
   unavailable: "Voice unavailable, keep typing",
 };
-
-// Decode the bundled 24 kHz mono PCM16 before entering the connecting state.
-// If the asset is malformed, a live call can still proceed without the intro.
-function welcomeAudio() {
-  try {
-    if (!welcome.startsWith("data:") || !welcome.includes(";base64,")) return;
-    const bytes = atob(welcome.split(",")[1]);
-    if (!bytes.length || bytes.length % 2) return;
-    return Uint8Array.from(bytes, (c) => c.charCodeAt(0)).buffer;
-  } catch {
-    return undefined;
-  }
-}
 
 export function useVoice(
   session: Session | undefined,
@@ -65,7 +52,6 @@ export function useVoice(
       client.current.end();
       client.current = null;
     }
-    const pcm = welcomeAudio();
     const sessionId = session.session_id;
     stateRef.current = "connecting";
     setReason(undefined);
@@ -99,7 +85,7 @@ export function useVoice(
       },
     });
     client.current = connection;
-    void connection.start(pcm);
+    void connection.start(welcome);
   };
   const end = () => {
     client.current?.end();
