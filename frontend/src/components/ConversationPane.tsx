@@ -127,12 +127,10 @@ function MessageRow({
   turn: t,
   send,
   archived = false,
-  announce = false,
 }: {
   turn: Turn;
   send: (message: string) => void;
   archived?: boolean;
-  announce?: boolean;
 }) {
   if (t.divider)
     return (
@@ -143,10 +141,7 @@ function MessageRow({
       </div>
     );
   return (
-    <div
-      className={"turn stack " + (archived ? "archived" : "")}
-      aria-live={announce && t.final ? "polite" : "off"}
-    >
+    <div className={"turn stack " + (archived ? "archived" : "")}>
       {t.customer && (
         <div
           className={
@@ -246,9 +241,34 @@ export function ConversationPane({
     for (const row of el.children) observer.observe(row);
     return () => observer.disconnect();
   }, [turns.length, history.length]);
+  // Keep one live region mounted. Closing a review must not re-announce the
+  // old proposal alongside the receipt, or narrate an already spoken answer.
+  const latest = turns.at(-1);
+  const lastAnnounced = useRef<string | null>(null);
+  const [announcement, setAnnouncement] = useState("");
+  useEffect(() => {
+    if (
+      !latest?.final ||
+      !latest.assistant ||
+      latest.divider ||
+      latest.stopped ||
+      latest.error ||
+      (latest.voice && !latest.textOnly) ||
+      disabled ||
+      receipt
+    ) {
+      setAnnouncement("");
+    } else if (lastAnnounced.current !== latest.id) {
+      lastAnnounced.current = latest.id;
+      setAnnouncement("Meridian. " + latest.assistant);
+    }
+  }, [latest, disabled, receipt]);
   const empty = !turns.length && !history.length;
   return (
     <section className="transcript" aria-label="Conversation">
+      <span className="sr" aria-live="polite" aria-atomic="true">
+        {announcement}
+      </span>
       {empty ? (
         <div className="welcome">
           <h1>How can I help, {session.customer.name.split(" ")[0]}?</h1>
@@ -276,20 +296,8 @@ export function ConversationPane({
           {history.map((t) => (
             <MessageRow key={t.id} turn={t} send={send} archived />
           ))}
-          {/* Closing a modal exposes the log again. Never re-announce a past
-              proposal alongside its receipt, or talk over spoken replies. */}
           {turns.map((t) => (
-            <MessageRow
-              key={t.id}
-              turn={t}
-              send={send}
-              announce={
-                t === turns.at(-1) &&
-                !receipt &&
-                !disabled &&
-                (!t.voice || t.textOnly)
-              }
-            />
+            <MessageRow key={t.id} turn={t} send={send} />
           ))}
           {receipt?.state === "requested" &&
             (receipt.ticket_id || receipt.receipt?.ticket_id) && (

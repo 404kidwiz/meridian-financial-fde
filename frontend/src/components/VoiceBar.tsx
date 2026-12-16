@@ -205,9 +205,9 @@ export function VoiceBar({
       ["muted", "paused_for_verification", "reconnecting"].includes(state)
     )
       announce(names[state]);
-    else if (state === "idle" && !["idle", "unavailable"].includes(previous))
-      announce("Call ended");
-    else announce("");
+    else if (state === "idle") {
+      if (!["idle", "unavailable"].includes(previous)) announce("Call ended");
+    } else announce("");
   }, [state, manual]);
   const typeInstead = () => {
     voice.end();

@@ -122,6 +122,7 @@ test("a silent reply remains readable and the next turn stays in the same call",
     });
   });
   let opened = 0;
+  let sendNext!: () => void;
   await page.routeWebSocket("**/ws/voice/**", (socket) => {
     opened++;
     socket.onMessage((data) => {
@@ -140,15 +141,20 @@ test("a silent reply remains readable and the next turn stays in the same call",
         { ...turn, type: "turn_complete", text_only: true },
         { type: "status", phase: "reconnecting" },
         { type: "ready" },
-        {
-          ...next,
-          type: "transcript_final",
-          role: "assistant",
-          text: "Next answer",
-        },
-        { ...next, type: "turn_complete" },
       ])
         socket.send(JSON.stringify(event));
+      sendNext = () => {
+        for (const event of [
+          {
+            ...next,
+            type: "transcript_final",
+            role: "assistant",
+            text: "Next answer",
+          },
+          { ...next, type: "turn_complete" },
+        ])
+          socket.send(JSON.stringify(event));
+      };
     });
   });
   await page.goto("/");
@@ -156,7 +162,11 @@ test("a silent reply remains readable and the next turn stays in the same call",
   await expect(page.getByText("Audio unavailable for this reply")).toHaveCount(
     1,
   );
-  await expect(page.getByText(/Verified answer/)).toBeVisible();
+  await expect(page.getByRole("log")).toContainText("Verified answer");
+  const announcement = page.locator('.transcript > [aria-live="polite"]');
+  await expect(announcement).toHaveText("Meridian. Verified answer");
+  sendNext();
+  await expect(announcement).toBeEmpty();
   await expect(page.getByText(/Next answer/)).toBeVisible();
   await expect(page.locator(".call")).toHaveAttribute(
     "data-state",
@@ -274,8 +284,10 @@ test("slow voice lookups have one cancellable progress message and a gated wait 
   await expect(status).toHaveCount(0);
   await call.getByRole("button", { name: "Push-to-talk: On" }).click();
   await expect(tone).toHaveCount(0);
+  await call.getByRole("button", { name: "Push-to-talk: Off" }).click();
   await call.getByRole("button", { name: "End", exact: true }).click();
   await expect(call).toHaveAttribute("data-state", "idle");
+  await expect(call.locator('[aria-live="polite"]')).toHaveText("Call ended");
 });
 
 async function speakerCall(page: Page) {

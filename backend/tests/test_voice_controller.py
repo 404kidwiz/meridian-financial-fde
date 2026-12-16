@@ -254,7 +254,7 @@ async def test_silent_result_keeps_verified_text_and_reconnects_once(call, monke
     monkeypatch.setattr(orchestrator, "execute", execute)
     provider = FakeLive()
     if watchdog:
-        monkeypatch.setattr("app.voice.session_controller.ANSWER_TIMEOUT", 0.1)
+        monkeypatch.setattr("app.voice.session_controller.RETRY_SPEECH_TIMEOUT", 0.15)
 
     @asynccontextmanager
     async def connect(*args):
@@ -273,10 +273,16 @@ async def test_silent_result_keeps_verified_text_and_reconnects_once(call, monke
         assert readback.kind == "readback" and "Verified answer" in str(readback.data)
         # A second silent completion and a readback that never returns both
         # retire the upstream. Never commit an unverified partial transcript.
-        call.reply.assistant = "Partial"
+        deadline = call.timer.when()
+        if watchdog:
+            await call.message(message(server_content={"output_transcription": {"text": "Partial"}}))
+            assert call.timer.when() == pytest.approx(deadline, abs=0.005, rel=0)
+        else:
+            call.reply.assistant = "Partial"
         if not watchdog:
             await provider.frames.put(message(server_content={"turn_complete": True}))
-        sent = [await next_event(call) for _ in range(6)]
+        async with asyncio.timeout(1):
+            sent = [await next_event(call) for _ in range(6 + int(watchdog))]
         assert sent[-4]["text"] == "Verified answer"
         assert sent[-3]["text_only"] is True
         assert [e["type"] for e in sent[-3:]] == ["turn_complete", "status", "ready"]

@@ -1817,7 +1817,7 @@ svg.lucide {
 .transcript {
   min-height: 244px;
 }
-.transcript > * {
+.transcript > :where(:not(.sr)) {
   width: 100%;
   max-width: 720px;
   margin-inline: auto;

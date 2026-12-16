@@ -27,7 +27,7 @@ ANSWER_TIMEOUT = 8
 # Bound time waiting for the first packet after a verified result. Preserve
 # the separate transcript grace, one-reconnect budget and no-replay guards.
 FIRST_SPEECH_TIMEOUT = 1.25
-# After a reconnect, do not let transcript fragments indefinitely postpone
+# On either retry, do not let transcript fragments indefinitely postpone
 # the verified text fallback while the second stream produces no speech.
 RETRY_SPEECH_TIMEOUT = 3.0
 DISCARD_GRACE = 0.35
@@ -1024,8 +1024,7 @@ class Call:
 
     def retry_verified(self, reply: Reply, *, reconnected=False):
         self.cancel_first_speech(reply)
-        if reconnected:
-            reply.retry_deadline = time.monotonic() + RETRY_SPEECH_TIMEOUT
+        reply.retry_deadline = time.monotonic() + RETRY_SPEECH_TIMEOUT
         reply.onset_fragment = b""
         reply.silent_retried = True
         reply.assistant = ""
