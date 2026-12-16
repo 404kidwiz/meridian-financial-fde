@@ -1,6 +1,8 @@
 """Conservative local routing for short hands-free reads. Gemini still speaks every answer."""
 
 import re
+from array import array
+from collections.abc import Callable
 
 from app.domains.guided import (
     FOREIGN,
@@ -30,7 +32,7 @@ _UNSAFE = re.compile(
 
 def _card_lookup(text: str) -> bool:
     """Only a complete, explicit merchant or USD lookup can skip native recognition."""
-    query = card_text(text).strip(" .?!")
+    query = card_text(text).strip(" .?!,")
     match = re.fullmatch(
         r"(?:please )?(?:review|find|show|check|look up)(?: me)? (?:the |my )?"
         r"(.+) (?:transaction|charge|purchase)",
@@ -46,6 +48,50 @@ def _card_lookup(text: str) -> bool:
     # Never reduce an unrecognized merchant or an extra instruction to an amount.
     words = USD.sub(" ", NUMBER.sub(" ", selector)).replace("-", " ").split()
     return all(WORD_AMOUNT.fullmatch(word) or word == "and" for word in words)
+
+
+def recognize_card(decode: Callable[[bytes], str], pcm: bytes) -> str:
+    """Try a slower decoder input once for a short, unclear merchant lookup."""
+    first = decode(pcm)
+    query = card_text(first).strip(" .?!,")
+    if (
+        not query
+        or len(query.split()) > 8
+        or len(pcm) > 4 * 32000
+        or _card_lookup(first)
+        or not re.search(r"\b(?:charge|purchase|trans[a-z]*action)$", query)
+        or _UNSAFE.search(query.replace("’", "'"))
+        or re.search(r"\b(?:another|not|someone|other|except|refund|wrong|fraud|unauthorized|or)\b", query)
+        or refuses_action(first)
+        or telemetry.redact(first) != first
+        or FOREIGN.search(query)
+        or USD.search(query)
+        or NUMBER.search(query)
+        or WORD_AMOUNT.search(query)
+    ):
+        return first
+
+    # Only the local recognizer sees the slower copy. Preserve the original
+    # stream and the existing recognition deadline for native fallback.
+    samples = memoryview(pcm).cast("h")
+    ratio = 1.17
+    slower = array("h")
+    for i in range(int((len(samples) - 1) * ratio)):
+        pos = i / ratio
+        j = int(pos)
+        slower.append(round(samples[j] + (samples[j + 1] - samples[j]) * (pos - j)))
+    second = decode(slower.tobytes())
+    if not _card_lookup(second) or USD.search(second):
+        return first
+    # The second reading needs a full ledger name and at least one entire
+    # merchant word heard on both passes. No partial-name ledger lookup.
+    original_words = set(re.findall(r"\w+", query.replace("'s", "s").replace("’s", "s")))
+    retry = card_text(second)
+    if any(m in query and m not in retry for m in MERCHANTS):
+        return first
+    if any(m in retry and original_words.intersection(m.split()) for m in MERCHANTS):
+        return second
+    return first
 
 
 def select(session: SessionState, text: str) -> tuple[str, dict] | None:

@@ -56,9 +56,9 @@ Choose **Dispute a charge** for Marcus. Inspect the $489 Apex Cloud Digital tran
 
 ### 6:30–8:00 · Defend the measurements and offer a change
 
-Use the local build for **Engineering → Audit**. Show the [December 15 public release checks](FINAL-QA.md) and distinguish them from the earlier local results.
+Use the local build for **Engineering → Audit**. Show the [December 16 public release checks](FINAL-QA.md) and distinguish them from the earlier local results.
 
-> “QA verified 50/50 synthetic voice turns. Median first audio was 1,122.5 ms and p95 was 1,636 ms. Both first-audio targets passed. The clock stops before the browser buffers and plays the reply.”
+> “QA verified 50/50 synthetic loan voice turns. Median first audio was 1,211.5 ms and p95 was 1,953 ms. The loan sample missed at least one first-audio target. The clock stops before the browser buffers and plays the reply.”
 
 Open the two workflow manifests side by side.
 
@@ -68,7 +68,7 @@ Open the two workflow manifests side by side.
 
 | Panel question | Short answer |
 | --- | --- |
-| How do the models divide the work? | OpenRouter selects tools for text. For short loan questions, the server can recognize the request and select a read-only tool. Gemini Live speaks the result and handles other voice requests directly. Both use the same account scope, [tool registry](../backend/app/platform_core/tool_registry.py), calculations and review state. |
+| How do the models divide the work? | OpenRouter selects tools for text. For short loan questions and explicit card lookups, the server can recognize the request and select a read-only tool. Gemini Live speaks the result and handles other voice requests directly. Both use the same account scope, [tool registry](../backend/app/platform_core/tool_registry.py), calculations and review state. |
 | Can I change a customer ID in a prompt? | The session binds the customer and account. Tool arguments cannot select another identity. The allowlisted demo personas need enterprise authentication before any real rollout. |
 | What happens with the brief’s ₹50,000 question? | The payment explanation is independent of the currency. Show the rate reset and fee on the card. Voice asks for a USD amount. The service makes no exchange-rate assumption and retires old terms before accepting a correction. |
 | What prevents a double submission? | Approvals bind to a proposal revision and signed terms. The [request ledger](../backend/app/mock_enterprise/db.py) scopes an idempotency key by tenant, customer and operation. A matching retry returns the receipt. Changed terms are rejected. |

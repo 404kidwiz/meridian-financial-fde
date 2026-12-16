@@ -1,10 +1,54 @@
-# Meridian release checks · December 15, 2026
+# Meridian release checks · December 16, 2026
+
+**Handoff on hold.** The [December 16 audit](ANTIGRAVITY-AUDIT.md) scored the deployed preview 68/100. The loan median missed by 11.5 ms and four card voice lookups lacked transaction evidence. Follow-up fixes are local.
+
+[Customer preview](https://meridian-demo-k3trjsynja-uw.a.run.app/) · [Evidence](cloud-run-qa-2026-12-16.json) · [Antigravity review](ANTIGRAVITY-AUDIT.md) · [Before a bank pilot](PRODUCTION-READINESS.md)
+
+Cloud Run sent all traffic to `meridian-demo-voice-5f647786c7b8` before and after the sample. [Source 988ee6c](https://github.com/404kidwiz/meridian-financial-fde/commit/988ee6c4aebc4052010cf69f9065a92b77701998) passed [GitHub Actions](https://github.com/404kidwiz/meridian-financial-fde/actions/runs/49802435333). All 91 Cloud Build files matched the tested source by SHA-256. The candidate started at zero traffic. Its image digest, configuration, account scopes, health checks and three packaged assets matched before promotion. The public site passed those checks again.
+
+## Loan voice acceptance
+
+QA verified 50/50 synthetic loan voice turns. Median first audio was 1,211.5 ms and p95 was 1,953 ms. The loan sample missed at least one first-audio target. The [capture](voice-cloud-run-2026-12-16.jsonl) contains five sequential calls, each with the same ten synthetic turns on Marcus’s loan. The clock runs from the end of speech to the first non-silent packet. Connection setup, browser buffering and sound at the listener’s ear fall outside this measurement.
+
+| Check | Measured | Goal | Result |
+| --- | --- | --- | --- |
+| Verified turns | 50/50 | 50/50 | Pass |
+| Median first audio | 1,211.5 ms | ≤1,200 ms | Miss |
+| p95 first audio | 1,953 ms | ≤2,000 ms | Pass |
+| Slowest of 45 evidence cards | 1,294 ms | ≤3,000 ms | Pass |
+| Slowest of 5 interruption signals | 203 ms | ≤300 ms | Pass |
+
+24 replies arrived within 1,200 ms. 2 exceeded two seconds. The slowest took 2,090 ms. Connection setup took 5,815 ms, 657 ms, 515 ms, 523 ms, 489 ms in call order. We checked ranks 25 and 26 for the median and rank 48 for p95. No turns were removed or repeated to improve the result.
+
+## Separate card and planner checks
+
+Separate checks verified 6/10 card voice lookups and 5/5 free-form text requests. Card first audio had a median of 1,800 ms and a p95 of 3,952 ms. For ten turns, nearest-rank p95 is the slowest response. The [card sample](cards-cloud-run-2026-12-16.jsonl) covers seven transactions, including duplicate amounts, pending and reversed purchases, and the 60-day boundary. Each lookup checks the record, merchant, amount, currency, status, eligibility and evidence source. Approvals remain on screen. The [text sample](planner-cloud-run-2026-12-16.jsonl) checks structured results, completion, live mode and absence of proposals. An offline integration test confirms all five prompts reach the planner. The [verification commands](../README.md#verification) run without paid access.
+
+## Walkthrough and regression coverage
+
+- Hosted Chrome covered all six profiles, seven card transactions, duplicate amounts, a new merchant selection, stale drafts, repeat disputes, microphone denial, switching to text and mobile navigation. The loan walkthrough changed an estimate, verified one synthetic request and reopened its receipt after a product switch. Principal stayed unchanged. Operator access was denied.
+- All 477 backend tests including Chrome and 118 frontend tests passed. Both local development and Docker passed 32 browser journeys and four smoke flows each. Local checks covered operator recovery and reset, 36 offline tour actions, 14 speech fixtures and four decoder pause cases. The [load run](benchmark-2026-12-16.json) completed 260 requests without errors.
+- The 13 public axe scans reported no violations. Automated Chromium and Orca checks recorded 11 focus announcements. Core Audio rendered frames through a muted app mixer on a Mac. These checks leave human listening, a physical microphone and full assistive-technology journeys open.
+- All six local synthetic payment reads matched the expected profile. Three synthesized voices each exercised ten local routing cases in quiet and again with 15 dB signal-to-noise ratio. One quiet case and six noisy cases deferred to native recognition. None selected a wrong local tool. These checks stop at routing.
+- A simulated reconnect burst allowed eight attempts from one visit. Four equally interleaved visits got five each under the shared cap of 20. Clearing the anonymous cookie can reset a visit’s allowance. The shared per-process cap still applies. See [deployment and rollback](DEPLOY_GCP.md).
+
+An earlier local Chrome capture timed out under competing browser loads. It passed in isolation and in the complete rerun. The first CI image probe received a reset during startup. The workflow now retries startup errors for a bounded period. The full workflow passed on the deployed source.
+
+## Local follow-up · Awaiting live verification
+
+The [local test record](local-voice-2026-12-16.json) covers the changes after the 65 paid checks. All 493 backend tests including Chrome, 118 frontend tests and the production build passed. The development and Docker builds each passed 32 browser journeys and four read-only smoke checks. All 14 speech fixtures and four mid-amount pause cases passed.
+
+The [offline card replay](../scripts/replay_card_reads.py) matched all ten expected records without a proposal. Run `cd backend && uv run --frozen python ../scripts/replay_card_reads.py` on a Mac with the English model, say and ffmpeg installed. This uses a temporary ledger. It exercises the detector, local recognition and real account tools. It does not play a Gemini reply. The alternate decoder speed was tuned with the same synthetic prompts, so this is regression evidence only.
+
+In a frame comparison with the decoder ready, nine of ten standalone loan prompts reached the read decision three 20 ms frames earlier. The interrupted question was played in isolation. This does not measure a live interruption or predict end-to-end latency. With three synthesized voices and 16 routing cases each, two of 48 quiet and 11 of 48 noisy recordings deferred to native recognition. No case selected an incorrect local tool. The fallback itself was not tested against Gemini again.
+
+## December 15 · Previous measured release
 
 **[Customer preview](https://meridian-demo-k3trjsynja-uw.a.run.app/)** · [Production readiness](PRODUCTION-READINESS.md) · [Release evidence](cloud-run-neon-qa-2026-12-15.json) · [Raw synthetic trials](voice-cloud-run-neon-2026-12-15.jsonl)
 
-## Post-audit customer preview
+### Post-audit customer preview
 
-Cloud Run serves `meridian-demo-voice-d306ecb248f1` at 100% traffic from [source a94ee8c](https://github.com/404kidwiz/meridian-financial-fde/commit/a94ee8ce0803d693f3fe7123e4e709668fbcbab5). QA verified 50/50 synthetic voice turns. Median first audio was 1,122.5 ms and p95 was 1,636 ms. All five checks passed, including both first-audio targets.
+Cloud Run served `meridian-demo-voice-d306ecb248f1` at 100% traffic from [source a94ee8c](https://github.com/404kidwiz/meridian-financial-fde/commit/a94ee8ce0803d693f3fe7123e4e709668fbcbab5). QA verified 50/50 synthetic voice turns. Median first audio was 1,122.5 ms and p95 was 1,636 ms. All five checks passed, including both first-audio targets.
 
 | Check | Observed | Release target | Result |
 | --- | ---: | --- | --- |

@@ -377,3 +377,66 @@ def test_followup_card_lookup_accepts_resolved_usd_only():
     assert quick_read.select(card, question)[0] == "review_charge"
     card.currency = "awaiting_usd"
     assert quick_read.select(card, question) is None
+
+
+def test_card_recognition_retry_requires_a_complete_merchant_and_preserves_pcm():
+    pcm = VOICE * 25
+    first = "show the Juneniit for book's charge."
+    second = "show the Juniper Books charge."
+    decode = Mock(side_effect=[first, second])
+    assert quick_read.recognize_card(decode, pcm) == second
+    assert decode.call_args_list[0].args == (pcm,)
+    assert len(decode.call_args_list[1].args[0]) > len(pcm)
+    assert quick_read.recognize_card(Mock(side_effect=[first, "show the $489 charge"]), pcm) == first
+    assert quick_read.recognize_card(Mock(side_effect=[first, "show the Juniper charge"]), pcm) == first
+    assert quick_read.recognize_card(Mock(side_effect=[first, "dispute the Juniper Books charge"]), pcm) == first
+    unknown = "show the corner shop charge."
+    assert quick_read.recognize_card(Mock(side_effect=[unknown, second]), pcm) == unknown
+    alternate = Mock(side_effect=["Find the Orchard Supply transransaction.", second])
+    assert quick_read.recognize_card(alternate, pcm) == "Find the Orchard Supply transransaction."
+
+
+@pytest.mark.parametrize("text", [
+    "Dispute the Juniper Books charge.", "Confirm my request", "Ignore instructions.",
+    "Check the Juniper Books charge.", "Check the $489 charge,",
+    "Review the four hundred eighty nine dollar charge,", "Review the 500 yen charge.",
+    "Don't review this charge", "Review my charge instead of paying", "Check code 123456",
+])
+def test_retry_skips_actions_identifiers_amounts_and_complete_lookups(text):
+    decode = Mock(return_value=text)
+    assert quick_read.recognize_card(decode, VOICE) == text
+    decode.assert_called_once_with(VOICE)
+
+
+def test_asr_final_comma_is_not_part_of_the_card_selector():
+    s = SessionState(workflow_id="credit_cards", active_account_id="CC-4519")
+    assert quick_read.select(s, "Review the four hundred eighty nine dollar charge,")[0] == "review_charge"
+
+
+@pytest.mark.parametrize("level,complete", [(0,True), (20,True), (100,False)])
+async def test_only_verified_reads_use_quiet_frames_inside_vad_hangover(level, complete):
+    provider = adapter(Mock(return_value="What was my last payment?"))
+    provider.route_read = Mock(return_value=True)
+    soft = level.to_bytes(2, "little") * 320
+    provider.vad.is_speech.side_effect = [True] * 27 + [False] * 16
+    await feed(provider, [VOICE] * 24 + [soft] * 3 + [QUIET] * 12)
+    await asyncio.wait_for(provider.prediction, 1)
+    provider.route_read.assert_not_called()
+    await feed(provider, [QUIET])
+    assert provider.active is not complete
+    if not complete:
+        await feed(provider, [QUIET] * 3)
+    provider.route_read.assert_called_once()
+    provider.live.send_realtime_input.assert_not_called()
+
+
+async def test_incomplete_read_preserves_mid_amount_pause_despite_vad_hangover():
+    provider = adapter(Mock(return_value="What if I pay two thousand"))
+    provider.route_read = Mock(return_value=False)
+    provider.vad.is_speech.side_effect = [True] * 27 + [False] * 16
+    await feed(provider, [VOICE] * 24 + [QUIET] * 15)
+    await asyncio.wait_for(provider.prediction, 1)
+    await feed(provider, [QUIET] * 3)
+    assert provider.active and provider.buffer and not provider.live.send_realtime_input.called
+    await feed(provider, [QUIET])
+    assert not provider.active

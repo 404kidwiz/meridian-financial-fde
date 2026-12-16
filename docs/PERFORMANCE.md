@@ -1,5 +1,7 @@
 # Guided servicing performance
 
+**December 16, 2026 · Release `988ee6c`.** The [local Guided run](benchmark-2026-12-16.json) completed all 260 requests at one, ten and fifty concurrent sessions with no errors. At 50 sessions, the 200 requests took 537.7 ms at p50, 938 ms at p95 and 1,065.5 ms at p99. Four fault and recovery checks and three action cases passed. A lost receipt returned HTTP 504 while the ticket count stayed at one. The timing excludes provider calls. See [live provider results](FINAL-QA.md) for separate voice and text checks.
+
 **December 15, 2026 · Post-audit build `a94ee8c`.** The [local Guided benchmark](benchmark-neon.json) completed all 260 synthetic text requests without errors at 1, 10 and 50 sessions. At 50 sessions the 200 requests took 507.29 ms at p50, 945.68 ms at p95 and 994.53 ms at p99. All four dependency checks passed. Concurrent approval, verification and lost-receipt recovery each produced one ticket and one audit event. This run excludes model inference. See [live voice measurements](FINAL-QA.md) for the separate Cloud Run sample.
 
 **December 15, 2026 · Gemini latency changes.** The [new Guided run](servicing-gemini-latency.json) passed all 260 requests across 1, 10 and 50 sessions. At 50 sessions, completion took 493.88 ms at p50, 978.62 ms at p95 and 1,021.35 ms at p99. All four fault checks passed. Each of three approval and recovery cases produced one ticket and one audit event. This benchmark uses local text and simulated services. See [voice QA](FINAL-QA.md) for live Gemini latency.

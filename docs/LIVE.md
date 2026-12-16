@@ -1,6 +1,12 @@
 # Live provider acceptance
 
-QA verified 50/50 synthetic voice turns. Median first audio was 1,122.5 ms and p95 was 1,636 ms. Both first-audio targets passed. [Current results](FINAL-QA.md) · [All 50 turns](voice-cloud-run-neon-2026-12-15.jsonl). The measurement excludes connection setup, browser buffering and device playback.
+## December 16 · Expanded customer preview
+
+QA verified 50/50 synthetic loan voice turns. Median first audio was 1,211.5 ms and p95 was 1,953 ms. The loan sample missed at least one first-audio target. Separate checks verified 6/10 card voice lookups and 5/5 free-form text requests. Card first audio had a median of 1,800 ms and a p95 of 3,952 ms. The first connection took 5.82 seconds. These measurements exclude device playback. [Current results](FINAL-QA.md) · [Loan sample](voice-cloud-run-2026-12-16.jsonl) · [Card sample](cards-cloud-run-2026-12-16.jsonl) · [Text sample](planner-cloud-run-2026-12-16.jsonl)
+
+## December 15 · First Antigravity review
+
+QA verified 50/50 synthetic voice turns. Median first audio was 1,122.5 ms and p95 was 1,636 ms. Both first-audio targets passed. [December 15 results](FINAL-QA.md) · [All 50 turns](voice-cloud-run-neon-2026-12-15.jsonl). The measurement excludes connection setup, browser buffering and device playback.
 
 ## Before the Antigravity audit
 

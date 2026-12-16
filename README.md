@@ -1,14 +1,16 @@
 # Meridian Financial
 
+**Handoff on hold.** The [December 16 audit](docs/ANTIGRAVITY-AUDIT.md) scored the deployed preview 68/100. The loan median missed by 11.5 ms and four card voice lookups lacked transaction evidence. Follow-up fixes are local.
+
 A servicing workspace for synthetic US loans and cards. Ask why a payment changed, compare options and submit a request with explicit approval. All amounts are illustrative. No money moves.
 
 **[Open the customer preview](https://meridian-demo-k3trjsynja-uw.a.run.app/)** · [Production readiness](docs/PRODUCTION-READINESS.md) · [Eight-minute presenter walkthrough (local only)](docs/PANEL.md) · [Test results and known limits](docs/FINAL-QA.md)
 
 For a one-minute review in Chrome, choose **Compare loan options**, then **Compare $2,000**. Look for three months and $404.40 saved. All financial data is synthetic.
 
-**To try voice**, use **Check audio** to test your speakers and mic locally. The mic check ends after eight seconds and sends no audio. Choose **Start call**. Meridian greets you in English. Wait for **Listening** and say “What if I pay two thousand dollars instead?” By default, the mic pauses during playback. Choose **Stop** to cut a reply short or enable **Interrupt by voice** with headphones. Gemini can receive microphone audio during the call. Use synthetic details only. If voice is busy, continue in text in the same session.
+**To try voice**, use **Check audio** to test your speakers and mic locally. The mic check ends after eight seconds and sends no audio. Choose **Start call**. Meridian greets you in English. If the welcome loads late, the call skips it. Wait for **Listening** and say “What if I pay two thousand dollars instead?” By default, the mic pauses during playback. Choose **Stop** to cut a reply short or enable **Interrupt by voice** with headphones. Gemini can receive microphone audio during the call. Use synthetic details only. If voice is busy, continue in text in the same session.
 
-Each new visit to the public preview starts a separate workspace. Switching products or customers within a visit keeps your synthetic tickets. Reloading opens a fresh workspace. Three incorrect verification codes pause verification for that customer within your visit. The countdown shows when **Start again** becomes available. Use the local build for **Reset demo**, **Engineering** and policy changes.
+Each new visit to the public preview starts a separate workspace. Switching products or customers within a visit keeps your synthetic tickets. Reloading opens a fresh workspace. A one-hour cookie keeps the same voice connection allowance across reloads. It cannot restore account access. Three incorrect verification codes pause verification for that customer within your visit. The countdown shows when **Start again** becomes available. Use the local build for **Reset demo**, **Engineering** and policy changes.
 
 ## Try without keys
 
@@ -70,7 +72,7 @@ On a slow account lookup, a [progress message](docs/screenshots/voice-checking.p
 
 ### Voice routing and model setup
 
-For short hands-free loan questions the server can recognize English locally, run a read-only tool and send the verified answer to Gemini Live for speech. Push-to-talk, card questions, unclear speech and unsupported requests use Gemini's microphone input. Only the screen can approve an action. Review the amount on the card before continuing.
+For short hands-free loan questions and explicit card lookups by merchant or USD amount, the server can recognize English locally, run a read-only tool and send the verified answer to Gemini Live for speech. Push-to-talk, dispute requests, unclear speech and unsupported requests use Gemini's microphone input. Only the screen can approve an action. Review the amount on the card before continuing.
 
 `make dev` and the Docker build install a checksum-verified English model (about 104 MB to download). After `make setup`, use `make voice-model` to install it separately. For a local run without downloading the model, use `make setup` and `bash scripts/dev.sh`. An absent or unavailable model leaves native Gemini voice available when configured. No downloads take place during a call.
 
@@ -98,7 +100,10 @@ For a read using an existing policy and source, register its handler in [workflo
 | `make test` | Isolated Python suite, browser client unit tests and production frontend build |
 | `make smoke` | Read-only loan and card questions against a running keyless API on port 8000 |
 | `cd backend && uv run --frozen python ../scripts/voice_trials.py --report ../docs/voice-gemini-latency.jsonl` | Recheck the 50 local gateway trials offline. Both first-audio targets passed. |
-| `cd backend && uv run --frozen python ../scripts/voice_trials.py --report ../docs/voice-cloud-run-neon-2026-12-15.jsonl` | Recheck the [latest 50 public voice trials](docs/FINAL-QA.md) offline. All five checks passed. |
+| `cd backend && uv run --frozen python ../scripts/voice_trials.py --report ../docs/voice-cloud-run-2026-12-16.jsonl` | Recheck the [latest 50 public voice trials](docs/FINAL-QA.md) offline. The report checks function, audio, evidence and interruption timing. |
+| `cd backend && uv run --frozen python ../scripts/preview_trials.py cards --report ../docs/cards-cloud-run-2026-12-16.jsonl` | Grade the ten synthetic card lookups offline. |
+| `cd backend && uv run --frozen python ../scripts/preview_trials.py planner --report ../docs/planner-cloud-run-2026-12-16.jsonl` | Grade the five free-form text checks offline. |
+| `cd backend && uv run --frozen python ../scripts/replay_card_reads.py` | Local Mac replay of ten synthetic card reads using say, ffmpeg and the English model. No provider credentials needed. |
 | `make benchmark` | Isolated external HTTP driver, 1/10/50 sessions, faults and action races. Replaces docs/benchmark.json. |
 | `cd frontend && pnpm test:e2e` | Local Chrome against keyless Vite. Resets synthetic accounts. Use `BASE_URL=http://127.0.0.1:8080 pnpm test:e2e` for Docker. |
 

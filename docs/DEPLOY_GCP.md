@@ -12,7 +12,7 @@ The first loan call loads the model. Each worker allows one local inference at a
 
 The existing public preview is a short-lived exception for synthetic data. It uses `ALLOW_OPERATOR=false` and `PREVIEW_LIMITS=true`. The API denies operator scopes even when the browser requests them. Engineering, policy reload, reset and fault injection are available locally. The server assigns a private review scope on each fresh visit. Authenticated switches retain that scope. Ticket history and verification failures are separated by review and customer. Public reloads start a fresh synthetic visit. This separation is for demonstrations only.
 
-One process admits four simultaneous calls for up to 12 minutes each. Each process allows 240 new visits, 2,400 authenticated chat turns, 20 Gemini connection attempts including reconnects and 120 OpenRouter planning attempts per rolling hour. Switching customers within a signed-in visit keeps its scope. A new login clears expired visit data. Guided questions can skip the planner. Voice reports capacity and leaves text available. Text falls back to guided rules and reports Degraded. These bounds reset on instance replacement. They cannot guarantee a billing ceiling or fairness between reviewers. Use project quotas, cost alerts and a controlled demo window. Retire the preview after review.
+One process admits four simultaneous calls for up to 12 minutes each. Each process allows 240 new visits, 2,400 authenticated chat turns, 20 Gemini connection attempts including reconnects and 120 OpenRouter planning attempts per rolling hour. A visit shares an eight-attempt voice allowance across reconnects and account switches. A one-hour [cookie](CONTRACT.md) preserves that allowance across a reload while the server retains the visit. A separate browser or cleared cookie can get a new allowance. The process-wide limit still applies. Switching customers within a signed-in visit keeps its scope. A new login clears expired visit data. Guided questions can skip the planner. Voice reports capacity and leaves text available. Text falls back to guided rules and reports Degraded. These bounds reset on instance replacement. They cannot guarantee a billing ceiling or fairness between reviewers. Use project quotas, cost alerts and a controlled demo window. Retire the preview after review.
 
 ## Checking the public release
 
@@ -96,17 +96,17 @@ Delete the Cloud Run service (and optional demo secrets) once the interview walk
 gcloud run services delete meridian-demo --project=PROJECT_ID --region=REGION --quiet
 ```
 
-## Roll back the December 15 preview
+## Roll back the December 16 preview
 
 Stop the walkthrough if the wrong account or charge appears, approvals duplicate, or operator controls become available. Pause access for any isolation or authorization failure. Only switch to a revision known to be unaffected.
 
-For a regression introduced by the final heading change, the preceding revision `meridian-demo-voice-8aec54937d04` contains the same dispute and verification fixes. It has a known skipped account heading level. It cannot correct a defect shared by both revisions. Check the current traffic split and compare the fallback image with the recorded digest `sha256:a36b6145d4588e56ab7f8935e1d406d227a59573416a60f44518b0a66c43545e` before making any change. The commands below are an operator procedure. No rollback was performed during QA.
+For a regression unique to the December 16 build, the last measured December 15 release `meridian-demo-voice-d306ecb248f1` was still Ready at verification. It lacks the latest merchant handling, voice fairness and repeat-read changes. Never use it to resolve a charge-selection or isolation incident. Verify its digest `sha256:56bc57c716555bd8fc26cfc044ba6d1b5430ca2c0c769acda47015952a482c4b` and the current traffic split first. The commands below are an operator procedure. No rollback was performed during QA.
 
 ```bash
 gcloud run services describe meridian-demo --project=creditai-465215 --region=us-west1 --format='yaml(status.traffic)'
-gcloud run revisions describe meridian-demo-voice-8aec54937d04 --project=creditai-465215 --region=us-west1 --format='yaml(status.conditions,status.imageDigest)'
+gcloud run revisions describe meridian-demo-voice-d306ecb248f1 --project=creditai-465215 --region=us-west1 --format='yaml(status.conditions,status.imageDigest)'
 # Only during an approved rollback to this known revision
-gcloud run services update-traffic meridian-demo --project=creditai-465215 --region=us-west1 --to-revisions=meridian-demo-voice-8aec54937d04=100
+gcloud run services update-traffic meridian-demo --project=creditai-465215 --region=us-west1 --to-revisions=meridian-demo-voice-d306ecb248f1=100
 ```
 
 Repeat the traffic check. Start a fresh synthetic visit and check health, assets, both account snapshots, operator denial, microphone denial and text fallback. Expect open sessions to need a restart. Record the incident and keep the offline tour available until a corrected candidate passes the zero-traffic checks and the public walkthrough.

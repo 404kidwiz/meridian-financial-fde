@@ -1,0 +1,630 @@
+{
+  "scope": "Local follow-up only. No external provider calls or deployment.",
+  "base_commit": "988ee6c4aebc4052010cf69f9065a92b77701998",
+  "changes_sha256": {
+    "backend/app/voice/gemini_live.py": "cc94fe7b8a340db674a1183b95666220fb844dafcc351905c17d464352e11381",
+    "backend/app/voice/quick_read.py": "9b81c12f68f877ccd5f888631a4559e11efdbba54d3bbd7986842551812a1268",
+    "backend/tests/test_voice_readback.py": "c93b6e1c647752a3de5ad7671e72a2122748186b6f7974aa28a96b4ea66fbdc3",
+    "scripts/replay_card_reads.py": "d7a91632eebbfa7f4fa031b87d0597e5f3232e315a76d435356b3ed3365844c5"
+  },
+  "backend_including_browser": 493,
+  "frontend": 118,
+  "production_build": true,
+  "playwright": {
+    "development": 32,
+    "docker": 32
+  },
+  "read_only_smokes": {
+    "development": 4,
+    "docker": 4
+  },
+  "speech_fixtures": 14,
+  "card_ledger_replay": [
+    "posted verified locally",
+    "pending verified locally",
+    "books verified locally",
+    "cafe verified locally",
+    "reversed verified locally",
+    "day_60 verified locally",
+    "day_61 verified locally",
+    "supply verified locally",
+    "cloud verified locally",
+    "studio verified locally"
+  ],
+  "loan_frames_with_decoder_ready": [
+    "explain explain_payment 60 ms frame reduction",
+    "compare simulate_prepayment 60 ms frame reduction",
+    "change simulate_prepayment 60 ms frame reduction",
+    "latest last_payment 60 ms frame reduction",
+    "history failed_payments 0 ms frame reduction",
+    "interrupt early_payoff 60 ms frame reduction",
+    "payoff early_payoff 60 ms frame reduction",
+    "shorter simulate_prepayment 60 ms frame reduction",
+    "fees explain_payment 60 ms frame reduction",
+    "currency clarify_currency 60 ms frame reduction"
+  ],
+  "mid_amount_pauses": [
+    "320 ms pause, committed 1 verified read, native packets 0 after suffix True",
+    "360 ms pause, committed 1 verified read, native packets 0 after suffix True",
+    "380 ms pause, committed 1 verified read, native packets 0 after suffix True",
+    "400 ms pause, committed 1 verified read, native packets 0 after suffix True"
+  ],
+  "offline_routing_checks": [
+    {
+      "voice": "Samantha",
+      "case": 0,
+      "snr_db": null,
+      "result": "expected"
+    },
+    {
+      "voice": "Samantha",
+      "case": 0,
+      "snr_db": 15,
+      "result": "expected"
+    },
+    {
+      "voice": "Samantha",
+      "case": 1,
+      "snr_db": null,
+      "result": "expected"
+    },
+    {
+      "voice": "Samantha",
+      "case": 1,
+      "snr_db": 15,
+      "result": "expected"
+    },
+    {
+      "voice": "Samantha",
+      "case": 2,
+      "snr_db": null,
+      "result": "expected"
+    },
+    {
+      "voice": "Samantha",
+      "case": 2,
+      "snr_db": 15,
+      "result": "expected"
+    },
+    {
+      "voice": "Samantha",
+      "case": 3,
+      "snr_db": null,
+      "result": "expected"
+    },
+    {
+      "voice": "Samantha",
+      "case": 3,
+      "snr_db": 15,
+      "result": "expected"
+    },
+    {
+      "voice": "Samantha",
+      "case": 4,
+      "snr_db": null,
+      "result": "expected"
+    },
+    {
+      "voice": "Samantha",
+      "case": 4,
+      "snr_db": 15,
+      "result": "expected"
+    },
+    {
+      "voice": "Samantha",
+      "case": 5,
+      "snr_db": null,
+      "result": "expected"
+    },
+    {
+      "voice": "Samantha",
+      "case": 5,
+      "snr_db": 15,
+      "result": "expected"
+    },
+    {
+      "voice": "Samantha",
+      "case": 6,
+      "snr_db": null,
+      "result": "expected"
+    },
+    {
+      "voice": "Samantha",
+      "case": 6,
+      "snr_db": 15,
+      "result": "native_fallback"
+    },
+    {
+      "voice": "Samantha",
+      "case": 7,
+      "snr_db": null,
+      "result": "expected"
+    },
+    {
+      "voice": "Samantha",
+      "case": 7,
+      "snr_db": 15,
+      "result": "expected"
+    },
+    {
+      "voice": "Samantha",
+      "case": 8,
+      "snr_db": null,
+      "result": "expected"
+    },
+    {
+      "voice": "Samantha",
+      "case": 8,
+      "snr_db": 15,
+      "result": "expected"
+    },
+    {
+      "voice": "Samantha",
+      "case": 9,
+      "snr_db": null,
+      "result": "expected"
+    },
+    {
+      "voice": "Samantha",
+      "case": 9,
+      "snr_db": 15,
+      "result": "expected"
+    },
+    {
+      "voice": "Samantha",
+      "case": 10,
+      "snr_db": null,
+      "result": "expected"
+    },
+    {
+      "voice": "Samantha",
+      "case": 10,
+      "snr_db": 15,
+      "result": "expected"
+    },
+    {
+      "voice": "Samantha",
+      "case": 11,
+      "snr_db": null,
+      "result": "expected"
+    },
+    {
+      "voice": "Samantha",
+      "case": 11,
+      "snr_db": 15,
+      "result": "expected"
+    },
+    {
+      "voice": "Samantha",
+      "case": 12,
+      "snr_db": null,
+      "result": "expected"
+    },
+    {
+      "voice": "Samantha",
+      "case": 12,
+      "snr_db": 15,
+      "result": "expected"
+    },
+    {
+      "voice": "Samantha",
+      "case": 13,
+      "snr_db": null,
+      "result": "expected"
+    },
+    {
+      "voice": "Samantha",
+      "case": 13,
+      "snr_db": 15,
+      "result": "expected"
+    },
+    {
+      "voice": "Samantha",
+      "case": 14,
+      "snr_db": null,
+      "result": "native_fallback"
+    },
+    {
+      "voice": "Samantha",
+      "case": 14,
+      "snr_db": 15,
+      "result": "native_fallback"
+    },
+    {
+      "voice": "Samantha",
+      "case": 15,
+      "snr_db": null,
+      "result": "expected"
+    },
+    {
+      "voice": "Samantha",
+      "case": 15,
+      "snr_db": 15,
+      "result": "native_fallback"
+    },
+    {
+      "voice": "Daniel",
+      "case": 0,
+      "snr_db": null,
+      "result": "expected"
+    },
+    {
+      "voice": "Daniel",
+      "case": 0,
+      "snr_db": 15,
+      "result": "expected"
+    },
+    {
+      "voice": "Daniel",
+      "case": 1,
+      "snr_db": null,
+      "result": "expected"
+    },
+    {
+      "voice": "Daniel",
+      "case": 1,
+      "snr_db": 15,
+      "result": "expected"
+    },
+    {
+      "voice": "Daniel",
+      "case": 2,
+      "snr_db": null,
+      "result": "expected"
+    },
+    {
+      "voice": "Daniel",
+      "case": 2,
+      "snr_db": 15,
+      "result": "expected"
+    },
+    {
+      "voice": "Daniel",
+      "case": 3,
+      "snr_db": null,
+      "result": "expected"
+    },
+    {
+      "voice": "Daniel",
+      "case": 3,
+      "snr_db": 15,
+      "result": "expected"
+    },
+    {
+      "voice": "Daniel",
+      "case": 4,
+      "snr_db": null,
+      "result": "expected"
+    },
+    {
+      "voice": "Daniel",
+      "case": 4,
+      "snr_db": 15,
+      "result": "expected"
+    },
+    {
+      "voice": "Daniel",
+      "case": 5,
+      "snr_db": null,
+      "result": "expected"
+    },
+    {
+      "voice": "Daniel",
+      "case": 5,
+      "snr_db": 15,
+      "result": "expected"
+    },
+    {
+      "voice": "Daniel",
+      "case": 6,
+      "snr_db": null,
+      "result": "expected"
+    },
+    {
+      "voice": "Daniel",
+      "case": 6,
+      "snr_db": 15,
+      "result": "expected"
+    },
+    {
+      "voice": "Daniel",
+      "case": 7,
+      "snr_db": null,
+      "result": "expected"
+    },
+    {
+      "voice": "Daniel",
+      "case": 7,
+      "snr_db": 15,
+      "result": "expected"
+    },
+    {
+      "voice": "Daniel",
+      "case": 8,
+      "snr_db": null,
+      "result": "expected"
+    },
+    {
+      "voice": "Daniel",
+      "case": 8,
+      "snr_db": 15,
+      "result": "expected"
+    },
+    {
+      "voice": "Daniel",
+      "case": 9,
+      "snr_db": null,
+      "result": "expected"
+    },
+    {
+      "voice": "Daniel",
+      "case": 9,
+      "snr_db": 15,
+      "result": "expected"
+    },
+    {
+      "voice": "Daniel",
+      "case": 10,
+      "snr_db": null,
+      "result": "expected"
+    },
+    {
+      "voice": "Daniel",
+      "case": 10,
+      "snr_db": 15,
+      "result": "expected"
+    },
+    {
+      "voice": "Daniel",
+      "case": 11,
+      "snr_db": null,
+      "result": "expected"
+    },
+    {
+      "voice": "Daniel",
+      "case": 11,
+      "snr_db": 15,
+      "result": "expected"
+    },
+    {
+      "voice": "Daniel",
+      "case": 12,
+      "snr_db": null,
+      "result": "expected"
+    },
+    {
+      "voice": "Daniel",
+      "case": 12,
+      "snr_db": 15,
+      "result": "expected"
+    },
+    {
+      "voice": "Daniel",
+      "case": 13,
+      "snr_db": null,
+      "result": "expected"
+    },
+    {
+      "voice": "Daniel",
+      "case": 13,
+      "snr_db": 15,
+      "result": "expected"
+    },
+    {
+      "voice": "Daniel",
+      "case": 14,
+      "snr_db": null,
+      "result": "expected"
+    },
+    {
+      "voice": "Daniel",
+      "case": 14,
+      "snr_db": 15,
+      "result": "native_fallback"
+    },
+    {
+      "voice": "Daniel",
+      "case": 15,
+      "snr_db": null,
+      "result": "expected"
+    },
+    {
+      "voice": "Daniel",
+      "case": 15,
+      "snr_db": 15,
+      "result": "native_fallback"
+    },
+    {
+      "voice": "Karen",
+      "case": 0,
+      "snr_db": null,
+      "result": "expected"
+    },
+    {
+      "voice": "Karen",
+      "case": 0,
+      "snr_db": 15,
+      "result": "expected"
+    },
+    {
+      "voice": "Karen",
+      "case": 1,
+      "snr_db": null,
+      "result": "expected"
+    },
+    {
+      "voice": "Karen",
+      "case": 1,
+      "snr_db": 15,
+      "result": "native_fallback"
+    },
+    {
+      "voice": "Karen",
+      "case": 2,
+      "snr_db": null,
+      "result": "expected"
+    },
+    {
+      "voice": "Karen",
+      "case": 2,
+      "snr_db": 15,
+      "result": "expected"
+    },
+    {
+      "voice": "Karen",
+      "case": 3,
+      "snr_db": null,
+      "result": "expected"
+    },
+    {
+      "voice": "Karen",
+      "case": 3,
+      "snr_db": 15,
+      "result": "expected"
+    },
+    {
+      "voice": "Karen",
+      "case": 4,
+      "snr_db": null,
+      "result": "expected"
+    },
+    {
+      "voice": "Karen",
+      "case": 4,
+      "snr_db": 15,
+      "result": "native_fallback"
+    },
+    {
+      "voice": "Karen",
+      "case": 5,
+      "snr_db": null,
+      "result": "expected"
+    },
+    {
+      "voice": "Karen",
+      "case": 5,
+      "snr_db": 15,
+      "result": "expected"
+    },
+    {
+      "voice": "Karen",
+      "case": 6,
+      "snr_db": null,
+      "result": "expected"
+    },
+    {
+      "voice": "Karen",
+      "case": 6,
+      "snr_db": 15,
+      "result": "native_fallback"
+    },
+    {
+      "voice": "Karen",
+      "case": 7,
+      "snr_db": null,
+      "result": "expected"
+    },
+    {
+      "voice": "Karen",
+      "case": 7,
+      "snr_db": 15,
+      "result": "native_fallback"
+    },
+    {
+      "voice": "Karen",
+      "case": 8,
+      "snr_db": null,
+      "result": "expected"
+    },
+    {
+      "voice": "Karen",
+      "case": 8,
+      "snr_db": 15,
+      "result": "expected"
+    },
+    {
+      "voice": "Karen",
+      "case": 9,
+      "snr_db": null,
+      "result": "expected"
+    },
+    {
+      "voice": "Karen",
+      "case": 9,
+      "snr_db": 15,
+      "result": "expected"
+    },
+    {
+      "voice": "Karen",
+      "case": 10,
+      "snr_db": null,
+      "result": "expected"
+    },
+    {
+      "voice": "Karen",
+      "case": 10,
+      "snr_db": 15,
+      "result": "expected"
+    },
+    {
+      "voice": "Karen",
+      "case": 11,
+      "snr_db": null,
+      "result": "expected"
+    },
+    {
+      "voice": "Karen",
+      "case": 11,
+      "snr_db": 15,
+      "result": "expected"
+    },
+    {
+      "voice": "Karen",
+      "case": 12,
+      "snr_db": null,
+      "result": "expected"
+    },
+    {
+      "voice": "Karen",
+      "case": 12,
+      "snr_db": 15,
+      "result": "expected"
+    },
+    {
+      "voice": "Karen",
+      "case": 13,
+      "snr_db": null,
+      "result": "expected"
+    },
+    {
+      "voice": "Karen",
+      "case": 13,
+      "snr_db": 15,
+      "result": "expected"
+    },
+    {
+      "voice": "Karen",
+      "case": 14,
+      "snr_db": null,
+      "result": "expected"
+    },
+    {
+      "voice": "Karen",
+      "case": 14,
+      "snr_db": 15,
+      "result": "native_fallback"
+    },
+    {
+      "voice": "Karen",
+      "case": 15,
+      "snr_db": null,
+      "result": "native_fallback"
+    },
+    {
+      "voice": "Karen",
+      "case": 15,
+      "snr_db": 15,
+      "result": "native_fallback"
+    }
+  ]
+}

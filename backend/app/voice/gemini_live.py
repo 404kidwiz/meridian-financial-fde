@@ -4,6 +4,7 @@ import asyncio
 import logging
 from collections import deque
 from contextlib import asynccontextmanager
+from functools import partial
 
 import webrtcvad
 from google import genai
@@ -11,7 +12,7 @@ from google.genai import types
 
 from app.config import settings
 from app.platform_core.tool_registry import declarations
-from app.voice import read_model
+from app.voice import quick_read, read_model
 from app.voice.transport import Command
 
 log = logging.getLogger("meridian.voice")
@@ -103,7 +104,7 @@ class GeminiLive:
         self.vad = webrtcvad.Vad(2)
         self.preroll = deque(maxlen=10)
         self.active = self.manual = False
-        self.voiced = self.quiet = 0
+        self.voiced = self.quiet = self.low_frames = 0
         self.recognize = recognize
         self.can_buffer = lambda: True
         self.route_read = None
@@ -122,7 +123,7 @@ class GeminiLive:
         if self.buffer is not None:
             self.buffer = None
             self.active = False
-            self.quiet = 0
+            self.quiet = self.low_frames = 0
             self.discard_prediction()
 
     async def predict(self, pcm: bytes):
@@ -151,7 +152,7 @@ class GeminiLive:
             else:
                 await self.live.send_realtime_input(activity_start=types.ActivityStart())
             self.active = True
-            self.quiet = 0
+            self.quiet = self.low_frames = 0
 
     async def end(self):
         self.preroll.clear()
@@ -178,7 +179,7 @@ class GeminiLive:
                 if self.quiet >= END_QUIET_FRAMES:
                     log.info("voice native fallback, recognition returned text=%s", bool(text))
                 await self.native()
-        self.voiced = self.quiet = 0
+        self.voiced = self.quiet = self.low_frames = 0
         if self.manual and self.active:
             # An immediate button release can clip the final word in Live's
             # transcript. Flush the decoder with 200 ms of synthetic quiet
@@ -217,12 +218,34 @@ class GeminiLive:
         await self.pcm(data)
         self.quiet = 0 if speech else self.quiet + 1
         if self.buffer is not None:
+            # WebRTC VAD can count the first part of silence as speech. Count
+            # consecutive low-peak frames separately, never across a voiced word.
+            low = all(-32 <= sample <= 32 for sample in memoryview(data).cast("h"))
+            self.low_frames = self.low_frames + 1 if low else 0
             if speech:
                 self.discard_prediction()
             elif self.quiet == PREDICT_QUIET_FRAMES:
                 # Only the recognizer gets padding. Native fallback needs the exact microphone input.
                 pcm = self.decoder_prefix + b"".join(self.buffer) + DECODER_PADDING
                 self.prediction = asyncio.create_task(self.predict(pcm))
+            # Credit at most 60 ms of detector hangover, and only after a
+            # full 320 ms of near silence and a completed, safe read. Unknown
+            # requests and unfinished amounts retain the original VAD boundary.
+            if (
+                self.quiet == END_QUIET_FRAMES - 3
+                and self.low_frames >= END_QUIET_FRAMES
+                and self.prediction
+                and self.prediction.done()
+                and not self.prediction.cancelled()
+                and (text := self.prediction.result())
+                and self.route_read(text)
+            ):
+                self.discard_prediction()
+                self.buffer = None
+                self.active = False
+                self.preroll.clear()
+                self.voiced = self.quiet = self.low_frames = 0
+                return
         # A 200 ms endpoint split "two thousand ... dollars" in replay.
         # Use that earlier signal only for speculative reads.
         if self.quiet >= END_QUIET_FRAMES:
@@ -278,6 +301,8 @@ class GeminiLive:
 @asynccontextmanager
 async def connect(workflow_id: str, handle: str | None):
     recognize = await asyncio.to_thread(read_model.load) if workflow_id in {"personal_loans", "credit_cards"} else None
+    if workflow_id == "credit_cards" and recognize:
+        recognize = partial(quick_read.recognize_card, recognize)
     async with (
         # The SDK defaults to v1, which does not expose BidiGenerateContent.
         genai.Client(

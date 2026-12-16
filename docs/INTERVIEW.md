@@ -126,13 +126,13 @@ For a production rollout, version the rule, recheck it before submission, retire
 uv run --frozen python - <<'PY'
 import json
 from pathlib import Path
-for run in json.loads(Path("../docs/benchmark-neon.json").read_text())["load"]:
+for run in json.loads(Path("../docs/benchmark-2026-12-16.json").read_text())["load"]:
     print(run["concurrency"], run["completed"], run["errors"], run["total_ms"]["p95"])
 PY
-uv run --frozen python ../scripts/voice_trials.py --report ../docs/voice-cloud-run-neon-2026-12-15.jsonl
+uv run --frozen python ../scripts/voice_trials.py --report ../docs/voice-cloud-run-2026-12-16.jsonl
 ```
 
-Guided completed 260 turns across 1, 10 and 50 concurrent sessions with zero errors. At 50 sessions the total p95 was 945.68 ms. The second command grades five sequential calls with 50 synthetic turns. Median time to first non-silent audio at the socket was 1,122.5 ms and p95 was 1,636 ms. The command exits with status 1 if any target is missed. These samples do not measure 1,000 simultaneous calls.
+Guided completed 260 turns across 1, 10 and 50 concurrent sessions with zero errors. At 50 sessions the total p95 was 938 ms. The second command grades five sequential calls with 50 synthetic turns. Median time to first non-silent audio at the socket was 1,211.5 ms and p95 was 1,953 ms. The command exits with status 1 if any target is missed. These samples do not measure 1,000 simultaneous calls.
 
 - **Demand.** At one turn per 15 seconds per session, 1,000 sessions average about 67 turns/s. Three dependencies yield 200 requests/s. A 500 ms mean implies about 100 in-flight connector requests before bursts and retries.
 - **Audio.** Continuous mono PCM16 at 16 kHz in and 24 kHz out means 32 MB/s inbound and 48 MB/s outbound per 1,000 continuously active streams on the browser leg. Budget the provider leg, encoding, TLS and quotas separately.

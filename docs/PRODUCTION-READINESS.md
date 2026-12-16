@@ -1,5 +1,7 @@
 # Meridian Financial | Production readiness
 
+**Handoff on hold.** The [December 16 audit](ANTIGRAVITY-AUDIT.md) scored the deployed preview 68/100. The loan median missed by 11.5 ms and four card voice lookups lacked transaction evidence. Follow-up fixes are local.
+
 **Decision for reviewers** · Evaluate the customer journey with fictional accounts. Meridian has no connection to a bank, credit bureau or payment network. A submitted request creates a simulated servicing ticket. The balance stays unchanged.
 
 [Open the customer preview](https://meridian-demo-k3trjsynja-uw.a.run.app/) · [Release evidence](FINAL-QA.md) · [Architecture](ARCHITECTURE.md)
@@ -42,7 +44,7 @@ These are proposed responsibilities and release criteria. Each requires evidence
 
 ## Operating limits and rollout
 
-The public Cloud Run preview uses one instance at most. Each process permits four simultaneous calls lasting up to 12 minutes each. Per rolling hour, it allows 240 new visits, 2,400 authenticated chat turns, 20 Gemini connection attempts including retries and 120 OpenRouter planning attempts. Guided requests can skip the planner. A restart resets these limits. Reloading loses access to the previous visit. These settings limit preview use and establish no production capacity.
+The public Cloud Run preview uses one instance at most. Each process permits four simultaneous calls lasting up to 12 minutes each. Per rolling hour, it allows 240 new visits, 2,400 authenticated chat turns, 20 Gemini connection attempts including retries and 120 OpenRouter planning attempts. Each browser visit can use eight of the 20 connection attempts. A one-hour cookie carries that limit across reloads. Clearing cookies or changing browsers can start a separate allowance. Guided requests can skip the planner. A restart resets these limits. Reloading loses access to the previous visit. These settings limit preview use and establish no production capacity.
 
 The [release checks](FINAL-QA.md) measure from the end of synthetic speech to the first non-silent audio packet. The median target is **1,200 ms or less** and the 95th percentile target is **2,000 ms or less**. Connection setup, browser buffering and sound at the listener’s ear require separate measurement.
 
