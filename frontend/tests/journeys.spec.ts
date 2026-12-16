@@ -221,10 +221,13 @@ test("guided comparison, changed amount, keyboard review, OTP and verified ticke
     .getByLabel("Digit 1")
     .pressSequentially(code === "000000" ? "111111" : "000000");
   await page.getByText("Verify and submit").press("Enter");
-  await expect(page.getByRole("alert")).toContainText("Incorrect code");
+  await expect(page.getByText(/Incorrect code\. Attempts/)).toBeVisible();
+  await expect(page.getByRole("alert")).toHaveCount(0);
   await expect(firstDigit).toBeFocused();
   await expect(firstDigit).toHaveAttribute("aria-invalid", "true");
-  await expect(firstDigit).toHaveAccessibleErrorMessage(/Incorrect code/);
+  await expect(firstDigit).toHaveAccessibleDescription(
+    /Incorrect code.*Do not say it aloud/,
+  );
   await page.getByLabel("Digit 1").pressSequentially(code);
   await expect(firstDigit).not.toHaveAttribute("aria-invalid", "true");
   await page.getByText("Verify and submit").press("Enter");
@@ -659,8 +662,8 @@ test("verification explains the rolling lock and waits before offering a new rev
       .pressSequentially(code === "000000" ? "111111" : "000000");
     await button("Verify and submit").click();
     if (i < 2)
-      await expect(page.getByRole("alert")).toContainText(
-        "Attempts remaining · " + (2 - i),
+      await expect(page.getByLabel("Digit 1")).toHaveAccessibleDescription(
+        new RegExp("Attempts remaining · " + (2 - i)),
       );
   }
   await expect(

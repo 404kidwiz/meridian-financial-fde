@@ -156,9 +156,10 @@ function OtpDialog({
             autoComplete="off"
             maxLength={1}
             aria-label={"Digit " + (i + 1)}
-            aria-describedby={i === 0 ? instructions : undefined}
+            aria-describedby={
+              i === 0 ? [errorId, instructions].filter(Boolean).join(" ") : undefined
+            }
             aria-invalid={errorId ? true : undefined}
-            aria-errormessage={errorId}
             onFocus={(e) => e.target.select()}
             onPaste={(e) => {
               e.preventDefault();
@@ -509,7 +510,7 @@ export function ActionProposalCard({
                 id={errorId}
                 ref={errorText}
                 tabIndex={-1}
-                role="alert"
+                role={incorrect ? undefined : "alert"}
                 className="bad"
               >
                 {message}
