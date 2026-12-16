@@ -57,7 +57,9 @@ test("a first-time reviewer can complete the loan guide without typing a prompt"
   const start = button("Compare loan options");
   await expect(start).toBeInViewport();
   await start.press("Enter");
-  await expect(guide).toContainText("Step 1 of 3", { timeout: 15000 });
+  await expect(guide.getByRole("status")).toContainText("Step 1 of 3. Check", {
+    timeout: 15000,
+  });
   await expect(guide).toBeFocused();
   await expect(page.locator(".scenario")).toContainText("$908.90");
   await screenshot(page, "guide-comparison");
@@ -84,7 +86,9 @@ test("a first-time reviewer can complete the loan guide without typing a prompt"
   const code = await page.locator(".inbox code").innerText();
   await page.getByLabel("Digit 1").pressSequentially(code);
   await button("Verify and submit").press("Enter");
-  await expect(guide).toContainText("Guide complete");
+  await expect(guide.getByRole("status")).toContainText(
+    "Guide complete. Your ticket",
+  );
   await expect(announcement).toBeEmpty();
   await expect(log.getByRole("status")).toContainText("Ticket created.");
   await expect(page.getByRole("log")).toContainText(

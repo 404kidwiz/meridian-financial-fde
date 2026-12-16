@@ -89,7 +89,7 @@ export function DemoGuide({ turn, action, operator, send, end }: Props) {
     >
       <div role="status" className="guide-copy">
         <strong className={step.done ? "good" : "ink"}>
-          {step.done && <CircleCheck />} {step.label}
+          {step.done && <CircleCheck />} {step.label}.{"\u00a0"}
         </strong>
         <span>{step.text}</span>
       </div>
