@@ -1,0 +1,49 @@
+name: Preview QA
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  synthetic:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      GEMINI_API_KEY: ""
+      OPENROUTER_API_KEY: ""
+      MERIDIAN_BROWSER_TEST: "1"
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: "22"
+      - name: Install locked dependencies
+        run: |
+          npm install --global pnpm@10.32.1
+          pipx install uv==0.12.18
+          make install
+          google-chrome --version
+      - name: Test and build the browser app
+        working-directory: frontend
+        run: |
+          pnpm test
+          pnpm build
+      - name: Test the API and the Chrome voice transport
+        working-directory: backend
+        run: uv run --frozen pytest -q
+      - name: Exercise the built app with synthetic accounts
+        run: |
+          export BASE_URL=http://127.0.0.1:8000
+          export DB_PATH="$RUNNER_TEMP/preview.sqlite"
+          (cd backend && exec .venv/bin/uvicorn app.main:app --host 127.0.0.1 --port 8000 --no-access-log) &
+          server=$!
+          trap 'kill "$server" 2>/dev/null || true' EXIT
+          curl --retry 12 --retry-connrefused --retry-delay 1 -fsS "$BASE_URL/api/health"
+          make smoke
+          cd frontend && pnpm test:e2e
