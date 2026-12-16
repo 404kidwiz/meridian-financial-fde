@@ -33,6 +33,8 @@ class HourlyLimit:
         return True
 
 
+visits = HourlyLimit(240)
+chat_turns = HourlyLimit(2400)
 text = HourlyLimit(120)
 voice = HourlyLimit(20)
 

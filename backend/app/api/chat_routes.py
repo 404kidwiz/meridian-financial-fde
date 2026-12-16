@@ -5,6 +5,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, ConfigDict, Field
 from app.auth.jwt_guard import current_session
+from app.platform_core import preview_limits
 from app.platform_core.orchestrator import begin_turn, execute
 from app.voice.session_controller import push_context_delta
 
@@ -23,6 +24,8 @@ class Input(BaseModel):
 async def chat(body: Input, s=Depends(current_session)):
     if body.session_id != s.session_id or body.workflow_id != s.workflow_id:
         raise HTTPException(403, "Select your active account")
+    if not preview_limits.chat_turns.allow():
+        raise HTTPException(429, "Preview message limit reached. Please try again later.")
     turn = await begin_turn(s)
     await push_context_delta(s.session_id, {"kind": "text_start"})
 

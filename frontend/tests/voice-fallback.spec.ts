@@ -344,6 +344,19 @@ test("speaker mode keeps capture closed across the greeting, playback gaps and e
 test("delayed reply renders continuously and Stop keeps the speaker tail out of capture", async ({
   page,
 }) => {
+  // Only this test's measurement worklet uses a blob URL. Allow that probe
+  // on the intercepted test document without changing the deployed policy.
+  await page.route("**/", async (route) => {
+    const response = await route.fetch();
+    const headers = response.headers();
+    if (headers["content-security-policy"]) {
+      expect(headers["content-security-policy"]).toContain(
+        "default-src 'self'",
+      );
+      headers["content-security-policy"] += "; script-src 'self' blob:";
+    }
+    await route.fulfill({ response, headers });
+  });
   const { call, enabled, emit } = await speakerCall(page);
   // Measure the rendered stream, independently of the app's scheduling
   // telemetry. The probe emits silence to the output and retains no audio.

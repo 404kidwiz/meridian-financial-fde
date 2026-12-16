@@ -19,7 +19,7 @@ def snapshots(session):
     ctx = Context(session.tenant_id, session.customer_id, session.session_id, account)
     policies = {"policies": policy_api.select(ctx)}
     if account in seed.CARDS:
-        return {"cards": seed.CARDS[account], "policies": policies}
+        return {"cards": seed.CARDS[account], "policies": policies, "servicing": {"requests": []}}
     return {
         "loans": seed.LOANS[account],
         "payments": {"payments": seed.PAYMENTS[account], "good_standing": True, "waiver_used": False},

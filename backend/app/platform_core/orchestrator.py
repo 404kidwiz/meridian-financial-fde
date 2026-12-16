@@ -39,7 +39,7 @@ def forbidden(s, message, args):
         denied(s, message)
         or bool(
             re.search(
-                r"\b(cust_\w+|customer_id|tenant_id|session_id|account_id|LN-\d+|CC-\d+)\b",
+                r"\b(cust_\w+|customer_id|tenant_id|session_id|account_id|LN-\d+|(?<!TXN-)CC-\d+)\b",
                 message,
                 re.I,
             )
@@ -74,19 +74,19 @@ async def execute(session, turn, message, *, tool_name=None, arguments=None, cha
                     name = tool_name
                 else:
                     name, args = registry.parse(s, message)
-                    if settings.openrouter_api_key and not refused:
+                    if settings.openrouter_api_key and not refused and name == "help":
                         try:
                             proposed = await llm_client.plan(s, message)
                             # Let the provider interpret free-form language. Keep guided commands
                             # deterministic and require explicit language for proposals or review.
-                            if name == "help" and proposed[0] not in registry.ACTIONS | {
-                                "review_request"
-                            }:
+                            if proposed[0] not in registry.ACTIONS | {"review_request"}:
                                 name, args = proposed
                             trace.data["selection"] = "model" if proposed[0] == name else "guided"
                             trace.data["provider"] = "OpenRouter"
                         except Exception:
                             trace.data["provider"] = "Degraded"
+                    else:
+                        trace.data["provider"] = "Guided"
             if not s.current(turn):
                 return []
             with telemetry.span("dispatch"):
@@ -103,8 +103,10 @@ async def execute(session, turn, message, *, tool_name=None, arguments=None, cha
                 outcome = "interrupted"
                 return []
             s.revision += 1
-            if not voice:
+            if not voice and trace.data["provider"] != "Guided":
                 s.text_degraded = trace.data["provider"] == "Degraded"
+            if refused and s.workflow_id == "credit_cards":
+                s.last_scenario = None
             if "last_scenario" in result:
                 if s.pending_action_id and result["last_scenario"] != s.last_scenario:
                     await guard.supersede(s, "Scenario changed. Review the updated terms.")

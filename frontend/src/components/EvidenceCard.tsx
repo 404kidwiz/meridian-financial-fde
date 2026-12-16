@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import {
   Calculator,
   ChartNoAxesCombined,
@@ -12,6 +12,7 @@ import {
   Pencil,
   Clock,
   ArrowRight,
+  X,
 } from "lucide-react";
 import type { Evidence, Column } from "../state/types";
 import { date, label, mask, money, strategy } from "../lib/format";
@@ -115,8 +116,10 @@ function Missing({ card: c, send, readOnly }: Props) {
         )}
         {c.payments?.map((p) => (
           <p key={p.payment_id}>
-            {date(p.date)} · {money(p.amount_cents)} · Recovered{" "}
-            {date(p.recovered_on)}
+            {date(p.date)} · {money(p.amount_cents)} ·{" "}
+            {p.recovered_on
+              ? "Recovered " + date(p.recovered_on)
+              : "Unresolved"}
           </p>
         ))}
         <table>
@@ -375,6 +378,11 @@ export function requestText(amount: number, choice: string) {
 }
 export function ScenarioComparison({ card: c, send, readOnly }: Props) {
   const [edit, set] = useState(false);
+  const editButton = useRef<HTMLButtonElement>(null);
+  const cancelEdit = () => {
+    set(false);
+    requestAnimationFrame(() => editButton.current?.focus());
+  };
   const amount = money(c.amount_cents);
   const choices = ["reduce_term", "reduce_payment"] as const;
   return (
@@ -383,7 +391,7 @@ export function ScenarioComparison({ card: c, send, readOnly }: Props) {
         <h3 className="title">
           <Calculator />
           Prepay
-          {edit ? (
+          {edit && !readOnly ? (
             <form
               className="flex"
               onSubmit={(e) => {
@@ -405,17 +413,29 @@ export function ScenarioComparison({ card: c, send, readOnly }: Props) {
                 aria-label="Prepayment amount in USD"
                 autoFocus
                 onKeyDown={(e) => {
-                  if (e.key === "Escape") set(false);
+                  if (e.key === "Escape") cancelEdit();
                 }}
               />
               <button aria-label="Compare amount" className="link">
                 <ArrowRight />
+              </button>
+              <button
+                type="button"
+                aria-label="Cancel amount edit"
+                className="link"
+                onClick={cancelEdit}
+              >
+                <X />
               </button>
             </form>
           ) : (
             <button
               type="button"
               disabled={readOnly}
+              ref={editButton}
+              aria-label={
+                readOnly ? amount : "Edit prepayment amount " + amount
+              }
               className="money blue compact"
               onClick={() => set(true)}
             >

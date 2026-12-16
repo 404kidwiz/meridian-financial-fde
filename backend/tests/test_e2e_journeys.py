@@ -313,3 +313,94 @@ async def test_duplicate_card_amount_requires_selection_and_retires_previous(cli
             and action["transaction_id"] == selected["transaction_review"]["transaction_id"]
         )
     assert "pending_action" not in await flow.turn("Dispute the $489 Juniper Books charge")
+
+
+@pytest.mark.parametrize(
+    "message",
+    [
+        "Dispute a different charge",
+        "I need help with another charge",
+        "I meant another purchase",
+        "A different merchant",
+        "Dispute the bookstore charge",
+        "Dispute the $489 bookstore charge",
+        "Dispute the $489 Apex Hardware charge",
+        "Dispute the $489 Apex Cloud Digital Plus charge",
+        "Dispute a different $489 charge",
+        "Dispute TXN-CC-7721 and TXN-CC-7719",
+    ],
+)
+async def test_changed_or_unknown_merchant_clears_dispute(client, message):
+    flow = await Journey(client).login(workflow="credit_cards")
+    old = (await flow.turn("Dispute the $489 charge"))["pending_action"]
+    reply = await flow.turn(message)
+    assert "pending_action" not in reply and "transaction_review" not in reply
+    assert "Activity & requests" in reply["delta"]["text"]
+    assert (await flow.approve(old)).is_error
+    assert "pending_action" not in await flow.turn("Dispute this charge")
+    fresh = await flow.turn("Please dispute the Juniper Books charge for $27.50")
+    assert fresh["pending_action"]["merchant"] == "Juniper Books"
+
+
+async def test_card_brand_references_and_duplicate_disputes(client):
+    flow = await Journey(client).login(workflow="credit_cards")
+    review = await flow.turn("Review the $129 charge on my Apex Rewards Visa")
+    assert review["transaction_review"]["merchant"] == "Orchard Supply"
+    assert "pending_action" not in await flow.turn("Dispute my Apex Rewards Visa charge")
+    assert "pending_action" not in await flow.turn("Dispute TXN-CC-9999")
+    assert "pending_action" not in await flow.turn("Dispute TXN-CC-7721 for $129")
+    assert "pending_action" not in await flow.turn("Dispute TXN-CC-7719 Northline Cafe")
+    assert "selected account" in (await flow.turn("Review CC-4519"))["delta"]["text"]
+    assert "transaction_review" not in await flow.turn("Review the $27.50 charge")
+    assert (await flow.turn("Northline Cafe"))["transaction_review"]["transaction_id"] == "TXN-CC-7718"
+    action = (await flow.turn("Dispute TXN-CC-7718"))["pending_action"]
+    receipt = (await flow.approve(action)).raise_for_status().json()
+    repeat = await flow.turn("Dispute the $27.50 Northline Cafe charge")
+    assert receipt["ticket_id"] in repeat["delta"]["text"]
+    assert not repeat["transaction_review"]["eligible"] and "pending_action" not in repeat
+    assert (await flow.turn("Dispute TXN-CC-7719"))["pending_action"]["merchant"] == "Juniper Books"
+
+
+@pytest.mark.parametrize(
+    "amount",
+    [
+        "2000 JPY",
+        "CHF 2000",
+        "CNY2000",
+        "2000 KRW",
+        "₩2000",
+        "2000 yuan",
+        "AED2000",
+        "BRL 2000",
+        "2000 TRY",
+    ],
+)
+async def test_foreign_request_retires_usd_draft(client, amount):
+    flow = await Journey(client).login()
+    draft = (await flow.turn("Request a $2000 prepayment to reduce term"))["pending_action"]
+    result = await flow.turn(f"Request a {amount} prepayment to reduce term")
+    assert "USD" in result["delta"]["text"]
+    assert "pending_action" not in result and "scenario_comparison" not in result
+    assert (await flow.approve(draft)).is_error
+
+
+@pytest.mark.parametrize(
+    "phrase",
+    [
+        "Dispute the $489 charge on my card",
+        "Dispute the four hundred and eighty-nine dollar charge",
+        "I'd like to dispute the $489 charge",
+    ],
+)
+async def test_natural_dispute_and_selection_change(client, phrase):
+    flow = await Journey(client).login(workflow="credit_cards")
+    for read in (
+        "Review the posted $489 charge",
+        "Should I dispute the $489 charge?",
+        "How do I dispute the $489 charge?",
+    ):
+        assert (await flow.turn(read))["transaction_review"]["merchant"] == "Apex Cloud Digital"
+    action = (await flow.turn(phrase))["pending_action"]
+    assert action["transaction_id"] == "TXN-CC-7721"
+    await flow.turn("Something else")
+    assert (await flow.approve(action)).is_error

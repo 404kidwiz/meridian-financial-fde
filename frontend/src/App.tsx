@@ -304,8 +304,10 @@ function App() {
         setSelected(receipt);
         setNotice("Request status refreshed.");
       }
-    } catch {
-      if (active.current === sessionId)
+    } catch (e) {
+      if (active.current !== sessionId) return;
+      if (e instanceof ApiError && e.status === 401) expireSession();
+      else
         setNotice(
           "Unable to refresh request status. Select the request to try again.",
         );
@@ -344,7 +346,12 @@ function App() {
     ) : null;
   const latestEvidence = turns.findLast((t) => t.cards.length && !t.stopped);
   const all = turns.flatMap((t) => t.cards);
-  const current = [...(latestEvidence?.cards ?? [])].sort(
+  // A cardless clarification or refusal retires earlier controls. A pending
+  // dispute may still show the matching transaction while awaiting approval.
+  const showPrior = !latest?.final || latest.stopped || pending(action);
+  const current = [
+    ...((showPrior ? latestEvidence : latest)?.cards ?? []),
+  ].sort(
     (a, b) =>
       Number(!!a.missing_fields?.length) - Number(!!b.missing_fields?.length),
   );
@@ -355,14 +362,16 @@ function App() {
       c !== scenario &&
       c.amount_cents !== scenario?.amount_cents,
   );
-  const payment = all.findLast((c) => c.kind === "payment_change");
+  // Fixed-rate loans return an installment summary alongside the projection.
+  const payment =
+    current.find((c) => c !== scenario) ??
+    all.findLast((c) => c.kind === "payment_change");
   const proposal =
     action &&
     action.state !== "requested" &&
     (pending(action) ||
       action.state === "checking_status" ||
-      (state.actionTurn === turns.length &&
-        !(action.state === "superseded" && latest?.cards.length)));
+      (state.actionTurn === turns.length && action.state !== "superseded"));
   const currentReceipt =
     action?.state === "requested" &&
     (state.actionTurn === turns.length || (latest?.voice && !latest?.customer))
@@ -374,8 +383,12 @@ function App() {
     (!currentReceipt || selected.action_id !== currentReceipt.action_id);
   const idle = !current.length && !proposal && !receipt;
   const transaction =
-    action?.operation === "request_dispute"
-      ? current.find((c) => c.kind === "transaction_review")
+    proposal && action?.operation === "request_dispute"
+      ? current.find(
+          (c) =>
+            c.kind === "transaction_review" &&
+            c.transaction_id === action.transaction_id,
+        )
       : undefined;
   const split =
     !receipt &&
@@ -399,7 +412,10 @@ function App() {
       account={s.active_account_id}
       card={card}
       send={(m) => void ask(m || latestEvidence?.customer || "")}
-      readOnly={readOnly}
+      readOnly={
+        readOnly ||
+        (card.kind === "transaction_review" && latestEvidence !== latest)
+      }
     />
   );
   const variant = receipt
@@ -525,8 +541,9 @@ function App() {
             {action?.state === "superseded" &&
               !proposal &&
               state.actionTurn === turns.length && (
-                <p className="inline-note amber">
-                  The previous request was replaced. Review the updated terms.
+                <p className="inline-note amber" role="status">
+                  {action.reason ||
+                    "The previous request is no longer active. Nothing was submitted."}
                 </p>
               )}
             {(notice || state.notice) && (
@@ -575,6 +592,7 @@ function App() {
                     action={action}
                     session={s}
                     save={save}
+                    expireSession={expireSession}
                     review={review === action.action_id}
                     open={(v) =>
                       dispatch({

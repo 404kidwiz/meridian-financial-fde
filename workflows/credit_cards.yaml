@@ -5,7 +5,7 @@ journeys:
     handler: review_charge
     aliases: [Review the charge, Find a transaction]
     description: Locate a posted transaction for review without filing a dispute.
-    dependencies: [cards, policies]
+    dependencies: [cards, policies, servicing]
     policies: [POL-DIS-01]
     action: request_dispute
     confirmation: required

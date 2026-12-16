@@ -87,7 +87,7 @@ export function TopBar({
       </div>
       <span className="sep" />
       <label className="person compact flex">
-        <span className="avatar">
+        <span className="avatar" aria-hidden="true">
           {s.customer.name
             .split(" ")
             .map((part) => part[0])

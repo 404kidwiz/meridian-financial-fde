@@ -41,7 +41,7 @@ async def plan(s, message):
         "Never supply identity. Preserve raw amount and currency. An estimate is never a request. "
         "Use a request tool only on an explicit request for a particular operation and strategy. "
         "Combine the payment explanation and comparison for a compound question. "
-        "Resolve follow-ups against this trusted simulation: " + json.dumps(s.last_scenario)
+        "Resolve follow-ups against this trusted simulation: " + json.dumps(s.provider_scenario())
     )
     if not preview_limits.text.allow():
         # The orchestrator keeps its deterministic selection and marks Degraded.

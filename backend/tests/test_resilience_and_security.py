@@ -186,14 +186,15 @@ async def test_streamed_model_selection_and_degradation(client, monkeypatch, res
         h,
         "Which installment cleared most recently?"
         if expected == "Live"
-        else "Show failed payments. 654321 somebody@example.org",
+        else "Which installments did not clear? somebody@example.org",
     )
     assert events[-1]["text_mode"] == expected
     assert not any(e["type"] == "pending_action" for e in events)
     if expected == "Live":
         assert "789.19" in str(events)
     else:
-        assert "PAY-9118" in str(events)
+        assert "654321" not in str(events) and "somebody@example.org" not in str(events)
+        assert "I can" in str(events)
     monkeypatch.setattr(llm_client, "client", None)
 
 
@@ -288,3 +289,9 @@ async def test_openrouter_empty_tool_args_defaults_to_empty_object(client, monke
     events = await ask(client, s, h, "Which installment cleared most recently?")
     assert events[-1]["text_mode"] == "Live" and "789.19" in str(events)
     monkeypatch.setattr(llm_client, "client", None)
+
+
+def test_grouped_sensitive_values_stay_out_of_planner_history():
+    for value in ["4111 1111 1111 1111", "4111-1111-1111-1111", "1 2 3 4 5 6", "code 123 456"]:
+        assert telemetry.redact(value) == "[private]"
+    assert telemetry.redact("Pay $2,000.00") == "Pay $2,000.00"

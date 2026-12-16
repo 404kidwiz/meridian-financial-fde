@@ -205,6 +205,22 @@ async def create_request(ctx: Context, payload: dict) -> dict:
         if not rule or rule["version"] != payload["policy_version"]:
             raise HTTPException(409, "Policy changed")
 
+        # Serialize the duplicate check with the insert. A retry of the same
+        # approved action has already returned its original receipt above.
+        if operation == "request_dispute":
+            duplicates = await conn.execute_fetchall(
+                """SELECT 1 FROM requests WHERE tenant_id=? AND customer_id=? AND account_id=?
+                   AND operation_type=? AND json_extract(receipt, '$.transaction_id')=? LIMIT 1""",
+                (
+                    ctx.tenant_id,
+                    ctx.customer_id,
+                    ctx.account_id,
+                    operation,
+                    payload["arguments"]["transaction_id"],
+                ),
+            )
+            if duplicates:
+                raise HTTPException(409, "Dispute already requested")
         ticket = "SR-" + secrets.token_hex(6).upper()
         timestamp = datetime.now(UTC).isoformat()
         result = dict(

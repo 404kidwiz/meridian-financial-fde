@@ -1713,7 +1713,13 @@ svg.lucide {
 .tip {
   position: relative;
 }
+.receipt button[aria-label="Copy ticket ID"],
+.scenario form button {
+  min-height: 28px;
+  min-width: 28px;
+}
 .person select {
+  font-size: 16px;
   position: absolute;
   inset: 0;
   opacity: 0;
@@ -1742,6 +1748,17 @@ svg.lucide {
   white-space: normal;
   width: 240px;
   font-size: 13px;
+}
+.statuschips .tip:last-child [role="tooltip"] {
+  left: auto;
+  right: 0;
+  transform: none;
+}
+.tip [role="tooltip"]::before {
+  content: "";
+  position: absolute;
+  inset: -8px 0 auto;
+  height: 8px;
 }
 .tip:hover [role="tooltip"],
 .tip:focus [role="tooltip"] {
@@ -1876,6 +1893,7 @@ svg.lucide {
   letter-spacing: -0.8px;
 }
 .balance .amount {
+  display: block;
   margin-top: 4px;
 }
 .evidence > * {

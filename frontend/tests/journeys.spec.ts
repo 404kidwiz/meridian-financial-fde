@@ -671,9 +671,18 @@ test("the loan selector covers an empty history, missed payment, waiver and fina
   await expect(page.getByText("3.00% fee")).toBeVisible();
   await page.getByText("Check failed payments").click();
   await expect(page.getByRole("log")).toContainText("already been used");
+  const input = page.getByLabel("Message Meridian");
+  await input.fill(
+    "Why did my payment increase and what if I pay $2,000 extra?",
+  );
+  await input.press("Enter");
+  await expect(page.locator(".evidence .scenario")).toBeVisible();
+  await expect(page.locator(".evidence")).toContainText("Current installment");
+  await expect(page.locator(".evidence .facts.vertical")).toContainText(
+    "$542.73",
+  );
   await choose("Theo Park");
   await expect(page.locator(".account .amount")).toHaveText("$200.00");
-  const input = page.getByLabel("Message Meridian");
   await input.fill("Request a $250 prepayment to reduce term");
   await input.press("Enter");
   await expect(page.getByRole("log")).toContainText(
@@ -715,4 +724,98 @@ test("card activity selects a merchant and prevents disputes on pending, reverse
   await dispute.click();
   await expect(page.locator(".proposal")).toContainText("Northline Cafe");
   await expect(page.locator(".proposal")).toContainText("$27.50");
+});
+
+test("changing charges retires the prior dispute control and evidence", async ({
+  page,
+}) => {
+  await page.getByRole("button", { name: "Cards", exact: true }).click();
+  await page.getByText("Dispute a charge").click();
+  const dispute = page.getByRole("button", { name: "Dispute this charge" });
+  await expect(dispute).toBeVisible();
+  const input = page.getByLabel("Message Meridian");
+  await dispute.click();
+  await expect(page.locator(".proposal")).toContainText("Apex Cloud Digital");
+  await input.fill("Dispute a different charge");
+  await input.press("Enter");
+  await expect(page.getByRole("log")).toContainText("Which charge do you mean");
+  await expect(dispute).toHaveCount(0);
+  await expect(page.locator(".proposal")).toHaveCount(0);
+  await expect(
+    page.getByText(/previous request is no longer active/),
+  ).toBeVisible();
+  // The charge stays in the ledger, but must leave the active review.
+  await expect(page.locator(".account")).toContainText("Apex Cloud Digital");
+  await expect(
+    page.locator(".evidence .title").filter({ hasText: "Apex Cloud Digital" }),
+  ).toHaveCount(0);
+  await input.fill("Review the $489 charge");
+  await input.press("Enter");
+  await expect(dispute).toBeVisible();
+  await input.fill("Dispute the Juniper Books charge for $27.50");
+  await input.press("Enter");
+  await expect(page.locator(".proposal")).toContainText("Juniper Books");
+  await expect(
+    page.getByRole("heading", { name: "Apex Cloud Digital" }),
+  ).toHaveCount(0);
+});
+
+test("resuming a verified review after viewing a receipt restores the same challenge", async ({
+  page,
+}) => {
+  const button = (name: string) =>
+    page.getByRole("button", { name, exact: true });
+  const ask = async (text: string) => {
+    await page.getByLabel("Message Meridian").fill(text);
+    await page.getByLabel("Message Meridian").press("Enter");
+  };
+  await ask("Escalate to an agent");
+  await button("Review and confirm").click();
+  await button("Confirm request").click();
+  await expect(page.locator(".account .posted")).toHaveCount(1);
+  await ask("Request a $2000 prepayment to reduce term");
+  await button("Review and confirm").click();
+  await button("Confirm request").click();
+  const code = await page.locator(".inbox code").innerText();
+  await page.keyboard.press("Escape");
+  await page.locator(".account .posted").click();
+  await expect(button("Return to pending request")).toBeVisible();
+  await ask("Yes");
+  await expect(page.locator(".inbox code")).toHaveText(code);
+  await expect(page.getByLabel("Digit 1")).toHaveValue("");
+  await page.keyboard.press("Escape");
+  await expect(page.locator(".account .posted")).toHaveCount(1);
+});
+
+test("currency clarification hides old request controls and mobile editing can be canceled", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 320, height: 760 });
+  await page.getByText("Explain my payment").click();
+  const edit = page.getByRole("button", { name: /Edit prepayment amount/ });
+  await edit.click();
+  await page.getByRole("button", { name: "Cancel amount edit" }).click();
+  await expect(edit).toBeFocused();
+  const input = page.getByLabel("Message Meridian");
+  await input.fill("Request a 2000 JPY prepayment to reduce term");
+  await input.press("Enter");
+  await expect(page.getByRole("log")).toContainText("USD");
+  await expect(page.locator(".evidence .scenario, .proposal")).toHaveCount(0);
+  await expect(
+    page.getByRole("button", { name: /Request .*Reduce term/ }),
+  ).toHaveCount(0);
+});
+
+test("an expired approval closes the review without retrying", async ({
+  page,
+}) => {
+  await page.getByText("Dispute a charge").click();
+  await page.getByText("Dispute this charge").click();
+  await page.getByText("Review and confirm").click();
+  await page.route("**/api/actions/*/confirm", (route) =>
+    route.fulfill({ status: 401, json: { detail: "Session expired" } }),
+  );
+  await page.getByRole("button", { name: "Confirm request" }).click();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await expect(page.getByText(/The demo session ended/)).toBeVisible();
 });

@@ -179,6 +179,7 @@ type Props = {
   save: (a: Action) => void;
   send: (m: string) => void;
   busy: (v: boolean) => void;
+  expireSession: () => void;
 };
 const blank = () => Array<string>(6).fill("");
 export function ActionProposalCard({
@@ -189,6 +190,7 @@ export function ActionProposalCard({
   save,
   send,
   busy,
+  expireSession,
 }: Props) {
   const [challenge, setChallenge] = useState<{ id: string; code: string }>();
   const [digits, setDigits] = useState(blank);
@@ -278,6 +280,7 @@ export function ActionProposalCard({
         try {
           response = await api<Response>(path, session.token);
         } catch (error) {
+          if (error instanceof ApiError && error.status === 401) throw error;
           if (error instanceof ApiError && error.data.state)
             response = error.data as Response;
         }
@@ -310,6 +313,8 @@ export function ActionProposalCard({
         close();
       }
     } catch (e) {
+      if (!live.current) return;
+      if (e instanceof ApiError && e.status === 401) return expireSession();
       setMessage(
         e instanceof ApiError
           ? e.message
@@ -323,19 +328,24 @@ export function ActionProposalCard({
       }
     }
   };
+  // Reopening by typed or spoken confirmation can remount this card after
+  // viewing a receipt. Recover the same challenge once per open, without an OTP.
+  useEffect(() => {
+    if (review && otp && !challenge && !working) void decide(true);
+  }, [review, otp, challenge]);
   const restart = () =>
     send(
       a.strategy
         ? requestText(a.amount_cents!, a.strategy)
         : a.transaction_id
-          ? "Dispute this charge"
+          ? "Dispute " + a.transaction_id
           : "Escalate to an agent",
     );
   const inactive = {
     expired: "This review expired",
     failed: "We couldn’t submit this request",
     declined: "You declined this request",
-    superseded: "Review the updated request",
+    superseded: "The previous request is no longer active",
     checking_status: "Checking request status…",
   };
   if (a.state in inactive)
@@ -397,14 +407,7 @@ export function ActionProposalCard({
             ? "After confirming, enter the code from your demo inbox."
             : "Confirmation only"}
         </small>
-        <button
-          className="btn"
-          disabled={working}
-          onClick={() => {
-            open(true);
-            if (otp && !challenge) void decide(true);
-          }}
-        >
+        <button className="btn" disabled={working} onClick={() => open(true)}>
           {otp ? "Continue verification" : "Review and confirm"}
         </button>
       </div>
@@ -448,6 +451,15 @@ export function ActionProposalCard({
                   digits={digits}
                   setDigits={setDigits}
                 />
+              ) : message ? (
+                <button
+                  type="button"
+                  className="link"
+                  disabled={working}
+                  onClick={() => void decide(true)}
+                >
+                  Retry verification
+                </button>
               ) : (
                 <p>Retrieving your verification challenge…</p>
               )

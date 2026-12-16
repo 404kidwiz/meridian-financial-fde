@@ -78,8 +78,16 @@ app.add_middleware(
 @app.middleware("http")
 async def protect(request: Request, call_next):
     if request.method == "POST" and request.headers.get("origin") not in [None, *settings.origins]:
-        return JSONResponse({"detail": "Origin denied"}, 403)
-    resp = await call_next(request)
+        resp = JSONResponse({"detail": "Origin denied"}, 403)
+    else:
+        resp = await call_next(request)
+    resp.headers["Content-Security-Policy"] = (
+        "default-src 'self'; base-uri 'none'; object-src 'none'; frame-ancestors 'none'; "
+        "form-action 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self' data:"
+    )
+    resp.headers["X-Frame-Options"] = "DENY"
+    if request.url.scheme == "https" or settings.preview_limits:
+        resp.headers["Strict-Transport-Security"] = "max-age=31536000"
     resp.headers["Cache-Control"] = "no-store"
     resp.headers["X-Content-Type-Options"] = "nosniff"
     resp.headers["Referrer-Policy"] = "no-referrer"

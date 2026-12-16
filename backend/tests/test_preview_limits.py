@@ -50,10 +50,13 @@ async def test_exhausted_text_budget_uses_verified_guided_path(client, monkeypat
         s = sessions[issued.json()["session_id"]]
         turn = await orchestrator.begin_turn(s)
         events = await orchestrator.execute(s, turn, "What was my last payment?")
-        assert events[-1]["text_mode"] == "Degraded"
+        assert events[-1]["text_mode"] == "Live"
         assert any(e["type"] == "calculation" for e in events)
         assert "789.19" in str(events)
         assert not s.pending_action_id
+        turn = await orchestrator.begin_turn(s)
+        free_form = await orchestrator.execute(s, turn, "Which installment cleared most recently?")
+        assert free_form[-1]["text_mode"] == "Degraded"
     create.assert_not_awaited()
 
 
@@ -147,3 +150,58 @@ def test_reconnect_cannot_bypass_voice_budget(voice_client, monkeypatch):
         assert event["scope"] == "connection" and "hourly" in event["message"]
         assert ws.receive()["code"] == 1000
     assert len(attempts) == 1
+
+
+async def test_guided_commands_preserve_provider_quota(client, monkeypatch):
+    monkeypatch.setattr(settings, "openrouter_api_key", "offline")
+    plan = AsyncMock(return_value=("last_payment", {}))
+    monkeypatch.setattr(llm_client, "plan", plan)
+    issued = await client.post("/api/auth/session", json={})
+    s = sessions[issued.json()["session_id"]]
+    for message in ("Show failed payments", "What if $5,000 instead?", "What was my last payment?"):
+        result = await orchestrator.execute(s, await orchestrator.begin_turn(s), message)
+        assert any(e["type"] == "calculation" for e in result)
+    plan.assert_not_awaited()
+    await orchestrator.execute(
+        s, await orchestrator.begin_turn(s), "Which installment cleared most recently?"
+    )
+    plan.assert_awaited_once()
+
+
+async def test_public_visit_budget_and_browser_headers(client, monkeypatch):
+    monkeypatch.setattr(limits, "visits", limits.HourlyLimit(1))
+    issued = await client.post("/api/auth/session", json={})
+    assert "frame-ancestors 'none'" in issued.headers["content-security-policy"]
+    assert issued.headers["x-frame-options"] == "DENY"
+    assert issued.headers["strict-transport-security"] == "max-age=31536000"
+    assert (await client.post("/api/auth/session", json={})).status_code == 429
+    switched = await client.post(
+        "/api/auth/session",
+        json={"workflow_id": "credit_cards"},
+        headers={"Authorization": "Bearer " + issued.json()["token"]},
+    )
+    assert switched.status_code == 200
+
+
+async def test_expired_isolated_history_pruned_and_chat_limited(client, monkeypatch):
+    from app.mock_enterprise import db
+
+    monkeypatch.setattr(limits, "chat_turns", limits.HourlyLimit(0))
+    issued = (await client.post("/api/auth/session", json={})).json()
+    s = sessions[issued["session_id"]]
+    response = await client.post(
+        "/api/chat/turn",
+        json={
+            "session_id": s.session_id,
+            "workflow_id": s.workflow_id,
+            "client_turn_id": "test",
+            "message": "What is my next payment?",
+        },
+        headers={"Authorization": "Bearer " + issued["token"]},
+    )
+    assert response.status_code == 429 and s.generation == 0
+    await db.audit(s.tenant_id, s.customer_id, "test", "preview")
+    assert await db.audits(s.tenant_id, s.customer_id)
+    s.expires_at = 0
+    assert (await client.post("/api/auth/session", json={})).status_code == 200
+    assert not await db.audits(s.tenant_id, s.customer_id)

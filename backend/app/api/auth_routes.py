@@ -4,8 +4,8 @@ from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel, ConfigDict
 from app.auth.jwt_guard import authenticate, current_session, issue
 from app.config import settings
-from app.mock_enterprise import seed, set_chaos
-from app.platform_core import action_guard
+from app.mock_enterprise import db, seed, set_chaos
+from app.platform_core import action_guard, preview_limits
 from app.platform_core.state_store import MAX_SESSIONS, SessionState, sessions, uid
 from app.voice.session_controller import push_context_delta
 
@@ -45,6 +45,8 @@ async def login(body: Login, request: Request):
     # Public visits get independent ticket, audit and verification scopes.
     isolated = settings.preview_limits or not settings.allow_operator
     tenant = uid("review") if isolated else seed.TENANT
+    if not auth and not preview_limits.visits.allow():
+        raise HTTPException(429, "Preview visit limit reached. Please try again later.")
     if auth:
         scheme, _, value = auth.partition(" ")
         if scheme.lower() != "bearer":
@@ -55,6 +57,12 @@ async def login(body: Login, request: Request):
     for old in list(sessions.values()):
         if old.expires_at <= time.time() and not old.retired:
             await retire(old, ignore_retired=True)
+            # A profile change retains its visit. Only expired isolated visits
+            # lose their synthetic tickets, never the shared operator tenant.
+            if old.tenant_id.startswith("review_") and not any(
+                active.tenant_id == old.tenant_id for active in sessions.values()
+            ):
+                await db.reset_tenant(old.tenant_id)
     if len(sessions) >= MAX_SESSIONS:
         raise HTTPException(503, "Demo capacity reached")
     s = SessionState(

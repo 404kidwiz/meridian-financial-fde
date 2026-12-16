@@ -62,7 +62,7 @@ def context(session: SessionState, history=False):
     state = {
         "workflow": session.workflow_id,
         "account_suffix": session.active_account_id[-4:],
-        "scenario": session.last_scenario,
+        "scenario": session.provider_scenario(),
         "awaiting_usd": session.currency == "awaiting_usd",
         "requested_strategy": session.currency_strategy,
         "revision": session.revision,

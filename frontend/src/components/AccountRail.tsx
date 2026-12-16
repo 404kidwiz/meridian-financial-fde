@@ -59,9 +59,9 @@ export function AccountRail({
               <small>
                 {isCard ? "Statement balance" : "Outstanding principal"}
               </small>
-              <h2 className="amount">
+              <strong className="amount">
                 {money(isCard ? a.statement_cents : a.principal_cents)}
-              </h2>
+              </strong>
             </div>
             <dl className="facts">
               <div className="row">

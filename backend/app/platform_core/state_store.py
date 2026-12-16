@@ -68,6 +68,11 @@ class SessionState:
     lock: asyncio.Lock = field(default_factory=asyncio.Lock)
     text_degraded: bool = False
 
+    def provider_scenario(self):
+        if self.last_scenario is None:
+            return None
+        return {key: value for key, value in self.last_scenario.items() if key != "transaction_id"}
+
     def current(self, turn: TurnContext) -> bool:
         return self.generation == turn.generation and not self.retired and self.expires_at > time.time()
 

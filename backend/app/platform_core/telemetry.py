@@ -27,6 +27,8 @@ def pseudonym(s):
 
 
 def redact(text: str) -> str:
+    text = re.sub(r"(?<!\d)(?:\d[ -]?){12,18}\d(?!\d)|(?<!\d)(?:\d[ -]){5}\d(?!\d)", "[private]", text)
+    text = re.sub(r"(?i)\b(?:otp|passcode|code)\s*[:=]?\s*(?:\d[ -]?){5}\d\b", "[private]", text)
     text = _PROFILE_NAMES.sub("[private]", text)
     text = re.sub(
         r"(?:\+?1[ .-]?)?\(?\d{3}\)?[ .-]\d{3}[ .-]\d{4}|\d{3}-\d{2}-\d{4}",

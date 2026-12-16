@@ -215,6 +215,9 @@ export function EngineeringDrawer({
             key={name}
             type="button"
             role="tab"
+            id={"engineering-tab-" + i}
+            aria-controls={log && summary ? "engineering-panel" : undefined}
+            tabIndex={tab === name ? 0 : -1}
             aria-selected={tab === name}
             className={tab === name ? "active" : ""}
             onClick={() => {
@@ -251,7 +254,12 @@ export function EngineeringDrawer({
       {!log || !summary ? (
         !error && <Skeleton />
       ) : (
-        <div role="tabpanel" aria-label={tab}>
+        <div
+          role="tabpanel"
+          id="engineering-panel"
+          aria-labelledby={"engineering-tab-" + tabs.indexOf(tab)}
+          tabIndex={0}
+        >
           {tab === "Trace" && (
             <Waterfall traces={log.traces} key={log.traces[0]?.trace_id} />
           )}

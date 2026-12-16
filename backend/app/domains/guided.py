@@ -3,10 +3,27 @@
 import re
 from decimal import Decimal
 
-from app.mock_enterprise.seed import PROFILES
+from app.mock_enterprise.seed import CARDS, PROFILES
 from .evidence import SMALL, TENS, words
 
+# Keep currency checks shared by guided text, provider tools and voice. Codes
+# that are common English words require uppercase next to an amount.
+TRANSACTION_ID = re.compile(r"\bTXN-CC-\d+\b", re.I)
+MERCHANTS = {t["merchant"].casefold() for c in CARDS.values() for t in c["transactions"]}
+CURRENCY_CODES = (
+    "aed afn amd ang aoa ars awg azn bam bbd bdt bgn bhd bif bmd bnd bob bov brl bsd btn bwp byn bzd "
+    "cdf che chf chw clf clp cny cop cou crc cup cve czk djf dkk dop dzd egp ern etb fjd fkp gel ghs gip "
+    "gmd gnf gtq gyd hnl htg huf idr ils iqd irr isk jmd jod jpy kes kgs khr kmf kpw krw kwd kyd kzt lak "
+    "lbp lkr lrd lsl lyd mdl mga mkd mmk mnt mop mru mur mvr mwk mxv myr mzn nad ngn nio nok npr omr pab "
+    "pen pgk pkr pln pyg qar ron rsd rub rwf sar sbd scr sdg sek shp sle sll sos srd ssp stn svc syp szl "
+    "thb tjs tmt tnd ttd twd tzs uah ugx uyi uyu uyw uzs ves vnd vuv wst xaf xcd xcg xof xpf yer zar zmw zwg"
+)
 FOREIGN = re.compile(
+    r"₩|₽|₺|₦|₫|฿|₪|₱|₴|₡|₲|₸|₿|৳|﷼|(?:\b|(?<=\d))(?:"
+    + "|".join(CURRENCY_CODES.split())
+    + r"|yuan|rmb|renminbi|won(?!['’]t)|reais|reals|francs?|dirhams?|riyals?|dinars?|rubles?|rand|baht|lira|"
+    r"taka|rupiah|naira|shillings?|shekels?|dong|ringgit|kroner?|kronor|bitcoin|btc|eth)(?:\b|(?=\d))"
+    r"|(?-i:(?:\b(?:ALL|TRY|MAD|TOP)\s*\d|\d\s*(?:ALL|TRY|MAD|TOP)\b))|"
     # Codes can touch digits on either side, as in INR2000 and 5000CAD.
     r"₹|€|£|¥|(?:\b|(?<=\d))(?:rupees?|inr|lakhs?|crores?|rs|eur|gbp|cad|aud|nzd|hkd|sgd|mxn|php|"
     r"euros?|pounds?|yen|pesos?|indian|canadian|australian|new zealand|hong kong|singapore)(?:\b|(?=\d))"
@@ -30,6 +47,8 @@ STRATEGY_TOOLS = AMOUNT_TOOLS - {"review_charge", "request_dispute"}
 
 def amount(text: str) -> int | None:
     """Return None for omitted amounts and -1 for invalid or ambiguous amounts."""
+    text = TRANSACTION_ID.sub(" ", text)
+    text = re.sub(r"\bone[- ]time\b", "", text, flags=re.I)
     text = re.sub(r"\b(?:current|last|previous|this|that) one\b", "", text.lower().strip())
     if re.search(
         r"[-−]\s*\$?\s*\d|\b(?:minus|negative|million|billion|grand|k|half|quarter)\b|\(\s*\$?\d",
@@ -106,10 +125,13 @@ def asks_about_increase(text: str) -> bool:
 
 
 def denied(session, text: str) -> bool:
+    if session.workflow_id == "credit_cards":
+        text = TRANSACTION_ID.sub("", text)
     other = (
         r"\b(?:"
         + "|".join(
             re.escape(part)
+            + (r"(?=['’]s\b|\s+(?:account|loan|card|payment))" if part in {"Park", "Reed"} else "")
             for profile in PROFILES
             if profile["id"] != session.customer_id
             for part in profile["name"].split()
@@ -143,7 +165,7 @@ def parse(session, message: str) -> tuple[str, dict]:
     text = message.lower().replace("_", " ").replace("’", "'").strip()
     if denied(session, message):
         return "denied", {}
-    if FOREIGN.search(text):
+    if FOREIGN.search(message):
         return "clarify_currency", {}
     negated = refuses_action(text)
     if negated and not re.search(
@@ -180,7 +202,13 @@ def parse(session, message: str) -> tuple[str, dict]:
             and not re.search(r"\b(?:can i|how|what if|review|eligible|should|whether)\b", text)
         ):
             return "request_dispute", args
-        if re.search(r"charge|transaction|apex|posted interest|dispute", text) or value is not None:
+        if (
+            session.last_scenario is not None
+            or TRANSACTION_ID.search(text)
+            or any(merchant in text for merchant in MERCHANTS)
+            or re.search(r"charge|transaction|purchase|merchant|apex|posted interest|dispute", text)
+            or value is not None
+        ):
             return "review_charge", args
         return "help", {}
     if re.search(r"failed|failures?|declined|bounce|return fee|waiv|missed", text):

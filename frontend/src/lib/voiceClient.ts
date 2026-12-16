@@ -131,8 +131,9 @@ export class VoiceClient {
   private transition(state: VoiceState, reason?: string) {
     if (state !== 'interrupted') this.clearInterruptTimer()
     this.state = state
-    const override = this.paused ? 'paused_for_verification' : this.muted ? 'muted' : state
-    this.callbacks.onState(this.ready ? override : state, reason)
+    const playing = state === 'speaking' || state === 'greeting'
+    const override = this.muted && !playing ? 'muted' : state
+    this.callbacks.onState(this.paused ? 'paused_for_verification' : this.ready ? override : state, reason)
   }
 
   private send(type: string, data: Record<string, unknown> = {}) {
@@ -602,7 +603,7 @@ export class VoiceClient {
     if (event.type === 'keyup' && this.held) return this.unhold()
     if (
       (event.target as Element)?.closest?.(
-        'button,input,textarea,select,a,[contenteditable],[role="dialog"],dialog',
+        'button,input,textarea,select,a,summary,[role="log"],[role="tabpanel"],[contenteditable],[role="dialog"],dialog',
       )
     )
       return

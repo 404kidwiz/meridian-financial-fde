@@ -30,6 +30,8 @@ def mock_reads(monkeypatch):
             return {"account_id": account, **seed.CARDS[account]}
         if system == "payments":
             return {"payments": seed.PAYMENTS[account], "good_standing": True, "waiver_used": False}
+        if system == "servicing":
+            return {"requests": []}
         if system == "crm":
             return {"escalation_policy": policy_api.select(ctx)["POL-ESC-01"]}
         raise AssertionError(system)

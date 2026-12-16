@@ -1,6 +1,31 @@
+import re
 from datetime import date
 
 from app.domains.evidence import card, citation, result, rule, terms, unavailable, usd
+from app.domains.guided import NUMBER, TRANSACTION_ID, WORD_AMOUNT
+
+# Only discard words that cannot identify a different transaction. A unique
+# amount alone cannot override a customer-supplied merchant description.
+CHARGE_WORDS = frozenset(
+    "please i can could would you me want like to need help with review find check show look up "
+    "dispute challenge contest file submit request open a an the my on for of at from by "
+    "posted should how do whether what if and this that it one charge purchase transaction usd us dollars dollar eligible is".split()
+)
+
+
+def _identifies_charge(text: str, named: list[dict], amount: int | None, request: bool) -> bool:
+    text = re.sub(r"\bi (?:don['’]t recognize|do not recognize|never authorized)\b", " ", text)
+    text = re.sub(r"\bi['’]d\b", "i would", text)
+    text = re.sub(r"\bon (?:my |the )?(?:credit )?card\b", " ", text)
+    if not request:
+        text = re.sub(r"\bthe posted (?=charge\b|transaction\b)", "that ", text)
+    for item in named:
+        text = text.replace(item["merchant"].casefold(), " ")
+    if amount is not None:
+        text = WORD_AMOUNT.sub(" ", NUMBER.sub(" ", text))
+    if not set(re.findall(r"\w+", text)) <= CHARGE_WORDS:
+        return False
+    return bool(named or amount is not None or re.search(r"\b(this|that|it)\b", text))
 
 
 def review_charge(session, data: dict, amount: int | None, request: bool, message: str) -> dict:
@@ -22,18 +47,30 @@ def review_charge(session, data: dict, amount: int | None, request: bool, messag
     previous = session.last_scenario or {}
     selection = previous.get("transaction_id") if previous.get("intent") == "review_charge" else None
     text = message.casefold()
+    # The card and one merchant share a brand. Never use the product as the merchant.
+    text = re.sub(r"\b(?:(?:on|with) (?:my |the )?)?apex rewards visa\b", " ", text)
+    references = TRANSACTION_ID.findall(text)
+    text = TRANSACTION_ID.sub("this", text)
     named = [
         t
         for t in account["transactions"]
-        if t["merchant"].casefold() in text or ("apex" in text and t["merchant"].startswith("Apex "))
+        if re.search(r"\b" + re.escape(t["merchant"].casefold()) + r"\b", text)
     ]
-    if amount is None and not named and not selection:
+    if len(references) > 1 or not _identifies_charge(text, named, amount, request):
+        return {
+            "text": "Which charge do you mean? Choose it in Activity & requests or give the merchant and USD amount.",
+            "last_scenario": None,
+            "supersede": True,
+        }
+    if amount is None and not named and not references and not selection:
         return {"text": "Which charge would you like to review? Please give the USD amount."}
     # A new amount or merchant must never silently reuse a prior selection.
     matches = named or account["transactions"]
+    if references:
+        matches = [t for t in matches if t["transaction_id"].casefold() == references[0]]
     if amount is not None:
         matches = [t for t in matches if t["amount_cents"] == amount]
-    elif not named:
+    elif not named and not references:
         matches = [t for t in matches if t["transaction_id"] == selection]
     if len(matches) != 1 or len(named) > 1:
         prompt = "I couldn't match a single charge. Please check the transaction amount."
@@ -73,6 +110,25 @@ def review_charge(session, data: dict, amount: int | None, request: bool, messag
             f"This charge is outside the {policy['window_days']}-day dispute window. An agent can help review it.",
         )
         return result(reason, evidence, last_scenario=None, supersede=True)
+    if not data.get("servicing"):
+        return unavailable("existing disputes")
+    existing = next(
+        (
+            r
+            for r in data["servicing"]["requests"]
+            if r.get("operation") == "request_dispute"
+            and r.get("transaction_id") == item["transaction_id"]
+        ),
+        None,
+    )
+    if existing:
+        evidence["eligible"] = False
+        return result(
+            f"You already have a dispute for this charge. Check request {existing['ticket_id']} in Activity & requests.",
+            evidence,
+            last_scenario=None,
+            supersede=True,
+        )
     selection = {
         "intent": "review_charge",
         "transaction_id": item["transaction_id"],
