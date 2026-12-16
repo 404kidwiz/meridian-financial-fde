@@ -90,10 +90,15 @@ test("a first-time reviewer can complete the loan guide without typing a prompt"
   await expect(guide).toHaveCount(0);
   await expect(page.getByLabel("Message Meridian")).toBeFocused();
   const ticket = await page.locator(".account .posted code").innerText();
+  const accountHeading = page
+    .getByRole("complementary", { name: "Account" })
+    .getByRole("heading", { level: 2 });
+  await expect(accountHeading).toContainText("Personal loan");
   await button("Cards").click();
   await expect(
     page.getByText("Recent activity", { exact: true }),
   ).toBeVisible();
+  await expect(accountHeading).toContainText("Apex Rewards Visa");
   await button("Loans").click();
   await expect(page.getByText("Recent ACH activity")).toBeVisible();
   await button("Activity & requests").click();

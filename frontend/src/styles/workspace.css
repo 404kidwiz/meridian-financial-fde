@@ -1013,6 +1013,7 @@ caption,
 .card .title,
 .kind {
   font-size: var(--f16);
+  line-height: inherit;
   display: flex;
   align-items: center;
   gap: 8px;

@@ -50,11 +50,11 @@ export function AccountRail({
       ) : (
         <>
           <section className="account-overview">
-            <div className="kind">
+            <h2 className="kind">
               {isCard ? <CreditCard /> : <Landmark />}
               {isCard ? a.name : "Personal loan"}
               <span className="muted small">{mask(a.account_id)}</span>
-            </div>
+            </h2>
             <div className="balance">
               <small>
                 {isCard ? "Statement balance" : "Outstanding principal"}
