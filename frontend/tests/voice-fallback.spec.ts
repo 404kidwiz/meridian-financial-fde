@@ -285,6 +285,9 @@ test("slow voice lookups have one cancellable progress message and a gated wait 
   await call.getByRole("button", { name: "Push-to-talk: On" }).click();
   await expect(tone).toHaveCount(0);
   await call.getByRole("button", { name: "Push-to-talk: Off" }).click();
+  await expect(
+    call.getByRole("button", { name: "Push-to-talk: On" }),
+  ).toHaveAttribute("aria-pressed", "true");
   await call.getByRole("button", { name: "End", exact: true }).click();
   await expect(call).toHaveAttribute("data-state", "idle");
   await expect(call.locator('[aria-live="polite"]')).toHaveText("Call ended");
