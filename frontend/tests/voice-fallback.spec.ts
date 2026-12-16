@@ -175,6 +175,52 @@ test("a silent reply remains readable and the next turn stays in the same call",
   expect(opened).toBe(1);
 });
 
+for (const code of [1000, 1001]) {
+  test(`socket close ${code} keeps the comparison and bounds reconnects`, async ({
+    page,
+  }) => {
+    // The provider probe reports ConnectionClosedOK for both close codes.
+    // Exercise each browser path without a real microphone or provider.
+    await page.addInitScript(() => {
+      Object.defineProperty(navigator.mediaDevices, "getUserMedia", {
+        value: async () =>
+          new AudioContext().createMediaStreamDestination().stream,
+      });
+    });
+    const disconnects: Array<() => Promise<void>> = [];
+    await page.routeWebSocket("**/ws/voice/**", (socket) => {
+      socket.onMessage((data) => {
+        if (typeof data === "string" && JSON.parse(data).type === "authenticate") {
+          disconnects.push(() => socket.close({ code }));
+          socket.send(JSON.stringify({ type: "ready" }));
+        }
+      });
+    });
+    const button = (name: string) =>
+      page.getByRole("button", { name, exact: true });
+    const call = page.locator(".call");
+    const guide = page.getByRole("region", { name: "Loan walkthrough" });
+    await page.goto("/");
+    await button("Compare loan options").click();
+    await expect(guide).toContainText("Step 1 of 3");
+    await button("Start call").click();
+    await expect(call).toHaveAttribute("data-state", "listening");
+    await disconnects[0]();
+    if (code === 1001) {
+      await expect.poll(() => disconnects.length).toBe(2);
+      await expect(call).toHaveAttribute("data-state", "listening");
+      await disconnects[1]();
+    }
+    await expect(button("Retry call")).toBeFocused();
+    await button("Type instead").click();
+    await expect(page.getByLabel("Message Meridian")).toBeFocused();
+    await button("Compare $2,000").click();
+    await expect(guide).toContainText("$404.40");
+    await expect(page.locator(".proposal, .ticket")).toHaveCount(0);
+    expect(disconnects).toHaveLength(code === 1001 ? 2 : 1);
+  });
+}
+
 test("a reconnecting call can end into text without losing the guided comparison", async ({
   page,
 }) => {

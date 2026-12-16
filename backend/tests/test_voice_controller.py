@@ -7,6 +7,7 @@ from unittest.mock import AsyncMock, Mock
 import pytest
 from google.genai import types
 
+from app.api import voice_routes
 from app.config import settings
 from app.platform_core import orchestrator
 from app.platform_core.preview_limits import HourlyLimit
@@ -1283,6 +1284,78 @@ async def test_late_provider_ack_after_manual_barge_in_preserves_replacement(cal
         writer.cancel()
         await asyncio.gather(writer, return_exceptions=True)
         await call.close()
+
+
+async def test_burst_during_playback_preserves_pcm_and_does_not_interrupt(call):
+    reply = await call.begin()
+    reply.audio = True
+    pcm = [bytes(640)] * 100 + [b"\x00\x04" * 320] * 3 + [bytes(640)] * 32
+    ws = AsyncMock()
+    ws.receive.side_effect = [
+        *({"type": "websocket.receive", "bytes": frame} for frame in pcm),
+        {"type": "websocket.disconnect"},
+    ]
+    provider = FakeLive()
+    writer = asyncio.create_task(call.writer(provider))
+    try:
+        await voice_routes.read(ws, call)
+        assert call.ready and not call.rotate.is_set() and call.reply is reply
+        async with asyncio.timeout(1):
+            assert [(await provider.sent.get()).data for _ in pcm] == pcm
+        assert provider.sent.empty() and not events(call)
+    finally:
+        writer.cancel()
+        await asyncio.gather(writer, return_exceptions=True)
+        await call.close()
+
+
+async def test_stalled_writer_still_rotates_and_logs_only_safe_cause(call, caplog):
+    reply = await call.begin()
+    reply.audio = True
+    for _ in range(call.queue.maxsize - 1):
+        call.audio(bytes(640))
+    async with asyncio.timeout(1):
+        await call.receive_audio(bytes(640))
+    assert call.rotate.is_set() and call.reason == "backlog" and not call.ready
+    with caplog.at_level("INFO", logger="meridian.voice"):
+        await call.flush(cause=call.reason)
+        await call.begin()
+        await call.flush(cause="private provider detail")
+    assert "playing=True cause=backlog" in caplog.text
+    assert "private provider detail" not in caplog.text
+    await call.close()
+
+
+async def test_waiting_audio_never_moves_to_new_stream(call):
+    for _ in range(call.queue.maxsize - 1):
+        call.audio(bytes(640))
+    pending = asyncio.create_task(call.receive_audio(b"\x00\x04" * 320))
+    await asyncio.sleep(0)
+    assert not pending.done()
+    call.queue = asyncio.Queue(64)
+    call.input_space.set()
+    await pending
+    assert call.queue.empty() and call.ready and not call.rotate.is_set()
+    await call.close()
+
+
+@pytest.mark.parametrize("boundary", ["stop", "retire"])
+async def test_waiting_frame_is_discarded_after_call_ends(call, boundary):
+    for _ in range(call.queue.maxsize - 1):
+        call.audio(bytes(640))
+    pending = asyncio.create_task(call.receive_audio(b"\x00\x04" * 320))
+    await asyncio.sleep(0)
+    assert not pending.done()
+    if boundary == "stop":
+        call.stop.set()
+    else:
+        call.session.retired = True
+    call.queue.get_nowait()
+    call.input_space.set()
+    await pending
+    assert call.queue.qsize() == call.queue.maxsize - 2
+    assert not call.rotate.is_set()
+    await call.close()
 
 
 async def test_inbound_audio_and_ptt_queue_full_triggers_backlog_recovery(call):

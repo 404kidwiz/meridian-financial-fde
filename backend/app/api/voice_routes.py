@@ -38,7 +38,7 @@ async def read(ws, call):
         if data is None:
             await call.control(decode(frame))
         elif len(data) == 640:
-            call.audio(data)
+            await call.receive_audio(data)
         else:
             raise ValueError("Expected a 20ms frame")
 

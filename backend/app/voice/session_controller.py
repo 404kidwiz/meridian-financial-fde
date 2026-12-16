@@ -24,6 +24,8 @@ from app.voice.transport import Browser, Command, Provider
 
 SETUP_TIMEOUT = 10
 ANSWER_TIMEOUT = 8
+INPUT_DRAIN_TIMEOUT = 0.08  # Four 20 ms microphone frames.
+RECOVERY_CAUSES = {"backlog", "go_away", "disconnect", "timeout", "stalled", "silent"}
 # Bound time waiting for the first packet after a verified result. Preserve
 # the separate transcript grace, one-reconnect budget and no-replay guards.
 FIRST_SPEECH_TIMEOUT = 1.25
@@ -185,6 +187,7 @@ class Call:
         self.reply: Reply | None = None
         self.last_turn: TurnContext | None = None
         self.queue: asyncio.Queue[Command] = asyncio.Queue(64)
+        self.input_space = asyncio.Event()
         self.timer = None
         self.ticket = None
         self.read_tickets = set()
@@ -251,7 +254,7 @@ class Call:
         self.draining_clarification = False
         return self.reply
 
-    async def flush(self, local=False, source="controller"):
+    async def flush(self, local=False, source="controller", *, cause=None):
         if self.input_adapter and source != "speech":
             self.input_adapter.discard_input()
         self.timer_for(None)
@@ -270,7 +273,8 @@ class Call:
         telemetry.annotate(reply.turn.trace_id, {"interruption_source": source})
         # No transcript or identifiers. Lets Cloud Logging show whether replies
         # are being cut off by detected speech (often speaker echo) or the provider.
-        log.info("voice interrupt source=%s playing=%s", source, reply.audio)
+        reason = cause if cause in RECOVERY_CAUSES else "-"
+        log.info("voice interrupt source=%s playing=%s cause=%s", source, reply.audio, reason)
         self.browser.emit(reply.turn.event("interrupt_flush", source=source))
         # Explicit local stops do not imply a Gemini interruption boundary.
         # Retire the whole upstream rather than misattribute its late audio.
@@ -431,8 +435,40 @@ class Call:
             }
             telemetry.annotate(self.last_turn.trace_id, measurements)
 
+    async def receive_audio(self, data):
+        # Buffered WebSocket reads can complete without yielding to the writer.
+        # Reserve a control slot and give a healthy writer time to drain a burst.
+        # Keep every frame in order, including VAD quiet and push-to-talk audio.
+        queue = self.queue
+        threshold = queue.maxsize - 1
+        if queue.qsize() >= threshold and self.accepting_audio():
+            try:
+                async with asyncio.timeout(INPUT_DRAIN_TIMEOUT):
+                    while queue.qsize() >= threshold:
+                        self.input_space.clear()
+                        await self.input_space.wait()
+                        if queue is not self.queue or not self.accepting_audio():
+                            return
+            except TimeoutError:
+                # A queue get and the timeout may run in the same loop tick.
+                if queue is not self.queue or not self.accepting_audio():
+                    return
+                if queue.qsize() >= threshold:
+                    self.recover("backlog")
+                    return
+        self.audio(data)
+
+    def accepting_audio(self):
+        return (
+            self.ready
+            and not self.paused
+            and not self.text_active
+            and not self.stop.is_set()
+            and not self.session.retired
+        )
+
     def audio(self, data):
-        if self.ready and not self.paused and not self.text_active:
+        if self.accepting_audio():
             try:
                 self.command("audio", data)
             except asyncio.QueueFull:
@@ -1132,6 +1168,7 @@ class Call:
                     command = Command("end_audio", {})
             else:
                 command = await self.queue.get()
+            self.input_space.set()
             if command.generation is not None and command.generation != self.session.generation:
                 continue
             if command.kind == "result" and self.reply and command.data["id"] in self.reply.canceled:
@@ -1371,7 +1408,7 @@ class Call:
                 if setup and not attempted and not self.reply and reason in ("go_away", "disconnect")
                 else None
             )
-            await self.flush()
+            await self.flush(cause=reason)
             # An initial transport failure can recover before any audio is sent.
             # Don't retry setup rejections such as unsupported model options.
             if (attempted or (not setup and not transient_setup)) and not using_handle:
