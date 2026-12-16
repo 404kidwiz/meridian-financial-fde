@@ -383,6 +383,37 @@ async def test_stalled_payment_preserves_generation_and_reads_once(call, monkeyp
         assert start["generation"] == final["generation"] == done["generation"] == generation
 
 
+@pytest.mark.parametrize("audio_arrives", [False, True])
+async def test_recovered_read_deadline_tracks_pcm_not_transcript(call, monkeypatch, audio_arrives):
+    monkeypatch.setattr("app.voice.session_controller.FIRST_SPEECH_TIMEOUT", 0.01)
+    monkeypatch.setattr("app.voice.session_controller.RETRY_SPEECH_TIMEOUT", 0.15)
+    async with stalled_payment(call, monkeypatch) as (_, fresh, generation):
+        monkeypatch.setattr("app.voice.session_controller.ANSWER_TIMEOUT", 2)
+        assert (await next_event(call))["phase"] == "reconnecting"
+        assert (await next_event(call))["type"] == "ready"
+        assert (await fresh.sent.get()).kind == "context"
+        assert (await fresh.sent.get()).kind == "readback"
+        deadline = call.timer.when()
+        await fresh.frames.put(message(server_content={"output_transcription": {"text": "Part"}}))
+        assert (await next_event(call))["type"] == "transcript_partial"
+        assert call.timer.when() == pytest.approx(deadline, abs=0.005, rel=0)
+        if audio_arrives:
+            frame = answer("ial")
+            frame.server_content.turn_complete = False
+            await fresh.frames.put(frame)
+            assert (await next_event(call))["type"] == "transcript_partial"
+            assert (await next_event(call))["type"] == "audio_start"
+            assert [await next_event(call), await next_event(call)] == [PCM_A, PCM_B]
+            assert call.timer.when() > deadline + 1
+            await fresh.frames.put(message(server_content={"turn_complete": True}))
+        async with asyncio.timeout(0.7):
+            final, done = await next_event(call), await next_event(call)
+            assert final["text"] == ("Partial" if audio_arrives else "Verified answer")
+            assert done["generation"] == generation and done["text_only"] is not audio_arrives
+            if not audio_arrives:
+                assert (await next_event(call))["type"] == "error"
+
+
 async def test_stalled_payment_setup_rejection_keeps_verified_text_once(call, monkeypatch):
     async with stalled_payment(call, monkeypatch, reject=True) as (_, _, generation):
         status, final, done, error = [await next_event(call) for _ in range(4)]

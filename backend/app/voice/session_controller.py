@@ -27,6 +27,9 @@ ANSWER_TIMEOUT = 8
 # Bound time waiting for the first packet after a verified result. Preserve
 # the separate transcript grace, one-reconnect budget and no-replay guards.
 FIRST_SPEECH_TIMEOUT = 1.25
+# After a reconnect, do not let transcript fragments indefinitely postpone
+# the verified text fallback while the second stream produces no speech.
+RETRY_SPEECH_TIMEOUT = 3.0
 DISCARD_GRACE = 0.35
 TRANSCRIPT_AUDIO_GRACE = 0.35
 TRANSCRIPT_TIMEOUT = 0.8
@@ -97,6 +100,7 @@ class Reply:
     generation_done: bool = False
     fetching_read: bool = False
     silent_retried: bool = False
+    retry_deadline: float | None = None
     ticket_readback: bool = False
     clarifying: bool = False
     evidence: list = field(default_factory=list)
@@ -227,6 +231,8 @@ class Call:
                     self.recover("stalled")
 
             timeout = ANSWER_TIMEOUT
+            if reply.retry_deadline is not None and not reply.audio:
+                timeout = min(timeout, max(0, reply.retry_deadline - time.monotonic()))
             if reply.generation_done and reply.audio:
                 # Live can finish generating much faster than realtime. It
                 # withholds turn_complete until playout. Allow bounded drain
@@ -969,7 +975,6 @@ class Call:
             self.emit(reply, "transcript_partial", role="assistant", text=reply.assistant)
         for pcm in chunks:
             self.finalize_input(reply)
-            self.timer_for(reply)
             if not reply.audio:
                 self.cancel_first_speech(reply)
                 self.recovered_silence = False
@@ -980,6 +985,7 @@ class Call:
                 if reply.result_sent is not None:
                     reply.timings["result_to_pcm"] = elapsed_ms(reply.result_sent)
                 self.emit(reply, "audio_start")
+            self.timer_for(reply)
             # Mono 24 kHz PCM16. Track the remaining queue, not cumulative
             # duration, so a slow stream gets no extra watchdog allowance.
             now = time.monotonic()
@@ -1018,6 +1024,8 @@ class Call:
 
     def retry_verified(self, reply: Reply, *, reconnected=False):
         self.cancel_first_speech(reply)
+        if reconnected:
+            reply.retry_deadline = time.monotonic() + RETRY_SPEECH_TIMEOUT
         reply.onset_fragment = b""
         reply.silent_retried = True
         reply.assistant = ""
@@ -1146,6 +1154,9 @@ class Call:
                     or self.reply.discarded_turn
                 ):
                     self.reply.new_speech = True
+                    if self.reply.retry_deadline is not None:
+                        self.reply.retry_deadline = None
+                        self.timer_for(self.reply)
                     self.cancel_first_speech(self.reply)
                 # A button press retired its previous turn in control().
                 # The corresponding begin_audio belongs to that same press.
@@ -1169,7 +1180,7 @@ class Call:
                 and (not self.ignore_output or explicit_end)
                 and not self.session.lock.locked()
             ):
-                # Start only immutable reads during a possible pause. The actual
+                # Prefetch immutable or version-checked reads during a pause. The actual
                 # end event, not this hint, starts the response deadline.
                 # A button release or replacement endpoint also starts a
                 # bounded wait if the provider never sends a transcript.

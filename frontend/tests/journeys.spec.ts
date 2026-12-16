@@ -108,6 +108,9 @@ test("a first-time reviewer can complete the loan guide without typing a prompt"
     .click();
   await expect(page.locator(".receipt")).toContainText(ticket);
   await expect(page.locator(".receipt")).toContainText("$2,000.00");
+  await expect(
+    page.getByRole("heading", { name: "Prepayment request received" }),
+  ).toBeFocused();
 });
 
 test("mobile account history explains the preview and filters recovered payments", async ({
@@ -196,8 +199,12 @@ test("guided comparison, changed amount, keyboard review, OTP and verified ticke
   await expect(page.locator(".inbox")).toHaveCount(0);
   await page.getByRole("button", { name: "Confirm request" }).press("Enter");
   await expect(page.locator(".inbox")).toBeVisible();
+  const firstDigit = page.getByLabel("Digit 1");
+  await expect(firstDigit).toBeFocused();
+  await expect(firstDigit).toHaveAccessibleDescription(/Do not say it aloud/);
   await screenshot(page, "04-verification");
   await page.keyboard.press("Escape");
+  await expect(page.getByText("Continue verification")).toBeFocused();
   await page.getByText("Continue verification").press("Enter");
   const code = await page.locator(".inbox code").innerText();
   await page
@@ -205,9 +212,16 @@ test("guided comparison, changed amount, keyboard review, OTP and verified ticke
     .pressSequentially(code === "000000" ? "111111" : "000000");
   await page.getByText("Verify and submit").press("Enter");
   await expect(page.getByRole("alert")).toContainText("Incorrect code");
+  await expect(firstDigit).toBeFocused();
+  await expect(firstDigit).toHaveAttribute("aria-invalid", "true");
+  await expect(firstDigit).toHaveAccessibleErrorMessage(/Incorrect code/);
   await page.getByLabel("Digit 1").pressSequentially(code);
+  await expect(firstDigit).not.toHaveAttribute("aria-invalid", "true");
   await page.getByText("Verify and submit").press("Enter");
   await expect(page.locator(".ticket")).toBeVisible();
+  await expect(
+    page.getByRole("heading", { name: "Prepayment request received" }),
+  ).toBeFocused();
   await expect(page.locator(".account .posted")).toHaveCount(1);
   await expect(page.locator(".account .posted")).toContainText(
     await page.locator(".ticket").innerText(),
@@ -349,6 +363,7 @@ test("a changed amount retires the old review and cancel declines the new one", 
   await page.getByText("Review and confirm").click();
   await page.getByText("Cancel", { exact: true }).click();
   await expect(page.getByText("You declined this request")).toBeVisible();
+  await expect(page.getByText("You declined this request")).toBeFocused();
   await expect(page.getByText("No open requests")).toBeVisible();
 });
 
@@ -830,6 +845,27 @@ test("currency clarification hides old request controls and mobile editing can b
   ).toHaveCount(0);
 });
 
+test("a failed confirmation keeps the error and recovery controls in reach", async ({
+  page,
+}) => {
+  await page.getByText("Dispute a charge").click();
+  await page.getByText("Dispute this charge").click();
+  await page.getByText("Review and confirm").press("Enter");
+  await page.route("**/api/actions/*/confirm", (route) =>
+    route.fulfill({ status: 503, json: { detail: "Please try again." } }),
+  );
+  const dialog = page.getByRole("dialog");
+  await dialog.getByRole("button", { name: "Confirm request" }).press("Enter");
+  const error = dialog.getByRole("alert");
+  await expect(error).toHaveText("Please try again.");
+  await expect(error).toBeFocused();
+  await page.keyboard.press("Tab");
+  await expect(dialog.getByRole("button", { name: "Cancel" })).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(page.getByText("Review and confirm")).toBeFocused();
+  await expect(page.locator(".ticket")).toHaveCount(0);
+});
+
 test("an expired approval closes the review without retrying", async ({
   page,
 }) => {
@@ -842,4 +878,7 @@ test("an expired approval closes the review without retrying", async ({
   await page.getByRole("button", { name: "Confirm request" }).click();
   await expect(page.getByRole("dialog")).toHaveCount(0);
   await expect(page.getByText(/The demo session ended/)).toBeVisible();
+  const restart = page.getByRole("button", { name: "Start a new session" });
+  await expect(restart).toBeFocused();
+  await expect(restart).toHaveAccessibleDescription(/The demo session ended/);
 });

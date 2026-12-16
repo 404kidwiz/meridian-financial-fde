@@ -260,8 +260,13 @@ async def _dispatch(session, name: str, arguments: dict, message: str) -> dict:
 async def _journey(session, name, message, value=None, choice=None):
     journey = PACKS[session.workflow_id].tools()[name]
     fetch = connector_runtime.fetch if name in ACTIONS else voice_reads.fetch
-    reads = await asyncio.gather(*(fetch(session, dep) for dep in journey.dependencies))
-    data = dict(zip(journey.dependencies, reads, strict=True))
+    history = voice_reads.review_history(session) if name == "review_charge" else None
+    deps = [dep for dep in journey.dependencies if not history or dep != "servicing"]
+    reads = await asyncio.gather(*(fetch(session, dep) for dep in deps))
+    data = dict(zip(deps, reads, strict=True))
+    if history and "servicing" in journey.dependencies:
+        # Check the version after all other awaits, even if policy was unusually slow.
+        data["servicing"] = await history.consume_history()
     if data.get("policies"):
         supplied = data["policies"].get("policies")
         if not isinstance(supplied, dict):

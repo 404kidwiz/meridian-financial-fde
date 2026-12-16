@@ -41,6 +41,12 @@ CREATE INDEX IF NOT EXISTS audit_owner ON audit (tenant_id,customer_id);
 """
 _connection: aiosqlite.Connection | None = None
 _lock = asyncio.Lock()
+_request_version = object()
+
+
+def request_version() -> object | None:
+    """Single-worker invalidation token only. Receipt data still travels over HTTP."""
+    return _request_version if _connection is not None and not _lock.locked() else None
 
 
 async def init(path: str) -> None:
@@ -58,15 +64,17 @@ async def init(path: str) -> None:
 
 
 async def close() -> None:
-    global _connection
+    global _connection, _request_version
     async with _lock:
+        _request_version = object()
         if _connection is not None:
             await _connection.close()
             _connection = None
 
 
 @asynccontextmanager
-async def _transaction():
+async def _transaction(*, writes_requests=False):
+    global _request_version
     async with _lock:
         assert _connection is not None
         try:
@@ -76,6 +84,10 @@ async def _transaction():
         except BaseException:
             await _connection.rollback()
             raise
+        finally:
+            # A cancelled commit can have succeeded on the SQLite worker thread.
+            if writes_requests:
+                _request_version = object()
 
 
 async def _read(sql, params):
@@ -85,7 +97,7 @@ async def _read(sql, params):
 
 
 async def reset(tenant_id: str, customer_id: str) -> None:
-    async with _transaction() as conn:
+    async with _transaction(writes_requests=True) as conn:
         for table in ("requests", "actions", "audit"):
             await conn.execute(
                 f"DELETE FROM {table} WHERE tenant_id=? AND customer_id=?", (tenant_id, customer_id)
@@ -93,7 +105,7 @@ async def reset(tenant_id: str, customer_id: str) -> None:
 
 
 async def reset_tenant(tenant_id: str) -> None:
-    async with _transaction() as conn:
+    async with _transaction(writes_requests=True) as conn:
         for table in ("requests", "actions", "audit"):
             await conn.execute(f"DELETE FROM {table} WHERE tenant_id=?", (tenant_id,))
 
@@ -179,7 +191,7 @@ async def create_request(ctx: Context, payload: dict) -> dict:
     action_id = payload["action_id"]
     operation = payload["operation"]
     identity = (ctx.tenant_id, ctx.customer_id, operation, payload["idempotency_key"])
-    async with _transaction() as conn:
+    async with _transaction(writes_requests=True) as conn:
         existing = await conn.execute_fetchall(
             """SELECT action_id,terms_hash,receipt FROM requests
                WHERE tenant_id=? AND customer_id=? AND operation_type=? AND idempotency_key=?""",

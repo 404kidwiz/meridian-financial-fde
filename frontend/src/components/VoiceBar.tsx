@@ -1,4 +1,10 @@
-import { useEffect, useRef, useState, type Dispatch } from "react";
+import {
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type Dispatch,
+} from "react";
 import {
   Mic,
   MicOff,
@@ -137,6 +143,9 @@ export function VoiceBar({
   const [seconds, setSeconds] = useState(0);
   const [samples, record] = useState(Array<number>(39).fill(0));
   const [announcement, announce] = useState("");
+  const lastControl = useRef<HTMLElement | null>(null);
+  const startButton = useRef<HTMLButtonElement>(null);
+  const controls = useRef<HTMLDivElement>(null);
   const [delayed, setDelayed] = useState(false);
   useEffect(() => {
     setDelayed(false);
@@ -168,14 +177,6 @@ export function VoiceBar({
     );
     return () => clearInterval(timer);
   }, [connected, voice.active]);
-  useEffect(() => {
-    if (
-      ["unavailable", "paused_for_verification", "reconnecting"].includes(state)
-    )
-      announce(names[state]);
-    else if (connected) announce("Call connected");
-    else if (state === "idle") announce((v) => (v ? "Call ended" : ""));
-  }, [state, connected]);
   const lookup = state === "thinking" ? voice.lookup : undefined;
   const hold = (v: boolean) => client.current?.hold(v);
   const paused = state === "paused_for_verification";
@@ -183,6 +184,31 @@ export function VoiceBar({
   const failed = state === "unavailable" && voice.available;
   const guidedWelcome = !voice.available && !!startGuide;
   const recovering = state === "reconnecting" || delayed;
+  useLayoutEffect(() => {
+    // Start, Skip, Stop and End disappear. Keep the next Tab in the call,
+    // unless the user has already moved elsewhere (e.g. the composer).
+    if (
+      lastControl.current &&
+      !lastControl.current.isConnected &&
+      document.activeElement === document.body
+    )
+      (quiet ? startButton : controls).current?.focus();
+  }, [state, quiet]);
+  const previousState = useRef(state);
+  useEffect(() => {
+    const previous = previousState.current;
+    previousState.current = state;
+    // Keep the greeting and spoken answers clear of duplicate narration.
+    if (state === "listening")
+      announce(manual ? "Hold to talk." : "Meridian is listening.");
+    else if (
+      ["muted", "paused_for_verification", "reconnecting"].includes(state)
+    )
+      announce(names[state]);
+    else if (state === "idle" && !["idle", "unavailable"].includes(previous))
+      announce("Call ended");
+    else announce("");
+  }, [state, manual]);
   const typeInstead = () => {
     voice.end();
     if (voice.active) onStop();
@@ -192,7 +218,13 @@ export function VoiceBar({
     .map((n) => String(n).padStart(2, "0"))
     .join(":");
   return (
-    <div className={"call " + (quiet ? "quietcall" : "")} data-state={state}>
+    <div
+      className={"call " + (quiet ? "quietcall" : "")}
+      data-state={state}
+      onFocusCapture={(event) => {
+        lastControl.current = event.target;
+      }}
+    >
       <span className="sr" aria-live="polite">
         {announcement}
       </span>
@@ -223,6 +255,7 @@ export function VoiceBar({
             <div className="call-options">
               {voice.available && (
                 <button
+                  ref={startButton}
                   className="btn"
                   disabled={disabled}
                   onClick={voice.start}
@@ -304,7 +337,13 @@ export function VoiceBar({
             </span>
             <span className="timer">{timer}</span>
           </div>
-          <div className="controls">
+          <div
+            className="controls"
+            ref={controls}
+            role="group"
+            aria-label="Call controls"
+            tabIndex={-1}
+          >
             {(state === "speaking" || state === "greeting") && (
               <button
                 className="compact"

@@ -1,10 +1,11 @@
-"""Overlap immutable snapshot GETs with one voice turn. Never cache actions or policy."""
+"""Overlap snapshot GETs with one voice turn. Never cache actions, status or policy."""
 
 import asyncio
 import time
 from contextlib import contextmanager
 from contextvars import ContextVar
 
+from app.mock_enterprise import db
 from app.mock_enterprise.chaos import preset
 from app.platform_core import connector_runtime, telemetry
 from app.platform_core.state_store import SessionState, TurnContext
@@ -47,7 +48,8 @@ class VoiceReads:
             if tool is not None and journey.handler != tool:
                 continue
             for dep in journey.dependencies:
-                if dep in IMMUTABLE and dep not in self.tasks:
+                history = journey.handler == "review_charge" and dep == "servicing"
+                if (dep in IMMUTABLE or history) and dep not in self.tasks:
                     self.tasks[dep] = asyncio.create_task(self._read(dep))
 
     def refresh_expiring(self, lead: float):
@@ -57,7 +59,7 @@ class VoiceReads:
         deadline = time.monotonic() + lead
         for dep, task in self.tasks.items():
             if task.done() and not task.cancelled():
-                data, _, finished = task.result()
+                data, _, finished, _ = task.result()
                 if data and deadline - finished > MAX_AGE:
                     self.tasks[dep] = asyncio.create_task(self._read(dep))
 
@@ -66,13 +68,14 @@ class VoiceReads:
         telemetry.active.set(None)
         started = time.monotonic()
         data = None
+        version = db.request_version() if dep == "servicing" else None
         if self._current() and self._eligible():
             try:
                 data = await connector_runtime.fetch(self.session, dep)
             except Exception:
                 # Speculation is optional. The normal runtime handles failed reads on demand.
                 pass
-        return data, started, time.monotonic()
+        return data, started, time.monotonic(), version
 
     @contextmanager
     def bind(self):
@@ -88,6 +91,10 @@ class VoiceReads:
             task.cancel()
         self.tasks.clear()
 
+    async def consume_history(self):
+        task = self.tasks.get("servicing")
+        return await self.consume("servicing", task) if task else None
+
     async def consume(self, dep, task):
         started = time.monotonic()
         pending = False
@@ -101,15 +108,17 @@ class VoiceReads:
         # Start the user-facing patience timer only once the lookup is actually needed.
         timer = asyncio.get_running_loop().call_later(0.35, status, "pending")
         try:
-            data, sent, finished = await task
+            data, sent, finished, version = await task
         finally:
             timer.cancel()
             if pending:
                 status("complete")
         if not self._current():
             return None
-        if not data or not self._eligible() or time.monotonic() - finished > MAX_AGE:
-            return await connector_runtime.fetch(self.session, dep)
+        changed = dep == "servicing" and (version is None or version is not db.request_version())
+        if changed or not data or not self._eligible() or time.monotonic() - finished > MAX_AGE:
+            fresh = await connector_runtime.fetch(self.session, dep)
+            return fresh if self._current() else None
         trace = telemetry.active.get()
         if trace and trace.turn is self.turn:
             trace.data["spans"].append(
@@ -127,11 +136,19 @@ class VoiceReads:
         return data
 
 
+def review_history(session: SessionState) -> VoiceReads | None:
+    """Only a read-only charge review may consume a versioned servicing snapshot."""
+    reads = _bound.get()
+    if reads and reads.session is session and "servicing" in reads.tasks:
+        return reads
+    return None
+
+
 async def fetch(session: SessionState, dep: str):
     reads = _bound.get()
     if reads and reads.session is session:
         if not reads._current():
             return None
-        if dep in reads.tasks and reads._eligible():
+        if dep in IMMUTABLE and dep in reads.tasks and reads._eligible():
             return await reads.consume(dep, reads.tasks[dep])
     return await connector_runtime.fetch(session, dep)

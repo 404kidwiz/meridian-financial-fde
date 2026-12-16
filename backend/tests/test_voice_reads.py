@@ -1,13 +1,16 @@
-"""The real action and policy paths must remain fresh while immutable reads overlap speech."""
+"""Actions, status and policy must remain fresh while read-only lookups overlap speech."""
 
 import asyncio
+from contextlib import nullcontext
 from unittest.mock import AsyncMock
 
 import pytest
 
-from app.mock_enterprise import chaos, policy_api
+from app.auth.jwt_guard import issue
+from app.mock_enterprise import chaos, db, policy_api
+from app.platform_core import action_guard
 from app.platform_core import connector_runtime, orchestrator, telemetry, tool_registry, voice_reads
-from app.platform_core.state_store import SessionState, TurnContext
+from app.platform_core.state_store import SessionState, TurnContext, sessions
 from app.platform_core.voice_reads import VoiceReads
 
 
@@ -20,10 +23,10 @@ def session():
     "workflow,account,expected",
     [
         ("personal_loans", "LN-2025-88412", {"loans", "payments"}),
-        ("credit_cards", "CC-4519", {"cards"}),
+        ("credit_cards", "CC-4519", {"cards", "servicing"}),
     ],
 )
-async def test_pack_read_allowlist_and_binding(monkeypatch, workflow, account, expected):
+async def test_pack_read_allowlist_and_binding(client, monkeypatch, workflow, account, expected):
     session = SessionState(workflow_id=workflow, active_account_id=account)
     lookup = AsyncMock(return_value={"ok": True})
     monkeypatch.setattr(connector_runtime, "fetch", lookup)
@@ -35,7 +38,10 @@ async def test_pack_read_allowlist_and_binding(monkeypatch, workflow, account, e
     reads.start()
     with reads.bind():
         for dep in expected:
-            assert await voice_reads.fetch(session, dep) == {"ok": True}
+            if dep == "servicing":
+                assert await voice_reads.review_history(session).consume_history() == {"ok": True}
+            else:
+                assert await voice_reads.fetch(session, dep) == {"ok": True}
     assert lookup.await_count == len(expected)
     assert {call.args[1] for call in lookup.await_args_list} == expected
     other = SessionState()
@@ -228,3 +234,116 @@ async def test_fresh_policy_and_explicit_proposal_reads(client, session, monkeyp
     assert reply["proposal"]["amount_cents"] == 60000
     assert sorted(c.args[1] for c in lookup.await_args_list) == ["loans", "policies"]
     reads.close()
+
+
+async def _card_message(session, text):
+    name, args = tool_registry.parse(session, text)
+    return await tool_registry.handle(session, name, args, text)
+
+
+@pytest.fixture
+async def card_reads(client, monkeypatch):
+    monkeypatch.setattr(chaos, "PROFILES", dict.fromkeys(chaos.PROFILES, (0, 0, 0)))
+    session = SessionState(workflow_id="credit_cards", active_account_id="CC-4519")
+    reads = VoiceReads(session, await orchestrator.begin_turn(session))
+    reads.start()
+    try:
+        await asyncio.gather(*reads.tasks.values())
+        yield reads
+    finally:
+        reads.close()
+
+
+async def test_only_review_reuses_versioned_history(card_reads, monkeypatch):
+    lookup = AsyncMock(wraps=connector_runtime.fetch)
+    monkeypatch.setattr(connector_runtime, "fetch", lookup)
+    session = card_reads.session
+    with card_reads.bind():
+        review = await _card_message(session, "Review the $489 Apex Cloud Digital charge")
+        assert review["calculation"]["eligible"]
+        assert [c.args[1] for c in lookup.await_args_list] == ["policies"]
+        lookup.reset_mock()
+        await _card_message(session, "Check my request status")
+        lookup.assert_awaited_once_with(session, "servicing")
+        lookup.reset_mock()
+        proposal = await _card_message(session, "Dispute the $489 Apex Cloud Digital charge")
+        assert proposal["proposal"]["transaction_id"] == "TXN-CC-7721"
+        assert sorted(c.args[1] for c in lookup.await_args_list) == ["cards", "policies", "servicing"]
+
+
+async def test_dispute_committed_in_another_session_during_policy_read(client, card_reads, monkeypatch):
+    other = SessionState(workflow_id="credit_cards", active_account_id="CC-4519")
+    monkeypatch.setitem(sessions, other.session_id, other)
+    proposal = await _card_message(other, "Dispute the $489 Apex Cloud Digital charge")
+    async with other.lock:
+        other.revision += 1
+        action = await action_guard.prepare(other, proposal["proposal"])
+    session = card_reads.session
+    original = connector_runtime.fetch
+    demanded = []
+
+    async def race(s, dep):
+        if s is session:
+            demanded.append(dep)
+            if dep == "policies":
+                response = await client.post(
+                    f"/api/actions/{action['action_id']}/confirm",
+                    headers={"Authorization": f"Bearer {issue(other)}"},
+                    json={
+                        "approved": True,
+                        "session_id": other.session_id,
+                        "expected_revision": action["revision"],
+                    },
+                )
+                assert response.raise_for_status().json()["state"] == "requested"
+        return await original(s, dep)
+
+    monkeypatch.setattr(connector_runtime, "fetch", race)
+    with card_reads.bind():
+        review = await _card_message(session, "Review the $489 Apex Cloud Digital charge")
+    assert demanded == ["policies", "servicing"]
+    assert not review["calculation"]["eligible"] and "already have a dispute" in review["text"]
+    assert "proposal" not in review and session.pending_action_id is None
+
+
+@pytest.mark.parametrize("reason", ["reset", "reset_tenant", "locked", "expired", "revision"])
+async def test_invalidated_history_never_confirms_eligibility_on_failure(
+    card_reads, monkeypatch, reason
+):
+    session = card_reads.session
+    if reason == "reset":
+        await db.reset(session.tenant_id, session.customer_id)
+    elif reason == "reset_tenant":
+        await db.reset_tenant(session.tenant_id)
+    elif reason == "expired":
+        monkeypatch.setattr(voice_reads, "MAX_AGE", -1)
+    elif reason == "revision":
+        session.revision += 1
+    original = connector_runtime.fetch
+
+    async def unavailable(s, dep):
+        if dep == "servicing":
+            return None
+        return await original(s, dep)
+
+    monkeypatch.setattr(connector_runtime, "fetch", unavailable)
+    async with db._transaction(writes_requests=True) if reason == "locked" else nullcontext():
+        with card_reads.bind():
+            review = await _card_message(session, "Review the $489 Apex Cloud Digital charge")
+    assert "existing disputes" in review["text"]
+    assert not review["calculation"].get("eligible")
+
+
+async def test_history_is_discarded_when_scope_changes_during_refetch(card_reads, monkeypatch):
+    session = card_reads.session
+    session.revision += 1
+
+    async def switch(s, dep):
+        assert dep == "servicing"
+        s.principal_id = "another"
+        return {"requests": []}
+
+    monkeypatch.setattr(connector_runtime, "fetch", switch)
+    with card_reads.bind():
+        assert voice_reads.review_history(SessionState()) is None
+        assert await voice_reads.review_history(session).consume_history() is None

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import {
   CircleCheck,
   Clipboard,
@@ -100,14 +100,17 @@ function ConfirmDialog({ action: a }: { action: Action }) {
 function OtpDialog({
   code,
   disabled,
+  errorId,
   digits,
   setDigits,
 }: {
   code: string;
   disabled: boolean;
+  errorId?: string;
   digits: string[];
   setDigits: (d: string[]) => void;
 }) {
+  const instructions = useId();
   const refs = useRef<(HTMLInputElement | null)[]>([]);
   const focus = (i: number) =>
     refs.current[Math.max(0, Math.min(5, i))]?.focus();
@@ -128,7 +131,9 @@ function OtpDialog({
     <>
       <div>
         <h3>Enter your six-digit code</h3>
-        <p className="small muted">Type the code below. Do not say it aloud.</p>
+        <p className="small muted" id={instructions}>
+          Type the code below. Do not say it aloud.
+        </p>
       </div>
       <div className="inbox blue">
         <b className="flex small">
@@ -151,6 +156,9 @@ function OtpDialog({
             autoComplete="off"
             maxLength={1}
             aria-label={"Digit " + (i + 1)}
+            aria-describedby={i === 0 ? instructions : undefined}
+            aria-invalid={errorId ? true : undefined}
+            aria-errormessage={errorId}
             onFocus={(e) => e.target.select()}
             onPaste={(e) => {
               e.preventDefault();
@@ -182,6 +190,17 @@ type Props = {
   expireSession: () => void;
 };
 const blank = () => Array<string>(6).fill("");
+function useResultFocus(id: string) {
+  const heading = useRef<HTMLHeadingElement>(null);
+  useLayoutEffect(() => {
+    // Recover focus lost to a removed dialog or a selected history entry.
+    // Never interrupt someone typing while a status refresh completes.
+    const active = document.activeElement;
+    if (active === document.body || active?.closest(".account"))
+      heading.current?.focus();
+  }, [id]);
+  return heading;
+}
 export function ActionProposalCard({
   action: a,
   session,
@@ -194,9 +213,18 @@ export function ActionProposalCard({
 }: Props) {
   const [challenge, setChallenge] = useState<{ id: string; code: string }>();
   const [digits, setDigits] = useState(blank);
+  const [incorrect, setIncorrect] = useState(false);
+  const errorId = useId();
+  const resultHeading = useResultFocus(a.state);
   const [message, setMessage] = useState("");
   const [working, setWorking] = useState(false);
   const [checking, setChecking] = useState(false);
+  const errorText = useRef<HTMLParagraphElement>(null);
+  useLayoutEffect(() => {
+    // A pending request disables the submitter. The OTP inputs handle
+    // their own focus when the challenge is present.
+    if (message && !working && !challenge) errorText.current?.focus();
+  }, [message, working, challenge]);
   const live = useRef(true);
   useEffect(
     () => () => {
@@ -220,6 +248,7 @@ export function ActionProposalCard({
   const close = () => {
     open(false);
     setDigits(blank());
+    setIncorrect(false);
     setMessage("");
   };
   const decide = async (approved: boolean, checkOnly = false) => {
@@ -227,6 +256,7 @@ export function ActionProposalCard({
     setWorking(true);
     busy(true);
     setMessage("");
+    setIncorrect(false);
     const path = actionUrl(a.action_id);
     const common = {
       session_id: session.session_id,
@@ -254,6 +284,7 @@ export function ActionProposalCard({
           ) {
             if (error.data.reason === "wrong_code") {
               setDigits(blank());
+              setIncorrect(true);
               setMessage(
                 "Incorrect code. Attempts remaining · " +
                   error.data.attempts_remaining,
@@ -351,7 +382,7 @@ export function ActionProposalCard({
   if (a.state in inactive)
     return (
       <Card>
-        <h3>
+        <h3 tabIndex={-1} ref={resultHeading}>
           {a.reason === "locked"
             ? "Verification paused"
             : inactive[a.state as keyof typeof inactive]}
@@ -379,7 +410,11 @@ export function ActionProposalCard({
             Check request status
           </Chip>
         )}
-        {message && <p role="alert">{message}</p>}
+        {message && (
+          <p ref={errorText} tabIndex={-1} role="alert">
+            {message}
+          </p>
+        )}
       </Card>
     );
   return (
@@ -448,6 +483,9 @@ export function ActionProposalCard({
                   key={message}
                   disabled={working}
                   code={challenge.code}
+                  errorId={
+                    incorrect && !digits.some(Boolean) ? errorId : undefined
+                  }
                   digits={digits}
                   setDigits={setDigits}
                 />
@@ -461,13 +499,19 @@ export function ActionProposalCard({
                   Retry verification
                 </button>
               ) : (
-                <p>Retrieving your verification challenge…</p>
+                <p role="status">Retrieving your verification challenge…</p>
               )
             ) : (
               <ConfirmDialog action={a} />
             )}
             {message && (
-              <p role="alert" className="bad">
+              <p
+                id={errorId}
+                ref={errorText}
+                tabIndex={-1}
+                role="alert"
+                className="bad"
+              >
                 {message}
               </p>
             )}
@@ -512,13 +556,14 @@ export function ReceiptCard({
   backLabel?: string;
 }) {
   const [copy, set] = useState("");
+  const resultHeading = useResultFocus(a.action_id);
   const ticket = a.receipt?.ticket_id ?? a.ticket_id;
   const time = a.receipt?.requested_at;
   return (
     <div className="stack mainresult">
       <Card className="receipt">
         <div className="row">
-          <h3 className="title">
+          <h3 className="title" tabIndex={-1} ref={resultHeading}>
             <CircleCheck />
             {title[a.operation]} request received
           </h3>

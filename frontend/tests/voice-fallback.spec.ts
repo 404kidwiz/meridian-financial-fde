@@ -33,6 +33,7 @@ test("simulated microphone denial leaves guided text usable", async ({
     page.getByRole("main").getByText(/Microphone access was denied/),
   ).toBeVisible();
   await expect(page.getByRole("button", { name: "Retry call" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Retry call" })).toBeFocused();
   await page.getByRole("button", { name: "Type instead" }).click();
   await expect(page.getByLabel("Message Meridian")).toBeFocused();
   await expect(
@@ -315,10 +316,19 @@ async function speakerCall(page: Page) {
     page.evaluate(() => Reflect.get(window, "captureEnabled"));
   await page.getByRole("button", { name: "Start call" }).click();
   await expect(call).toHaveAttribute("data-state", "greeting");
+  await expect(
+    call.getByRole("group", { name: "Call controls" }),
+  ).toBeFocused();
   await expect(call).toContainText("Hi, I’m Meridian. How can I help?");
   expect(await enabled()).toBe(false);
   await call.getByRole("button", { name: "Skip" }).click();
   await expect(call).toHaveAttribute("data-state", "listening");
+  await expect(
+    call.getByRole("group", { name: "Call controls" }),
+  ).toBeFocused();
+  await expect(call.locator('[aria-live="polite"]')).toHaveText(
+    "Meridian is listening.",
+  );
   expect(await enabled()).toBe(true);
   return { call, enabled, emit };
 }
@@ -330,6 +340,8 @@ test("speaker mode keeps capture closed across the greeting, playback gaps and e
   emit({ type: "audio_start" });
   emit(Buffer.alloc(4800, 1));
   await expect(call).toHaveAttribute("data-state", "speaking");
+  const composer = page.getByLabel("Message Meridian");
+  await composer.focus();
   // A 100 ms buffer and 300 ms tail have both elapsed, but more PCM is coming.
   await page.waitForTimeout(500);
   expect(await enabled()).toBe(false);
@@ -338,7 +350,9 @@ test("speaker mode keeps capture closed across the greeting, playback gaps and e
   expect(await enabled()).toBe(false);
   await expect(call).toHaveAttribute("data-state", "listening");
   expect(await enabled()).toBe(true);
+  await expect(composer).toBeFocused();
   await call.getByRole("button", { name: "End", exact: true }).click();
+  await expect(call.getByRole("button", { name: "Start call" })).toBeFocused();
 });
 
 test("delayed reply renders continuously and Stop keeps the speaker tail out of capture", async ({

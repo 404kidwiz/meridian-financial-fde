@@ -257,8 +257,12 @@ function App() {
           <h1>Meridian Financial</h1>
           {error ? (
             <>
-              <p role="alert">{error}</p>
+              <p role="alert" id="session-error">
+                {error}
+              </p>
               <Chip
+                autoFocus
+                aria-describedby="session-error"
                 disabled={busy}
                 onClick={() =>
                   void switchSession(
