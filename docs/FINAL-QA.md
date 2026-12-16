@@ -1,5 +1,32 @@
 # Meridian release checks · December 16, 2026
 
+## December 16 · Voice follow-up · bd8cbbb
+
+[Source](https://github.com/404kidwiz/meridian-financial-fde/commit/bd8cbbbc0f7caa881fa22fd9172b6cfaf8da7f89) · [CI](https://github.com/404kidwiz/meridian-financial-fde/actions/runs/49886503617) · [Release evidence](voice-advisory-2026-12-16.json) · [Independent audit](ANTIGRAVITY-AUDIT.md)
+
+Cloud Run routed 100% of traffic to `meridian-demo-voice-f4c0f9e5a292`. The deployment check verified all 91 packaged files and the image digest. QA verified 50/50 loan voice turns, 10/10 card lookups and 5/5 text requests. Regional loan first audio measured 942.5 ms at the median and 1,482 ms at p95. Card results were 1,055 and 1,302 ms respectively. The clock stops at the first non-silent packet and excludes speaker playback.
+
+| Sample | Result |
+| --- | --- |
+| [Loans](voice-cloud-run-advisory-2026-12-16.jsonl) · five calls, ten planned turns each | 50 verified, 50 returned. 39 within 1,200 ms. The p95 target is 2,000 ms. Evidence arrived within 957 ms on all 45 reads. All five interruptions flushed within 57 ms. |
+| [Cards](cards-cloud-run-advisory-2026-12-16.jsonl) | 10 verified. Evidence p95 849 ms. |
+| [OpenRouter](planner-cloud-run-advisory-2026-12-16.jsonl) | 5 verified |
+| Mac to public preview | 10/10 verified. First audio in ms by turn — 1061, 1234, 960, 913, 1021, 1671, 1116, 1087, 1012, 1528. |
+| Three simultaneous sessions | 3/3 verified. Two used native recognition. First audio in ms — 2746, 1276, 1977. |
+| Headless Chrome, synthetic microphone | 4/4 matched. Clip end to Web Audio scheduling in ms — 1308, 1549, 1299, 1666. 0 scheduling gaps above 20 ms. |
+| Controlled disconnect | Real Gemini stream closed deliberately at a local endpoint before playback. Recovery in 1941 ms with the original verified answer and generation. |
+| Local regression | 586 backend tests including Chrome, 35 browser journeys and four smoke flows passed. |
+
+### Why the voice path changed
+
+The card recognizer now tolerates a repeated word fragment and inflected search verbs. Concurrent reads share a bounded wait for recognition. The controller validates lookup details from the caller's full request before honoring a model tool call. If the request remains ambiguous, it asks for clarification. The three-second card watchdog bounds waiting for verification. It cannot guarantee that speech will begin within three seconds.
+
+The [first deployed fix](voice-first-run-2026-12-16.json) verified 36 of 50 planned loan turns. Two trials stopped and twelve turns went unrun. One interruption test stopped on reconnect before its trigger. A provider shutdown notice cut off the other call during playback. The controller now defers that notice while capturing speech, awaiting a transcript or playing a reply. A genuine disconnect still activates recovery. Independent QA reproduced the pending-transcript bug and verified the patch with 21 targeted checks.
+
+The earlier built-in browser stalled for 18.05 seconds on Orchard Supply. The Chrome probe uses prerecorded synthetic questions. It measures scheduling and visible evidence. Room echo, physical speaker playback, a sustained multi-instance load and this revision's rollback remain unverified. Earlier rollback evidence applies only to the revisions tested then.
+
+## Earlier release evidence
+
 ## December 16 · Delivery, voice and receipt verification
 
 [Release record](cloud-run-qa-validation-2026-12-16.json) · [Source](https://github.com/404kidwiz/meridian-financial-fde/commit/bfbf3a8e84d42ad9195981e9094abd501f74811c) · [CI](https://github.com/404kidwiz/meridian-financial-fde/actions/runs/49869845193) · [Independent review](ANTIGRAVITY-AUDIT.md)

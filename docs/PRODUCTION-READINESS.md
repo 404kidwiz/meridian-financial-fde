@@ -1,6 +1,6 @@
 # Meridian Financial | Production readiness
 
-**Synthetic preview only.** [Regional QA](FINAL-QA.md) verified 50/50 loan voice turns, 10/10 card lookups and 5/5 text requests. One browser lookup took 18 seconds and needed clarification. See the [reliability limits](FINAL-QA.md#connection-history) before a walkthrough. Submission remains on hold. [Independent review, 74/100](ANTIGRAVITY-AUDIT.md)
+**Synthetic preview only.** [Regional QA](FINAL-QA.md) verified 50/50 loan voice turns, 10/10 card lookups and 5/5 text requests. Browser and concurrent call latency varies. [Independent review](ANTIGRAVITY-AUDIT.md) · [Known limits](FINAL-QA.md#connection-history)
 
 **Decision for reviewers** · Evaluate the customer journey with fictional accounts. Meridian has no connection to a bank, credit bureau or payment network. A submitted request creates a simulated servicing ticket. The balance stays unchanged.
 

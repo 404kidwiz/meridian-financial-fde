@@ -1,5 +1,13 @@
 # Live provider acceptance
 
+## December 16 · Voice follow-up · bd8cbbb
+
+[Source](https://github.com/404kidwiz/meridian-financial-fde/commit/bd8cbbbc0f7caa881fa22fd9172b6cfaf8da7f89) · [CI](https://github.com/404kidwiz/meridian-financial-fde/actions/runs/49886503617) · [Release evidence](voice-advisory-2026-12-16.json) · [Independent audit](ANTIGRAVITY-AUDIT.md)
+
+Cloud Run routed 100% of traffic to `meridian-demo-voice-f4c0f9e5a292`. The deployment check verified all 91 packaged files and the image digest. QA verified 50/50 loan voice turns, 10/10 card lookups and 5/5 text requests. Regional loan first audio measured 942.5 ms at the median and 1,482 ms at p95. Card results were 1,055 and 1,302 ms respectively. The clock stops at the first non-silent packet and excludes speaker playback.
+
+## Earlier release evidence
+
 ## December 16 · Voice and receipt checks on `meridian-demo-voice-9be721b237ad`
 
 In the same region as Cloud Run, QA verified 50/50 loan voice turns. Median first audio was 975 ms and p95 was 1,576 ms. Both loan latency targets passed. In the regional test, card first audio was 1,118 ms at the median and 3,903 ms at p95. Timing ends at the first non-silent packet and excludes device playback. [Final QA](FINAL-QA.md) · [50 loan turns](voice-cloud-run-validation-2026-12-16.jsonl) · [10 card turns](cards-cloud-run-validation-2026-12-16.jsonl)

@@ -1,5 +1,22 @@
 # Meridian Financial · Antigravity release audit
 
+## December 16, 2026 · Voice follow-up bd8cbbb
+
+**79/100 · Share as a synthetic demo with caveats. Hold any real-bank pilot.** Google Antigravity ran Gemini 4 Neon High at high effort in two read-only passes. The first returned 78. The follow-up included the [workflow](../.github/workflows/preview.yml), [GitHub run](https://github.com/404kidwiz/meridian-financial-fde/actions/runs/49886503617), packaged hashes and filtered deployment records. It returned 79 after 39 file reads. This external model review estimates release readiness. Blue Machines has not graded the submission.
+
+### Why the earlier score fell from 78 to 74
+
+Broader tests revealed a browser lookup that took 18.05 seconds and produced two clarifications. Card audio p95 reached 3,903 ms. All three simultaneous calls exceeded three seconds. The reviewer did not allocate an exact point deduction per issue. The regional loan sample passed in both releases.
+
+### What the two follow-up reviews found
+
+- The [current sample](FINAL-QA.md) verified all 50 planned loan turns, ten card reads and five text responses. Loan audio median was 942.5 ms and p95 was 1,482 ms. Card p95 fell to 1,302 ms. The [intermediate release](voice-first-run-2026-12-16.json) verified only 36 of 50 planned turns.
+- The reviewers credited strict merchant and amount validation, bounded waits, late-response suppression, screen-only approvals and idempotency. In three concurrent calls two used native recognition and the slowest response took 2,746 ms. Three of eight Harbor Market clip offsets still deferred to native recognition.
+- The review rubric caps readiness at 84 when a critical path lacks end-to-end verification. Physical microphone, speaker and echo checks and human screen-reader acceptance remain open. The controlled SDK closure and warning regressions do not establish recovery from a naturally occurring upstream shutdown. The earlier rollback used other revisions. The reviewer could inspect the supplied deployment records but could not independently query Cloud Run.
+- A real-bank pilot would require durable authentication and session controls, separate-channel MFA, shared quotas and transaction reconciliation, and multi-instance load and recovery testing.
+
+## Historical assessments
+
 ## December 16, 2026 · Deployed release bfbf3a8
 
 **74/100. Submission remains on hold.** Google Antigravity judged the synthetic take-home demo shareable with caveats. It advised against a real-bank pilot. The score fell from 78 to 74 and remains below the requested score above 95. It is an independent readiness judgment, separate from the pass rates below.
