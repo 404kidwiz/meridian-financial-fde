@@ -98,7 +98,7 @@ For a read using an existing policy and source, register its handler in [workflo
 | `make test` | Isolated Python suite, browser client unit tests and production frontend build |
 | `make smoke` | Read-only loan and card questions against a running keyless API on port 8000 |
 | `cd backend && uv run --frozen python ../scripts/voice_trials.py --report ../docs/voice-gemini-latency.jsonl` | Recheck the 50 local gateway trials offline. Both first-audio targets passed. |
-| `cd backend && uv run --frozen python ../scripts/voice_trials.py --report ../docs/voice-cloud-run-refresh-2026-12-15.jsonl` | Recheck the [latest 50 public voice trials](docs/FINAL-QA.md) offline. All five checks pass. |
+| `cd backend && uv run --frozen python ../scripts/voice_trials.py --report ../docs/voice-cloud-run-review-2026-12-15.jsonl` | Recheck the [latest 50 public voice trials](docs/FINAL-QA.md) offline. All five checks passed. |
 | `make benchmark` | Isolated external HTTP driver, 1/10/50 sessions, faults and action races. Replaces docs/benchmark.json. |
 | `cd frontend && pnpm test:e2e` | Local Chrome against keyless Vite. Resets synthetic accounts. Use `BASE_URL=http://127.0.0.1:8080 pnpm test:e2e` for Docker. |
 

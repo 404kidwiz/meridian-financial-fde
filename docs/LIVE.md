@@ -1,6 +1,10 @@
 # Live provider acceptance
 
-The [latest Cloud Run test](FINAL-QA.md) verified 50/50 synthetic voice turns. Both first-audio targets passed. The median was 1,088 ms and p95 was 1,613 ms. All 45 evidence cards and five interruptions passed. The [current sample](voice-cloud-run-refresh-2026-12-15.jsonl), [earlier timing run](voice-cloud-run-timing-2026-12-15.jsonl) and [first hosted sample](voice-cloud-run-2026-12-15.jsonl) each contain 50 turns. They measure the end of input to the first non-silent packet and exclude connection time, browser buffering and device playback.
+QA verified 50/50 synthetic voice turns. Median first audio was 1,090.5 ms and p95 was 1,650 ms. Both first-audio targets passed. [Current results](FINAL-QA.md) · [All 50 turns](voice-cloud-run-review-2026-12-15.jsonl). The measurement excludes connection setup, browser buffering and device playback.
+
+## Previous Cloud Run release
+
+The [previous Cloud Run test](FINAL-QA.md) verified 50/50 synthetic voice turns. Both first-audio targets passed. The median was 1,088 ms and p95 was 1,613 ms. All 45 evidence cards and five interruptions passed. The [previous sample](voice-cloud-run-refresh-2026-12-15.jsonl), [earlier timing run](voice-cloud-run-timing-2026-12-15.jsonl) and [first hosted sample](voice-cloud-run-2026-12-15.jsonl) each contain 50 turns. They measure the end of input to the first non-silent packet and exclude connection time, browser buffering and device playback.
 
 **December 15 baseline `c2c2138` · intermittent reply audio.** A reviewer heard replies cut in and out on laptop audio. In one Cloud Run trace, Gemini delivered 320–360 ms chunks at about 7.5× real time. Simulated playback showed no gaps even with 30 ms of added delay. That trace cannot exclude network or device issues on the original call. A second possible cause is speaker echo triggering the 60 ms speech detector. We reproduced false interruptions with delayed synthetic playback, then retested the [echo gate](../frontend/src/lib/echoGate.ts) with and without a caller. Physical speaker and headphone checks remain open. For a panel demo, use headphones or push-to-talk.
 

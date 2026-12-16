@@ -1,0 +1,300 @@
+{
+  "public_url": "https://meridian-demo-k3trjsynja-uw.a.run.app",
+  "region": "us-west1",
+  "promotion_verified_utc": "2026-12-16T01:46:03Z",
+  "source_commit": "e773477ab94783988a11ba9b08cdcc014018671d",
+  "revision": "meridian-demo-voice-6b42e6ff6889",
+  "previous_revision": "meridian-demo-voice-38ac39ac5e38",
+  "traffic_percent": 100,
+  "same_revision_before_and_after_sample": true,
+  "build_id": "9abaa07d-e177-4bdf-81ab-2cdefb572687",
+  "build_status": "SUCCESS",
+  "image_digest": "sha256:5539d2a18314089b60091963bd9ba68102677ceeb49d3ca0270a521950207a72",
+  "uploaded_files_sha256_matched": "91/91",
+  "manifest_sha256": "6b42e6ff68897318956589d255fad359ceb5929b8c74a585ae0b935d1b2f2f3c",
+  "checks_at_zero_and_full_traffic": {
+    "health": 200,
+    "homepage": 200,
+    "assets": {
+      "/assets/index-1KnfkcjN.js": "de6ad620575ad5bb8d9124a1d73756d6ca95653c80af05b0edf4778527b2ea71",
+      "/assets/index-Dz9I9Bua.css": "4f49b8438fcbe6566a6510a23bbb71634ea47e9fb3dc35699e00eac9da2a1841"
+    },
+    "personal_loans": {
+      "live": {
+        "text": "Live",
+        "voice": "Live"
+      },
+      "scoped": true,
+      "snapshot": true,
+      "operator_denied": true
+    },
+    "credit_cards": {
+      "live": {
+        "text": "Live",
+        "voice": "Live"
+      },
+      "scoped": true,
+      "snapshot": true,
+      "operator_denied": true
+    }
+  },
+  "local": {
+    "backend_tests": 415,
+    "frontend_tests": 110,
+    "browser_tests_per_build": 28,
+    "smoke_per_build": 4,
+    "builds": [
+      "development",
+      "arm64_container"
+    ],
+    "speech_fixtures": 14,
+    "decoder_pauses": 4,
+    "offline_tour_actions": 36
+  },
+  "browser": {
+    "hosted_synthetic_profiles": 6,
+    "card_transactions": 7,
+    "mic_denial": true,
+    "text_fallback": true,
+    "mobile_viewport": [
+      390,
+      844
+    ],
+    "independent_walkthrough": "The QA agent independently graded the 50-turn capture and recommended a limited synthetic review. On the public app, QA checked the disclosure, compared $5,000 with $2,000, confirmed a synthetic request, reopened its receipt and verified that a fresh visit showed no requests. QA switched through all six profiles, checked the 390 \u00d7 844 phone layout and verified fallback to text after microphone denial. Pending, reversed and expired charges offered no dispute. The selected Northline Cafe purchase offered a dispute. A follow-up test looked for the amount in a loan-only element after the card action had appeared. The amount and merchant were verified in the local browser suite. The hosted walkthrough used eight text turns. QA also independently passed all 15 local journey tests and the microphone denial test."
+  },
+  "voice": {
+    "start_utc": "2026-12-16T01:46:24Z",
+    "finish_utc": "2026-12-16T01:57:16Z",
+    "sample": "voice-cloud-run-review-2026-12-15.jsonl",
+    "accounts": "Marcus Vance, personal loan only",
+    "measurement": "End of synthetic speech to first non-silent response packet, excluding setup, playout and device latency.",
+    "summary": {
+      "n": 50,
+      "passed": 50,
+      "median_ms": 1090.5,
+      "p95_ms": 1650,
+      "max_ms": 3157,
+      "over_2000_ms": 1,
+      "recovered": 0
+    },
+    "by_route": {
+      "verified_read": {
+        "n": 44,
+        "passed": 44,
+        "median_ms": 1083.5,
+        "p95_ms": 1536,
+        "max_ms": 1616,
+        "over_2000_ms": 0,
+        "recovered": 0
+      },
+      "native": {
+        "n": 6,
+        "passed": 6,
+        "median_ms": 1625.0,
+        "p95_ms": 3157,
+        "max_ms": 3157,
+        "over_2000_ms": 1,
+        "recovered": 0
+      }
+    },
+    "by_call": [
+      {
+        "n": 10,
+        "passed": 10,
+        "median_ms": 1120.5,
+        "p95_ms": 3157,
+        "max_ms": 3157,
+        "over_2000_ms": 1,
+        "recovered": 0
+      },
+      {
+        "n": 10,
+        "passed": 10,
+        "median_ms": 1083.5,
+        "p95_ms": 1605,
+        "max_ms": 1605,
+        "over_2000_ms": 0,
+        "recovered": 0
+      },
+      {
+        "n": 10,
+        "passed": 10,
+        "median_ms": 1095.0,
+        "p95_ms": 1654,
+        "max_ms": 1654,
+        "over_2000_ms": 0,
+        "recovered": 0
+      },
+      {
+        "n": 10,
+        "passed": 10,
+        "median_ms": 1101.0,
+        "p95_ms": 1650,
+        "max_ms": 1650,
+        "over_2000_ms": 0,
+        "recovered": 0
+      },
+      {
+        "n": 10,
+        "passed": 10,
+        "median_ms": 1120.0,
+        "p95_ms": 1568,
+        "max_ms": 1568,
+        "over_2000_ms": 0,
+        "recovered": 0
+      }
+    ],
+    "by_question": {
+      "explain": {
+        "n": 5,
+        "passed": 5,
+        "median_ms": 1092,
+        "p95_ms": 1113,
+        "max_ms": 1113,
+        "over_2000_ms": 0,
+        "recovered": 0
+      },
+      "compare": {
+        "n": 5,
+        "passed": 5,
+        "median_ms": 1300,
+        "p95_ms": 3157,
+        "max_ms": 3157,
+        "over_2000_ms": 1,
+        "recovered": 0
+      },
+      "change": {
+        "n": 5,
+        "passed": 5,
+        "median_ms": 1045,
+        "p95_ms": 1070,
+        "max_ms": 1070,
+        "over_2000_ms": 0,
+        "recovered": 0
+      },
+      "latest": {
+        "n": 5,
+        "passed": 5,
+        "median_ms": 1002,
+        "p95_ms": 1081,
+        "max_ms": 1081,
+        "over_2000_ms": 0,
+        "recovered": 0
+      },
+      "history": {
+        "n": 5,
+        "passed": 5,
+        "median_ms": 1042,
+        "p95_ms": 1158,
+        "max_ms": 1158,
+        "over_2000_ms": 0,
+        "recovered": 0
+      },
+      "interrupt": {
+        "n": 5,
+        "passed": 5,
+        "median_ms": 1600,
+        "p95_ms": 1654,
+        "max_ms": 1654,
+        "over_2000_ms": 0,
+        "recovered": 0
+      },
+      "payoff": {
+        "n": 5,
+        "passed": 5,
+        "median_ms": 1076,
+        "p95_ms": 1148,
+        "max_ms": 1148,
+        "over_2000_ms": 0,
+        "recovered": 0
+      },
+      "shorter": {
+        "n": 5,
+        "passed": 5,
+        "median_ms": 1151,
+        "p95_ms": 1536,
+        "max_ms": 1536,
+        "over_2000_ms": 0,
+        "recovered": 0
+      },
+      "fees": {
+        "n": 5,
+        "passed": 5,
+        "median_ms": 1083,
+        "p95_ms": 1115,
+        "max_ms": 1115,
+        "over_2000_ms": 0,
+        "recovered": 0
+      },
+      "currency": {
+        "n": 5,
+        "passed": 5,
+        "median_ms": 1499,
+        "p95_ms": 1616,
+        "max_ms": 1616,
+        "over_2000_ms": 0,
+        "recovered": 0
+      }
+    },
+    "setup_ms": [
+      7179,
+      504,
+      542,
+      506,
+      471
+    ],
+    "grounding_warnings": 0,
+    "verifier": {
+      "turns": 50,
+      "verified": 50,
+      "verified_read_turns": 44,
+      "recovered_turns": 0,
+      "audio_median_ms": 1090.5,
+      "audio_p95_ms": 1650,
+      "audio_within_target": 34,
+      "stages_ms": {
+        "dispatch": {
+          "n": 50,
+          "median": 35.28,
+          "p95": 74.57
+        },
+        "endpoint_to_pcm": {
+          "n": 50,
+          "median": 533.94,
+          "p95": 1098.71
+        },
+        "endpoint_to_tool": {
+          "n": 50,
+          "median": 0.35,
+          "p95": 457.51
+        },
+        "result_to_pcm": {
+          "n": 50,
+          "median": 497.35,
+          "p95": 790.99
+        },
+        "transcript_wait": {
+          "n": 50,
+          "median": 0.03,
+          "p95": 0.31
+        },
+        "upstream_gap": {
+          "n": 45,
+          "median": 0,
+          "p95": 0
+        }
+      },
+      "cards_within_target": 45,
+      "card_max_ms": 2585,
+      "flush_max_ms": 159,
+      "gates": {
+        "functional": true,
+        "audio_median": true,
+        "audio_p95": true,
+        "evidence": true,
+        "interrupt": true
+      }
+    },
+    "input_sha256": "da0d1f2837d7ebeafad00f52ae21bbff67e056ffe323a97d3d0b6deb080f068c"
+  }
+}
