@@ -42,7 +42,7 @@ jobs:
           docker build --tag meridian:ci .
           service=$(docker run --rm -d -p 127.0.0.1:8080:8080 meridian:ci)
           trap 'docker stop "$service" >/dev/null || true' EXIT
-          curl --retry 15 --retry-connrefused --retry-delay 1 -fsS http://127.0.0.1:8080/api/health
+          curl --retry 15 --retry-all-errors --retry-delay 1 --max-time 4 -fsS http://127.0.0.1:8080/api/health
           docker exec "$service" python -c 'import os; from app.voice import read_model; assert os.getuid() != 0 and read_model.installed()'
           backend/.venv/bin/python scripts/smoke.py --base http://127.0.0.1:8080
       - name: Exercise the built app with synthetic accounts
