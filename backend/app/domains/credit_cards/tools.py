@@ -2,30 +2,60 @@ import re
 from datetime import date
 
 from app.domains.evidence import card, citation, result, rule, terms, unavailable, usd
-from app.domains.guided import NUMBER, TRANSACTION_ID, WORD_AMOUNT
+from app.domains.guided import CARD_DATE, NUMBER, TRANSACTION_ID, WORD_AMOUNT, card_text
 
-# Only discard words that cannot identify a different transaction. A unique
-# amount alone cannot override a customer-supplied merchant description.
-CHARGE_WORDS = frozenset(
-    "please i can could would you me want like to need help with review find check show look up "
-    "dispute challenge contest file submit request open a an the my on for of at from by "
-    "posted should how do whether what if and this that it one charge purchase transaction usd us dollars dollar eligible is".split()
+# Match the request verb only at the start. A bag of permitted words would erase
+# an unknown merchant such as "Open" in "Dispute the $489 charge from Open".
+_LEAD = re.compile(
+    r"^(?:please )?(?:(?:i (?:want|need|would like) to|(?:can|could|would) you(?: help me)?|"
+    r"can i|should i|how do i|how can i|help me|what if i) )?"
+    r"(?:(?:file|submit|request|open) (?:a )?dispute(?: for| on)?|"
+    r"(?:review|find|check|show|look up)(?: me)?|dispute|challenge|contest|"
+    r"i (?:don't recognize|do not recognize|never authorized|need help with))\b *"
 )
+_NOUN = r"(?:charge|purchase|transaction)"
+# @ represents a ledger selector, never arbitrary customer words.
+_DETAILS = re.compile(rf"(?:the |a |my )?(?:posted )?(?:@ )*(?:(?:posted )?{_NOUN}(?: @)*|@)")
+_MONTHS = "jan feb mar apr may jun jul aug sep oct nov dec".split()
 
 
 def _identifies_charge(text: str, named: list[dict], amount: int | None, request: bool) -> bool:
-    text = re.sub(r"\bi (?:don['’]t recognize|do not recognize|never authorized)\b", " ", text)
-    text = re.sub(r"\bi['’]d\b", "i would", text)
-    text = re.sub(r"\bon (?:my |the )?(?:credit )?card\b", " ", text)
-    if not request:
-        text = re.sub(r"\bthe posted (?=charge\b|transaction\b)", "that ", text)
-    for item in named:
-        text = text.replace(item["merchant"].casefold(), " ")
-    if amount is not None:
-        text = WORD_AMOUNT.sub(" ", NUMBER.sub(" ", text))
-    if not set(re.findall(r"\w+", text)) <= CHARGE_WORDS:
+    if "@" in text:
         return False
-    return bool(named or amount is not None or re.search(r"\b(this|that|it)\b", text))
+    text = re.sub(r"\bi'd\b", "i would", text.replace("’", "'"))
+    text = re.sub(r"\bon (?:my |the )?(?:credit )?card\b", " ", text)
+    text = TRANSACTION_ID.sub(" @ ", text)
+    text = CARD_DATE.sub(" @ ", text)
+    text = re.sub(r"\b(?:on|from|dated) +@", "@", text)
+    for item in named:
+        merchant = re.escape(item["merchant"].casefold())
+        text = re.sub(r"\b(?:(?:at|from|by|with|to) )?" + merchant + r"\b", " @ ", text)
+    if amount is not None:
+        # The shared amount parser already validated the whole numeric expression.
+        text = WORD_AMOUNT.sub("@", NUMBER.sub("@", text))
+        text = re.sub(r"@(?:[- ](?:and )?@)+", "@", text)
+        text = re.sub(r"\b(?:of|for) +(?=(?:usd *)?\$? *@)", "", text)
+        text = re.sub(r"(?:\busd *|\$ *)?@(?: *(?:usd|(?:us )?dollars?)\b)?", " @ ", text)
+    text = " ".join(text.strip(" ?!.,").split())
+    if not request and text.startswith("is ") and text.endswith(" eligible"):
+        text = text.removeprefix("is ").removesuffix(" eligible")
+    details = _LEAD.sub("", text).removesuffix(" please")
+    if "@" in details:
+        return bool(_DETAILS.fullmatch(details))
+    if not request and details in {"the posted charge", "the posted transaction"}:
+        return True
+    return bool(re.fullmatch(rf"(?:it|(?:this|that)(?: {_NOUN}| one)?)", details))
+
+
+def _matches_date(item: dict, supplied: re.Match) -> bool:
+    if supplied["iso"]:
+        return item["date"] == supplied["iso"]
+    posted = date.fromisoformat(item["date"])
+    return (
+        _MONTHS[posted.month - 1] == supplied["month"][:3]
+        and posted.day == int(supplied["day"])
+        and (not supplied["year"] or posted.year == int(supplied["year"]))
+    )
 
 
 def review_charge(session, data: dict, amount: int | None, request: bool, message: str) -> dict:
@@ -46,34 +76,36 @@ def review_charge(session, data: dict, amount: int | None, request: bool, messag
         )
     previous = session.last_scenario or {}
     selection = previous.get("transaction_id") if previous.get("intent") == "review_charge" else None
-    text = message.casefold()
+    text = card_text(message)
     # The card and one merchant share a brand. Never use the product as the merchant.
     text = re.sub(r"\b(?:(?:on|with) (?:my |the )?)?apex rewards visa\b", " ", text)
     references = TRANSACTION_ID.findall(text)
-    text = TRANSACTION_ID.sub("this", text)
+    dates = list(CARD_DATE.finditer(text))
     named = [
         t
         for t in account["transactions"]
         if re.search(r"\b" + re.escape(t["merchant"].casefold()) + r"\b", text)
     ]
-    if len(references) > 1 or not _identifies_charge(text, named, amount, request):
+    if len(references) > 1 or len(dates) > 1 or not _identifies_charge(text, named, amount, request):
         return {
             "text": "Which charge do you mean? Choose it in Activity & requests or give the merchant and USD amount.",
             "last_scenario": None,
             "supersede": True,
         }
-    if amount is None and not named and not references and not selection:
+    if amount is None and not named and not references and not dates and not selection:
         return {"text": "Which charge would you like to review? Please give the USD amount."}
     # A new amount or merchant must never silently reuse a prior selection.
     matches = named or account["transactions"]
+    if dates:
+        matches = [t for t in matches if _matches_date(t, dates[0])]
     if references:
         matches = [t for t in matches if t["transaction_id"].casefold() == references[0]]
     if amount is not None:
         matches = [t for t in matches if t["amount_cents"] == amount]
-    elif not named and not references:
+    elif not named and not references and not dates:
         matches = [t for t in matches if t["transaction_id"] == selection]
     if len(matches) != 1 or len(named) > 1:
-        prompt = "I couldn't match a single charge. Please check the transaction amount."
+        prompt = "I couldn't match a single charge. Please check the merchant, date and amount in Activity & requests."
         if len(matches) > 1:
             options = " or ".join(t["merchant"] for t in matches)
             prompt = f"Which charge do you mean, {options}? Choose it in Activity & requests or include the merchant and amount."

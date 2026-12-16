@@ -326,6 +326,12 @@ async def test_duplicate_card_amount_requires_selection_and_retires_previous(cli
         "Dispute the $489 bookstore charge",
         "Dispute the $489 Apex Hardware charge",
         "Dispute the $489 Apex Cloud Digital Plus charge",
+        "Dispute the $489 charge from Open",
+        "Dispute the $489 charge at Check",
+        "Dispute the $489 Help charge",
+        "Dispute the $489 charge by Look Up",
+        "Dispute the $489 charge from Apex Cloud",
+        "Dispute the $489 charge from Apex Cloud Digital Help",
         "Dispute a different $489 charge",
         "Dispute TXN-CC-7721 and TXN-CC-7719",
     ],
@@ -398,9 +404,41 @@ async def test_natural_dispute_and_selection_change(client, phrase):
         "Review the posted $489 charge",
         "Should I dispute the $489 charge?",
         "How do I dispute the $489 charge?",
+        "What if I dispute the $489 charge?",
+        "I need help with the $489 purchase.",
+        "Can you help me dispute the $489 purchase?",
+        "Review the $489 posted charge.",
     ):
         assert (await flow.turn(read))["transaction_review"]["merchant"] == "Apex Cloud Digital"
     action = (await flow.turn(phrase))["pending_action"]
     assert action["transaction_id"] == "TXN-CC-7721"
     await flow.turn("Something else")
     assert (await flow.approve(action)).is_error
+    assert "pending_action" not in await flow.turn("Dispute this charge")
+
+
+async def test_charge_date_and_merchant_must_match_same_transaction(client):
+    flow = await Journey(client).login(workflow="credit_cards")
+    selection = await flow.turn("Review the $27.50 purchase on Dec 5")
+    assert selection["transaction_review"]["merchant"] == "Northline Cafe"
+    draft = (await flow.turn("Dispute this charge"))["pending_action"]
+    assert draft["transaction_id"] == "TXN-CC-7718"
+    mismatch = await flow.turn("Dispute the $27.50 Juniper Books charge on December 5, 2026")
+    assert "pending_action" not in mismatch and "transaction_review" not in mismatch
+    assert (await flow.approve(draft)).is_error
+    assert "pending_action" not in await flow.turn("Dispute this charge")
+    unclear = await flow.turn("Dispute the $27.50 purchase on 12/5")
+    assert "YYYY-MM-DD" in unclear["delta"]["text"] and "pending_action" not in unclear
+    for message in (
+        "Dispute the $489 charge on 2025-12-08",
+        "Dispute the $489 charge on February 30",
+        "Dispute the $489 charge on December 8 and December 7",
+        "Dispute the charge from December 8",
+    ):
+        reply = await flow.turn(message)
+        assert "pending_action" not in reply and "transaction_review" not in reply
+    selected = await flow.turn("Dispute the $27.50 charge on 2026-12-07")
+    assert selected["pending_action"]["transaction_id"] == "TXN-CC-7719"
+    for merchant in ("Northline Café", "North Line Cafe", "North Line Café"):
+        selected = await flow.turn(f"Review my {merchant} purchase")
+        assert selected["transaction_review"]["transaction_id"] == "TXN-CC-7718"

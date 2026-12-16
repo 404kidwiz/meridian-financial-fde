@@ -6,10 +6,25 @@ from decimal import Decimal
 from app.mock_enterprise.seed import CARDS, PROFILES
 from .evidence import SMALL, TENS, words
 
-# Keep currency checks shared by guided text, provider tools and voice. Codes
-# that are common English words require uppercase next to an amount.
 TRANSACTION_ID = re.compile(r"\bTXN-CC-\d+\b", re.I)
 MERCHANTS = {t["merchant"].casefold() for c in CARDS.values() for t in c["transactions"]}
+# Numeric dates with ambiguous day/month order must be clarified.
+CARD_DATE = re.compile(
+    r"\b(?:(?P<iso>\d{4}-\d{2}-\d{2})|"
+    r"(?P<month>jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|jun(?:e)?|jul(?:y)?|"
+    r"aug(?:ust)?|sep(?:tember)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)\.? "
+    r"(?P<day>\d{1,2})(?:st|nd|rd|th)?(?:,? (?P<year>\d{4}))?)\b",
+    re.I,
+)
+
+
+def card_text(text: str) -> str:
+    """Accept common spoken and accented spellings without partial merchant matches."""
+    return re.sub(r"\bnorth ?line caf[eé]\b", "northline cafe", text.casefold())
+
+
+# Keep currency checks shared by guided text, provider tools and voice. Codes
+# that are common English words require uppercase next to an amount.
 CURRENCY_CODES = (
     "aed afn amd ang aoa ars awg azn bam bbd bdt bgn bhd bif bmd bnd bob bov brl bsd btn bwp byn bzd "
     "cdf che chf chw clf clp cny cop cou crc cup cve czk djf dkk dop dzd egp ern etb fjd fkp gel ghs gip "
@@ -45,9 +60,11 @@ AMOUNT_TOOLS = {
 STRATEGY_TOOLS = AMOUNT_TOOLS - {"review_charge", "request_dispute"}
 
 
-def amount(text: str) -> int | None:
+def amount(text: str, *, card: bool = False) -> int | None:
     """Return None for omitted amounts and -1 for invalid or ambiguous amounts."""
     text = TRANSACTION_ID.sub(" ", text)
+    if card:
+        text = CARD_DATE.sub(" ", text)
     text = re.sub(r"\bone[- ]time\b", "", text, flags=re.I)
     text = re.sub(r"\b(?:current|last|previous|this|that) one\b", "", text.lower().strip())
     if re.search(
@@ -190,9 +207,11 @@ def parse(session, message: str) -> tuple[str, dict]:
         text,
     ):
         return "review_request", {}
-    value = amount(text)
+    is_card = session.workflow_id == "credit_cards"
+    value = amount(text, card=is_card)
     args = {"raw_amount_text": message if value is not None else "", "currency": "USD"}
-    if session.workflow_id == "credit_cards":
+    if is_card:
+        text = card_text(text)
         if (
             not negated
             and re.search(
@@ -205,6 +224,7 @@ def parse(session, message: str) -> tuple[str, dict]:
         if (
             session.last_scenario is not None
             or TRANSACTION_ID.search(text)
+            or CARD_DATE.search(text)
             or any(merchant in text for merchant in MERCHANTS)
             or re.search(r"charge|transaction|purchase|merchant|apex|posted interest|dispute", text)
             or value is not None

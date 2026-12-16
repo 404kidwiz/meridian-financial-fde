@@ -763,6 +763,25 @@ test("changing charges retires the prior dispute control and evidence", async ({
   await expect(
     page.getByRole("heading", { name: "Apex Cloud Digital" }),
   ).toHaveCount(0);
+  await input.fill("Something else");
+  await input.press("Enter");
+  await expect(page.locator(".proposal")).toHaveCount(0);
+  await input.fill("Dispute this charge");
+  await input.press("Enter");
+  await expect(page.getByRole("log")).toContainText("Please give the USD amount");
+  await expect(page.locator(".proposal")).toHaveCount(0);
+  await expect(dispute).toHaveCount(0);
+  await input.fill("Review the $27.50 purchase on December 5");
+  await input.press("Enter");
+  await expect(
+    page.getByRole("heading", { name: "Northline Cafe" }),
+  ).toBeVisible();
+  await dispute.click();
+  await expect(page.locator(".proposal")).toContainText("Northline Cafe");
+  await input.fill("Dispute the $489 charge from Open");
+  await input.press("Enter");
+  await expect(page.locator(".proposal")).toHaveCount(0);
+  await expect(dispute).toHaveCount(0);
 });
 
 test("resuming a verified review after viewing a receipt restores the same challenge", async ({

@@ -201,15 +201,21 @@ async def _dispatch(session, name: str, arguments: dict, message: str) -> dict:
     value = choice = None
     if name in AMOUNT_TOOLS:
         raw = arguments["raw_amount_text"]
-        value = amount(message)
+        is_card = session.workflow_id == "credit_cards"
+        value = amount(message, card=is_card)
         if (
             arguments["currency"].upper() != "USD"
             or FOREIGN.search(raw)
-            or amount(raw) != value
+            or amount(raw, card=is_card) != value
             or (session.currency == "awaiting_usd" and not USD.search(message))
         ):
             return _clarify(session)
         if value is not None and value <= 0:
+            if is_card and re.search(r"\b\d{1,2}[/-]\d{1,2}\b", message):
+                return {
+                    "text": "Please write the date as December 5 or YYYY-MM-DD, or select the charge in Activity & requests.",
+                    "supersede": True,
+                }
             return {
                 "text": "Please give one positive USD amount with at most two decimal places.",
                 "supersede": True,
