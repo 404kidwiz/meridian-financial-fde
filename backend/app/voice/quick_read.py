@@ -39,7 +39,7 @@ def _card_lookup(text: str) -> bool:
     """Only a complete, explicit merchant or USD lookup can skip native recognition."""
     query = card_text(text).strip(" .?!,")
     match = re.fullmatch(
-        r"(?:please )?(?:review|find|show|check|look up)(?: me)? (?:the |my )?"
+        r"(?:please )?(?:review|find|show|check|look up)(?: me)? (?:the |my |a )?"
         r"(.+) (?:transaction|charge|purchase)",
         query,
     )
@@ -55,9 +55,32 @@ def _card_lookup(text: str) -> bool:
     return all(WORD_AMOUNT.fullmatch(word) or word == "and" for word in words)
 
 
+def _merchant_retry(text: str) -> str:
+    """Repair a stutter on the second pass, subject to merchant agreement below."""
+    # CTC can repeat part of a syllable in the final noun. Never fuzzy-match
+    # a merchant or modify an amount, and require the entire command to parse.
+    suffix = re.search(r"\btrans([a-z]{1,5})action(?=[ .?!,]*$)", text, re.I)
+    if suffix and suffix[1].lower() in "trans":
+        fixed = text[: suffix.start()] + "transaction" + text[suffix.end() :]
+        if not USD.search(fixed) and _card_lookup(fixed):
+            return fixed
+    return text
+
+
+def _amount_read(text: str) -> str:
+    """Accept an inflected opening verb only before an explicit USD lookup."""
+    lead = re.match(r"^(?:please )?(reviews|showed) (?=(?:the|my|a) )", text, re.I)
+    if lead and USD.search(text):
+        verb = "review" if lead[1].lower() == "reviews" else "show"
+        fixed = text[: lead.start(1)] + verb + text[lead.end(1) :]
+        if _card_lookup(fixed):
+            return fixed
+    return text
+
+
 def recognize_card(decode: Callable[[bytes], str], pcm: bytes) -> str:
     """Try a slower decoder input once for a short, unclear merchant lookup."""
-    first = decode(pcm)
+    first = _amount_read(decode(pcm))
     query = card_text(first).strip(" .?!,")
     if (
         not query
@@ -88,7 +111,7 @@ def recognize_card(decode: Callable[[bytes], str], pcm: bytes) -> str:
         pos = i / ratio
         j = int(pos)
         slower.append(round(samples[j] + (samples[j + 1] - samples[j]) * (pos - j)))
-    second = decode(slower.tobytes())
+    second = _merchant_retry(decode(slower.tobytes()))
     if not _card_lookup(second) or USD.search(second):
         return first
     # The second reading needs a full ledger name and at least one entire

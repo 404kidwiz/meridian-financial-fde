@@ -68,9 +68,9 @@ def _load():
     busy = Lock()
 
     def recognize(pcm: bytes) -> str:
-        # Keep inference bounded even with overlapping calls. Under contention
-        # the other caller simply uses the existing native Live path.
-        if not busy.acquire(blocking=False):
+        # Queue brief overlaps on the worker thread inside the 280 ms speech
+        # boundary window. A longer backlog defers to native Live as before.
+        if not busy.acquire(timeout=0.24):
             return ""
         try:
             stream = model.create_stream()

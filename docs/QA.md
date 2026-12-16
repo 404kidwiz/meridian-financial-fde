@@ -2,6 +2,10 @@
 
 See the [December 16 release checks](FINAL-QA.md) for current test counts and limits. The rest of this document records the December 14 checkpoint, including the earlier submission retest on `0c5be70`.
 
+### Isolated Gemini disconnect check
+
+On macOS with the local voice model installed and a server key in the project environment, run `cd backend && uv run --frozen python ../scripts/voice_disconnect_smoke.py --live`. This opt-in smoke test uses two billable Gemini Live connections, an ephemeral loopback server, temporary synthetic data and a synthesized question. It closes the actual provider stream after sending the verified result. It requires a fresh stream, a matching generation, disconnect telemetry and a completed answer. It leaves the shared preview alone.
+
 **Historical checkpoint date** · December 14, 2026
 
 **Scope:** Keyless local and Docker demo, including browser usability, action safety, failure recovery, authentication, and PII handling.

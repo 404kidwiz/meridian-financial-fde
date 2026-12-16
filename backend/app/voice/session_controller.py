@@ -24,6 +24,7 @@ from app.voice.transport import Browser, Command, Provider
 
 SETUP_TIMEOUT = 10
 ANSWER_TIMEOUT = 8
+CARD_INPUT_TIMEOUT = 3.0
 INPUT_DRAIN_TIMEOUT = 0.08  # Four 20 ms microphone frames.
 RECOVERY_CAUSES = {"backlog", "go_away", "disconnect", "timeout", "stalled", "silent"}
 # Bound time waiting for the first packet after a verified result. Preserve
@@ -154,6 +155,9 @@ def _usd_question(text: str) -> bool:
 
 def _settled_read_only(session: SessionState, reply: Reply, name: str) -> bool:
     """Shorten stability wait only when an unflagged read-only transcript is clearly complete."""
+    if name == "review_charge":
+        selected = quick_read.select(session, reply.customer)
+        return bool(selected and selected[0] == name and reply.customer.strip().endswith((".", "?")))
     if name not in ACCOUNT_READS | {"simulate_prepayment", "compare_payment"}:
         return False
     text = reply.customer.strip()
@@ -194,6 +198,7 @@ class Call:
         self.readback_pending = False
         self.setup_ms = 0
         self.endpoint: float | None = None
+        self.card_answered = False
         self.ignore_output = False
         self.draining_clarification = False
         self.awaiting_replacement = False
@@ -228,12 +233,41 @@ class Call:
             self.timer.cancel()
             self.timer = None
         if reply and not reply.calls and not self.paused:
+            # Partial ASR updates must not restart the entire wait after a
+            # card question. Tools, approved tickets and streaming answers
+            # keep their existing independent deadlines.
+            endpoint = self.endpoint
+            waiting_for_card = (
+                endpoint is not None
+                and self.session.workflow_id == "credit_cards"
+                and not reply.selected_call_id
+                and not reply.ticket_readback
+                and not reply.discarded_turn
+                and not reply.audio
+                and not reply.verified_text
+                and not self.session.pending_action_id
+                and not self.ticket
+            )
 
             def expired():
                 if self.timer is handle and self.reply is reply and self.session.current(reply.turn):
+                    if waiting_for_card:
+                        if (
+                            self.endpoint == endpoint
+                            and self.ready
+                            and not self.stop.is_set()
+                            and not self.paused
+                            and not self.text_active
+                        ):
+                            reply.timings["card_input_timeout"] = elapsed_ms(endpoint)
+                            self.deliver(reply, CLARIFICATION, [CLARIFICATION_PCM])
+                            self.finish(reply)
+                        return
                     self.recover("stalled")
 
             timeout = ANSWER_TIMEOUT
+            if waiting_for_card:
+                timeout = min(timeout, max(0, endpoint + CARD_INPUT_TIMEOUT - time.monotonic()))
             if reply.retry_deadline is not None and not reply.audio:
                 timeout = min(timeout, max(0, reply.retry_deadline - time.monotonic()))
             if reply.generation_done and reply.audio:
@@ -488,7 +522,10 @@ class Call:
             boundary = started
             window = TRANSCRIPT_TIMEOUT
             if (
-                name in ACCOUNT_READS | {"simulate_prepayment", "compare_payment"}
+                (
+                    name in ACCOUNT_READS | {"simulate_prepayment", "compare_payment"}
+                    or (name == "review_charge" and _settled_read_only(self.session, reply, name))
+                )
                 and self.endpoint
                 and reply.last_transcript
                 and reply.transcription_finished is None
@@ -581,6 +618,31 @@ class Call:
                 or (call.name in ACCOUNT_READS and not reply.customer.strip())
             ):
                 await self.verified_input(reply, call.name)
+            # A provider-suggested amount is not a substitute for a final
+            # transcript. Do not dispatch an empty read or ask twice.
+            card_args = None
+            if call.name == "review_charge" and reply.final_input.is_set():
+                # A blank provider amount is ambiguous too. Require the same
+                # complete customer selector as the local read path.
+                selected = quick_read.select(self.session, reply.customer)
+                if selected and selected[0] == "review_charge":
+                    card_args = selected[1]
+            if call.name == "review_charge" and card_args is None:
+                reply.clarifying = True
+                self.respond(reply, call, {"error": CLARIFICATION})
+                if (
+                    self.endpoint is not None
+                    and self.ready
+                    and not self.stop.is_set()
+                    and self.reply is reply
+                    and self.session.current(turn)
+                    and not reply.replacement
+                    and not self.ticket
+                    and not self.session.pending_action_id
+                ):
+                    self.deliver(reply, CLARIFICATION, [CLARIFICATION_PCM])
+                    self.finish(reply)
+                return
             if (
                 reply.clarifying
                 or _unclear_fragment(reply.customer)
@@ -622,7 +684,7 @@ class Call:
                 watcher = asyncio.create_task(self.status(reply))
                 try:
                     dispatch = time.monotonic()
-                    name, args = call.name, call.args or {}
+                    name, args = call.name, card_args if card_args is not None else call.args or {}
                     if refresh and name in PROJECTION_READS:
                         # Re-parse only after transcript stability. Never infer an
                         # amount from history or promote a correction to an action.
@@ -783,6 +845,10 @@ class Call:
     def finish(self, reply):
         self.cancel_first_speech(reply)
         reply.reads.close()
+        # Late native input, tool calls or duplicate output after a card
+        # endpoint cannot create a second turn without microphone activity.
+        if self.endpoint is not None and self.session.workflow_id == "credit_cards":
+            self.card_answered = True
         self.endpoint = None
         self.timer_for(None)
         if not reply.assistant:
@@ -826,6 +892,11 @@ class Call:
         if msg.go_away:
             self.recover("go_away")
             return
+        sc = msg.server_content
+        if self.card_answered and not self.reply:
+            if self.draining_clarification and sc and sc.turn_complete:
+                self.ignore_output = self.draining_clarification = False
+            return
         if msg.tool_call_cancellation and self.reply:
             for cid in msg.tool_call_cancellation.ids or []:
                 self.reply.canceled.add(cid)
@@ -834,7 +905,6 @@ class Call:
                     # finally block. Restore the deadline even in that race.
                     task.cancel()
                     self.timer_for(self.reply)
-        sc = msg.server_content
         if sc and sc.interrupted:
             if self.pending_interrupt_ack:
                 # We already retired this lookup on activity_start. A late
@@ -1038,6 +1108,35 @@ class Call:
                     return
                 chunks = [bytes(reply.usd_audio)]
                 reply.usd_audio.clear()
+        self.deliver(reply, output, chunks)
+        if reply.clarifying:
+            # Our local clip is complete. Do not keep capture closed for the
+            # duration of Live's discarded speech or arm a stall watchdog.
+            # Ignore its remaining output until its boundary or fresh input.
+            self.finish(reply)
+            self.ignore_output = self.draining_clarification = not sc.turn_complete
+            await self.readback()
+            return
+        if sc.generation_complete and reply.audio and not (reply.generation_done or sc.turn_complete):
+            self.emit(reply, "audio_end")
+            reply.generation_done = True
+            self.timer_for(reply)
+        if sc.turn_complete and not reply.calls:
+            if reply.audio:
+                self.finish(reply)
+                await self.readback()
+            elif (
+                reply.verified_text
+                and not reply.silent_retried
+                and not reply.discarded_turn
+                and self.ready
+            ):
+                # Recover a silent post-tool turn once on the same live stream.
+                self.retry_verified(reply)
+            else:
+                self.recover("silent")
+
+    def deliver(self, reply: Reply, output: str | None, chunks: list[bytes]):
         if output:
             self.finalize_input(reply)
             self.timer_for(reply)
@@ -1074,32 +1173,6 @@ class Call:
                 )
             reply.playout_until = max(reply.playout_until, now) + len(pcm) / 48000
             self.browser.emit(pcm, reply.turn.generation)
-        if reply.clarifying:
-            # Our local clip is complete. Do not keep capture closed for the
-            # duration of Live's discarded speech or arm a stall watchdog.
-            # Ignore its remaining output until its boundary or fresh input.
-            self.finish(reply)
-            self.ignore_output = self.draining_clarification = not sc.turn_complete
-            await self.readback()
-            return
-        if sc.generation_complete and reply.audio and not (reply.generation_done or sc.turn_complete):
-            self.emit(reply, "audio_end")
-            reply.generation_done = True
-            self.timer_for(reply)
-        if sc.turn_complete and not reply.calls:
-            if reply.audio:
-                self.finish(reply)
-                await self.readback()
-            elif (
-                reply.verified_text
-                and not reply.silent_retried
-                and not reply.discarded_turn
-                and self.ready
-            ):
-                # Recover a silent post-tool turn once on the same live stream.
-                self.retry_verified(reply)
-            else:
-                self.recover("silent")
 
     def retry_verified(self, reply: Reply, *, reconnected=False):
         self.cancel_first_speech(reply)
@@ -1224,6 +1297,7 @@ class Call:
             if ended:
                 self.endpoint = time.monotonic()
             elif not was_active and getattr(provider, "active", False):
+                self.card_answered = False
                 self.endpoint = None
                 # An unfinished utterance can already have a speculative reply.
                 # Pausing in an amount does not make its continuation a new turn.
