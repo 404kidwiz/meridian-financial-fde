@@ -1,5 +1,30 @@
 # Live provider acceptance
 
+## December 16 · Restored release c3cf324
+
+[GitHub CI](https://github.com/404kidwiz/meridian-financial-fde/actions/runs/49896627180) · [Live checks](voice-recovery-2026-12-16.json) · [Independent audit](ANTIGRAVITY-AUDIT.md)
+
+The public preview serves `meridian-demo-voice-ff00ba98ac43`. QA verified 50/50 loan voice turns, 10/10 card lookups and 5/5 text requests. Regional loan first audio measured 866 ms at the median and 1,463 ms at p95. Card results were 845 and 999 ms respectively. This measures first non-silent audio at the socket. Browser and physical playback add separate delays.
+
+| Test | Result |
+| --- | --- |
+| [Regional loans](voice-cloud-run-restored-2026-12-16.jsonl) | 50 returned, 50 verified, 43 within 1,200 ms. Evidence maximum 1351 ms. Interrupt flush maximum 71 ms. |
+| [Regional cards](cards-cloud-run-restored-2026-12-16.jsonl) | 10/10 verified, evidence p95 533 ms. |
+| [Regional text](planner-cloud-run-restored-2026-12-16.jsonl) | 5/5 verified. |
+| Mac to preview | 10/10 loan turns verified. Median 940.5 ms, maximum 1,495 ms. |
+| Three synchronized questions | Before, 4,154 / 1,187 / 1,811 ms with two native fallbacks. After, 1,267 / 1,058 / 1,252 ms with three verified reads. Each sample covers one burst. |
+| Headless Chrome, synthetic microphone | Four card matches at 1,084 / 1,202 / 992 / 3,737 ms. Three loan responses at 1,018 / 1,053 / 972 ms. Zero scheduling gaps over 20 ms. |
+
+After the independent audit, a separate four-call burst reached the preview concurrency limit. All four sessions returned verified reads at 982, 1,247, 1,379 and 942 ms. This short sample does not measure sustained capacity.
+
+### What remains uncertain
+
+The 3,737 ms card reply is a real outlier. The service logged one native fallback during that browser sample. Aggregate logs cannot prove which request used it. The earlier built-in browser stall remains historical evidence. The Chrome playback recording contained the full English welcome, payment explanation and both comparisons. The assistant reviewed the audio before the speakers. No physical microphone, room echo or human screen-reader acceptance was measured.
+
+[Recovery, accessibility and rollback details](FINAL-QA.md)
+
+---
+
 ## December 16 · Voice follow-up · bd8cbbb
 
 [Source](https://github.com/404kidwiz/meridian-financial-fde/commit/bd8cbbbc0f7caa881fa22fd9172b6cfaf8da7f89) · [CI](https://github.com/404kidwiz/meridian-financial-fde/actions/runs/49886503617) · [Release evidence](voice-advisory-2026-12-16.json) · [Independent audit](ANTIGRAVITY-AUDIT.md)

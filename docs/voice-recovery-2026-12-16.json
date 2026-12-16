@@ -1,0 +1,1440 @@
+{
+  "commit": "c3cf32445fd89c733102a205f0f153eb45d001bf",
+  "revision": "meridian-demo-voice-ff00ba98ac43",
+  "image_digest": "sha256:5a27c1f2891a2962a923bcf0819b7209c9c3eb1ad1c7fe5fbb1c85f63666370d",
+  "ci": "https://github.com/404kidwiz/meridian-financial-fde/actions/runs/49896627180",
+  "build": "606235e2-b58c-465f-91c2-9d87b2c924cc",
+  "traffic": 100,
+  "archive": "91/91 checked",
+  "test_counts": {
+    "backend_including_chrome": 588,
+    "developer_chrome_journeys": 36,
+    "smoke": 4,
+    "prior_adversarial_agent_cases": 8,
+    "public_axe": 13
+  },
+  "public_smoke": "PASS Guided comparison, revised estimate, OTP, one synthetic ticket, unchanged principal, product round trip and reopened receipt",
+  "regional_build": "d7a45e14-78c7-416b-bbf7-208d1c6b9849",
+  "regional_method": "Unchanged clients in us-west1, public hostname, pre-synthesized Mac questions, gateway packet timing. Five sequential ten-turn calls. Separate from browser, fault and external measurements.",
+  "regional_events": [
+    {
+      "suite": "cards",
+      "number": 1,
+      "result": "start",
+      "unix_ms": 1797453506164
+    },
+    {
+      "suite": "cards",
+      "number": 1,
+      "result": "complete",
+      "unix_ms": 1797453613745
+    },
+    {
+      "suite": "planner",
+      "number": 1,
+      "result": "start",
+      "unix_ms": 1797453613746
+    },
+    {
+      "suite": "planner",
+      "number": 1,
+      "result": "complete",
+      "unix_ms": 1797453621059
+    },
+    {
+      "suite": "hosted-50",
+      "number": 1,
+      "result": "start",
+      "unix_ms": 1797453621061
+    },
+    {
+      "suite": "hosted-50",
+      "number": 1,
+      "result": "complete",
+      "unix_ms": 1797453742407
+    },
+    {
+      "suite": "hosted-50",
+      "number": 2,
+      "result": "start",
+      "unix_ms": 1797453742407
+    },
+    {
+      "suite": "hosted-50",
+      "number": 2,
+      "result": "complete",
+      "unix_ms": 1797453868161
+    },
+    {
+      "suite": "hosted-50",
+      "number": 3,
+      "result": "start",
+      "unix_ms": 1797453868161
+    },
+    {
+      "suite": "hosted-50",
+      "number": 3,
+      "result": "complete",
+      "unix_ms": 1797453989682
+    },
+    {
+      "suite": "hosted-50",
+      "number": 4,
+      "result": "start",
+      "unix_ms": 1797453989682
+    },
+    {
+      "suite": "hosted-50",
+      "number": 4,
+      "result": "complete",
+      "unix_ms": 1797454111997
+    },
+    {
+      "suite": "hosted-50",
+      "number": 5,
+      "result": "start",
+      "unix_ms": 1797454111997
+    },
+    {
+      "suite": "hosted-50",
+      "number": 5,
+      "result": "complete",
+      "unix_ms": 1797454237121
+    },
+    {
+      "suite": "run",
+      "number": 1,
+      "result": "finished",
+      "unix_ms": 1797454237121
+    }
+  ],
+  "loans": [
+    [
+      [
+        "explain",
+        true,
+        833,
+        338,
+        null
+      ],
+      [
+        "compare",
+        true,
+        842,
+        403,
+        null
+      ],
+      [
+        "change",
+        true,
+        847,
+        355,
+        null
+      ],
+      [
+        "latest",
+        true,
+        778,
+        309,
+        null
+      ],
+      [
+        "history",
+        true,
+        799,
+        360,
+        null
+      ],
+      [
+        "interrupt",
+        true,
+        1404,
+        917,
+        53
+      ],
+      [
+        "payoff",
+        true,
+        806,
+        349,
+        null
+      ],
+      [
+        "shorter",
+        true,
+        870,
+        380,
+        null
+      ],
+      [
+        "fees",
+        true,
+        809,
+        333,
+        null
+      ],
+      [
+        "currency",
+        true,
+        1104,
+        null,
+        null
+      ]
+    ],
+    [
+      [
+        "explain",
+        true,
+        852,
+        344,
+        null
+      ],
+      [
+        "compare",
+        true,
+        1037,
+        460,
+        null
+      ],
+      [
+        "change",
+        true,
+        860,
+        333,
+        null
+      ],
+      [
+        "latest",
+        true,
+        803,
+        305,
+        null
+      ],
+      [
+        "history",
+        true,
+        823,
+        362,
+        null
+      ],
+      [
+        "interrupt",
+        true,
+        1463,
+        869,
+        55
+      ],
+      [
+        "payoff",
+        true,
+        819,
+        350,
+        null
+      ],
+      [
+        "shorter",
+        true,
+        903,
+        407,
+        null
+      ],
+      [
+        "fees",
+        true,
+        862,
+        353,
+        null
+      ],
+      [
+        "currency",
+        true,
+        1183,
+        null,
+        null
+      ]
+    ],
+    [
+      [
+        "explain",
+        true,
+        883,
+        370,
+        null
+      ],
+      [
+        "compare",
+        true,
+        1036,
+        414,
+        null
+      ],
+      [
+        "change",
+        true,
+        817,
+        359,
+        null
+      ],
+      [
+        "latest",
+        true,
+        796,
+        307,
+        null
+      ],
+      [
+        "history",
+        true,
+        772,
+        351,
+        null
+      ],
+      [
+        "interrupt",
+        true,
+        1365,
+        894,
+        51
+      ],
+      [
+        "payoff",
+        true,
+        821,
+        349,
+        null
+      ],
+      [
+        "shorter",
+        true,
+        995,
+        371,
+        null
+      ],
+      [
+        "fees",
+        true,
+        805,
+        344,
+        null
+      ],
+      [
+        "currency",
+        true,
+        1094,
+        null,
+        null
+      ]
+    ],
+    [
+      [
+        "explain",
+        true,
+        879,
+        368,
+        null
+      ],
+      [
+        "compare",
+        true,
+        963,
+        448,
+        null
+      ],
+      [
+        "change",
+        true,
+        913,
+        348,
+        null
+      ],
+      [
+        "latest",
+        true,
+        780,
+        306,
+        null
+      ],
+      [
+        "history",
+        true,
+        739,
+        342,
+        null
+      ],
+      [
+        "interrupt",
+        true,
+        1626,
+        900,
+        51
+      ],
+      [
+        "payoff",
+        true,
+        818,
+        369,
+        null
+      ],
+      [
+        "shorter",
+        true,
+        907,
+        419,
+        null
+      ],
+      [
+        "fees",
+        true,
+        914,
+        372,
+        null
+      ],
+      [
+        "currency",
+        true,
+        1102,
+        null,
+        null
+      ]
+    ],
+    [
+      [
+        "explain",
+        true,
+        996,
+        363,
+        null
+      ],
+      [
+        "compare",
+        true,
+        859,
+        413,
+        null
+      ],
+      [
+        "change",
+        true,
+        840,
+        342,
+        null
+      ],
+      [
+        "latest",
+        true,
+        857,
+        306,
+        null
+      ],
+      [
+        "history",
+        true,
+        1303,
+        358,
+        null
+      ],
+      [
+        "interrupt",
+        true,
+        2136,
+        1351,
+        71
+      ],
+      [
+        "payoff",
+        true,
+        745,
+        336,
+        null
+      ],
+      [
+        "shorter",
+        true,
+        883,
+        431,
+        null
+      ],
+      [
+        "fees",
+        true,
+        1111,
+        332,
+        null
+      ],
+      [
+        "currency",
+        true,
+        1451,
+        null,
+        null
+      ]
+    ]
+  ],
+  "card_rows": [
+    {
+      "trial": "posted",
+      "correct": true,
+      "passed": true,
+      "audio": 782,
+      "evidence": 348,
+      "route": "verified_read"
+    },
+    {
+      "trial": "pending",
+      "correct": true,
+      "passed": true,
+      "audio": 999,
+      "evidence": 506,
+      "route": "verified_read"
+    },
+    {
+      "trial": "books",
+      "correct": true,
+      "passed": true,
+      "audio": 904,
+      "evidence": 467,
+      "route": "verified_read"
+    },
+    {
+      "trial": "cafe",
+      "correct": true,
+      "passed": true,
+      "audio": 837,
+      "evidence": 366,
+      "route": "verified_read"
+    },
+    {
+      "trial": "reversed",
+      "correct": true,
+      "passed": true,
+      "audio": 843,
+      "evidence": 344,
+      "route": "verified_read"
+    },
+    {
+      "trial": "day_60",
+      "correct": true,
+      "passed": true,
+      "audio": 792,
+      "evidence": 344,
+      "route": "verified_read"
+    },
+    {
+      "trial": "day_61",
+      "correct": true,
+      "passed": true,
+      "audio": 784,
+      "evidence": 353,
+      "route": "verified_read"
+    },
+    {
+      "trial": "supply",
+      "correct": true,
+      "passed": true,
+      "audio": 955,
+      "evidence": 533,
+      "route": "verified_read"
+    },
+    {
+      "trial": "cloud",
+      "correct": true,
+      "passed": true,
+      "audio": 847,
+      "evidence": 383,
+      "route": "verified_read"
+    },
+    {
+      "trial": "studio",
+      "correct": true,
+      "passed": true,
+      "audio": 908,
+      "evidence": 478,
+      "route": "verified_read"
+    }
+  ],
+  "text": {
+    "suite": "planner",
+    "observed": 5,
+    "verified": 5,
+    "complete": true,
+    "functional": true
+  },
+  "concurrent": {
+    "distinct_sessions": 3,
+    "scheduled_end_spread_ms": 1.26,
+    "rows": [
+      {
+        "trial": "explain",
+        "checks": 2,
+        "cards": [
+          "payment_change"
+        ],
+        "card_generations": [
+          1
+        ],
+        "pcm_bytes": 519840,
+        "interrupted": false,
+        "evidence_ms": 814,
+        "first_pcm_ms": 1267,
+        "grounding_warning": false,
+        "voice_route": "verified_read",
+        "voice_ms": {
+          "endpoint_to_tool": 0.36,
+          "transcript_wait": 0.02,
+          "dispatch": 133.34,
+          "endpoint_to_pcm": 581.06,
+          "result_to_pcm": 446.41,
+          "upstream_gap": 0
+        },
+        "signal": true,
+        "refreshed": false,
+        "generation": 1,
+        "audio_generation": 1,
+        "pass": true,
+        "auth_setup_ms": 783,
+        "verified": true
+      },
+      {
+        "trial": "compare",
+        "checks": 2,
+        "cards": [
+          "scenario_comparison"
+        ],
+        "card_generations": [
+          1
+        ],
+        "pcm_bytes": 413280,
+        "interrupted": false,
+        "evidence_ms": 616,
+        "correct_amount": true,
+        "correct_strategy": true,
+        "correct_savings": true,
+        "first_pcm_ms": 1058,
+        "grounding_warning": false,
+        "voice_route": "verified_read",
+        "voice_ms": {
+          "endpoint_to_tool": 2.5,
+          "transcript_wait": 0.07,
+          "dispatch": 77.84,
+          "endpoint_to_pcm": 517.43,
+          "result_to_pcm": 435.52,
+          "upstream_gap": 0
+        },
+        "signal": true,
+        "refreshed": false,
+        "generation": 1,
+        "audio_generation": 1,
+        "pass": true,
+        "auth_setup_ms": 730,
+        "verified": true
+      },
+      {
+        "trial": "latest",
+        "checks": 2,
+        "cards": [
+          "result"
+        ],
+        "card_generations": [
+          1
+        ],
+        "pcm_bytes": 322560,
+        "interrupted": false,
+        "evidence_ms": 825,
+        "first_pcm_ms": 1252,
+        "grounding_warning": false,
+        "voice_route": "verified_read",
+        "voice_ms": {
+          "endpoint_to_tool": 0.33,
+          "transcript_wait": 0.02,
+          "dispatch": 0.58,
+          "endpoint_to_pcm": 411.4,
+          "result_to_pcm": 409.85,
+          "upstream_gap": 0
+        },
+        "signal": true,
+        "refreshed": false,
+        "generation": 1,
+        "audio_generation": 1,
+        "pass": true,
+        "auth_setup_ms": 762,
+        "verified": true
+      }
+    ]
+  },
+  "mac": [
+    [
+      "explain",
+      true,
+      931,
+      445,
+      null
+    ],
+    [
+      "compare",
+      true,
+      1034,
+      558,
+      null
+    ],
+    [
+      "change",
+      true,
+      853,
+      441,
+      null
+    ],
+    [
+      "latest",
+      true,
+      931,
+      403,
+      null
+    ],
+    [
+      "history",
+      true,
+      858,
+      433,
+      null
+    ],
+    [
+      "interrupt",
+      true,
+      1495,
+      939,
+      187
+    ],
+    [
+      "payoff",
+      true,
+      939,
+      459,
+      null
+    ],
+    [
+      "shorter",
+      true,
+      1021,
+      528,
+      null
+    ],
+    [
+      "fees",
+      true,
+      942,
+      453,
+      null
+    ],
+    [
+      "currency",
+      true,
+      1302,
+      null,
+      null
+    ]
+  ],
+  "mac_stderr": false,
+  "fault": {
+    "passed": true,
+    "disconnect_observed": true,
+    "sends": 2,
+    "fresh_stream": true,
+    "generation_preserved": true,
+    "trial": {
+      "trial": "explain",
+      "checks": 2,
+      "cards": [
+        "payment_change"
+      ],
+      "card_generations": [
+        1
+      ],
+      "pcm_bytes": 260640,
+      "interrupted": false,
+      "evidence_ms": 345,
+      "recovered": true,
+      "first_pcm_ms": 2249,
+      "grounding_warning": false,
+      "voice_route": "verified_read",
+      "voice_ms": {
+        "endpoint_to_tool": 0.14,
+        "transcript_wait": 0.1,
+        "dispatch": 39.83,
+        "result_to_pcm": 1903.48,
+        "upstream_gap": 0
+      },
+      "signal": true,
+      "refreshed": false,
+      "generation": 1,
+      "audio_generation": 1,
+      "pass": true
+    }
+  },
+  "browser_before": {
+    "greeting_buffers": 1,
+    "observations": [
+      {
+        "q": "pending",
+        "matched": true,
+        "buffers": 10,
+        "ms": 1003,
+        "gaps": 0
+      },
+      {
+        "q": "supply",
+        "matched": true,
+        "buffers": 10,
+        "ms": 4234,
+        "gaps": 0
+      },
+      {
+        "q": "books",
+        "matched": true,
+        "buffers": 22,
+        "ms": 2031,
+        "gaps": 0
+      },
+      {
+        "q": "day_60",
+        "matched": true,
+        "buffers": 16,
+        "ms": 4185,
+        "gaps": 0
+      }
+    ],
+    "stalls": []
+  },
+  "browser_after": {
+    "greeting_buffers": 1,
+    "observations": [
+      {
+        "q": "pending",
+        "matched": true,
+        "buffers": 9,
+        "ms": 1084,
+        "gaps": 0
+      },
+      {
+        "q": "supply",
+        "matched": true,
+        "buffers": 24,
+        "ms": 1202,
+        "gaps": 0
+      },
+      {
+        "q": "books",
+        "matched": true,
+        "buffers": 22,
+        "ms": 992,
+        "gaps": 0
+      },
+      {
+        "q": "day_60",
+        "matched": true,
+        "buffers": 16,
+        "ms": 3737,
+        "gaps": 0
+      }
+    ],
+    "stalls": []
+  },
+  "browser_clock": "Headless Chrome with synthetic microphone, same four Mac PCM clips. ms from scheduled clip end to first Web Audio buffer scheduling, gaps count scheduling discontinuities over 20 ms. No physical sound or human listening. Earlier built-in Mac browser failed Orchard Supply at 18.05 s. Reproduced slowness of 4234 ms before patch in Chrome, not the full stall.",
+  "limitations": "No human accessibility acceptance, physical echo/room test or multi-instance scaling test. See the current release drill for a timed rollback and restore. Earlier branch with adjusted routing before ledger integration missed two local merchant matches. After canonicalizing before lookup all four matched locally. Live disconnect uses local endpoint, real Gemini and deliberate client-side stream closure. Current public measurements use no induced failures.",
+  "recognition_offsets": "Prior release local eight starting positions per synthetic 20 ms clip. Both Orchard Supply and $129 resolved 8/8, Juniper and Pine 8/8, Harbor Market 5/8 with three native deferrals.",
+  "service_log_counts": "Errors 0 Counter()\n{'Recognition unavailable': 0, 'CapNumThreads': 0, 'voice interrupt': 6, 'Memory limit': 0, 'stack trace count': 0, 'voice native fallback': 1, 'voice recognition timed out': 0}",
+  "field": {
+    "continuous": [
+      "ready",
+      "turn [13.27, \"explain\", true, 853, null]",
+      "turn [26.33, \"compare\", true, 743, null]",
+      "turn [40.33, \"explain\", true, 810, null]",
+      "turn [53.67, \"compare\", true, 871, null]",
+      "turn [67.27, \"explain\", true, 772, null]",
+      "turn [80.34, \"compare\", true, 899, null]",
+      "{\"passed\": true, \"turns\": [[13.27, \"explain\", true, 853, null], [26.33, \"compare\", true, 743, null], [40.33, \"explain\", true, 810, null], [53.67, \"compare\", true, 871, null], [67.27, \"explain\", true, 772, null], [80.34, \"compare\", true, 899, null]]}"
+    ],
+    "extended": [
+      "ready",
+      "turn [14.84, \"explain\", true, 795, null]",
+      "actual_go_away 300s",
+      "status 58.08",
+      "ready 58.63",
+      "turn [103.6, \"compare\", true, 2165, null]",
+      "turn [198.21, \"explain\", true, 780, null]",
+      "turn [289.66, \"compare\", true, 972, null]",
+      "turn [382.76, \"explain\", true, 818, null]",
+      "turn [473.61, \"compare\", true, 908, null]",
+      "turn [566.45, \"explain\", true, 885, null]",
+      "turn [657.32, \"compare\", true, 945, null]",
+      "{\"passed\": true, \"turns\": [[14.84, \"explain\", true, 795, null], [103.6, \"compare\", true, 2165, null], [198.21, \"explain\", true, 780, null], [289.66, \"compare\", true, 972, null], [382.76, \"explain\", true, 818, null], [473.61, \"compare\", true, 908, null], [566.45, \"explain\", true, 885, null], [657.32, \"compare\", true, 945, null]]}"
+    ],
+    "scope": "Local real Gemini SDK, no artificial transport failures during extended run. See extended.py. Browser uses real deployed provider via synthetic microphone and taps output before the physical speakers. Matching numbers come from page text and are not a speech transcript.",
+    "loan_browser": [
+      "greeting buffers 1",
+      "{\"q\":\"explain\",\"matched\":true,\"buffers\":31,\"ms\":1018,\"gaps\":0}",
+      "{\"q\":\"compare\",\"matched\":true,\"buffers\":24,\"ms\":1053,\"gaps\":0}",
+      "{\"q\":\"change\",\"matched\":true,\"buffers\":25,\"ms\":972,\"gaps\":0}"
+    ],
+    "orca_final": {
+      "revision": "c3cf32445fd89c733102a205f0f153eb45d001bf",
+      "method": "Real Orca using automated AT-SPI focus and keyboard in isolated Chromium. Simulated inbox from accessibility tree, deliberately invalid code then correct code. Redacted Orca speech logs, ALSA null output. Local keyless runtime with release backend/app and packaged UI mounted read-only. No human testing or remote call.",
+      "versions": {
+        "chromium": "156.0.8078.149-1~deb12u1",
+        "orca": "43.1-1",
+        "python3-pyatspi": "2.46.0-2",
+        "speech-dispatcher": "0.11.4-2"
+      },
+      "ui_build_image": "sha256:3c655608a5c1923d3668a15bbde547a139425501a48ae4d8df97aa64d9fc320f",
+      "asset_sha256": {
+        "assets/index-BpDZ6mpL.js": "221ae212b141c264f3cc42e373a8df1ce0a69349336ab2299f4096a9e885de21",
+        "assets/index-ZfnvcQNj.css": "9c5eb0d156403055ca0a56475b76a43d32716f629a00140830d7bef900f526d6",
+        "index.html": "563843b902d997ef8b2a4e24afdfee334274107d50de8c70e331a8a64b27a0f6"
+      },
+      "checks": {
+        "keyboard_approval": true,
+        "focus_first_digit_twice": true,
+        "incorrect_code_spoken_once": true,
+        "retry": true,
+        "screen_only_guidance": true,
+        "receipt_heading": true,
+        "ticket_announcement": true,
+        "no_old_proposal": true,
+        "guide_boundaries": true
+      },
+      "wrong_code_announcement_count": 1,
+      "guide_output": [
+        "Step # of #.Check the payment breakdown below, then compare a $#,### prepayment.",
+        "Step # of #.Reducing the term saves $###.## in interest. Prepare a request for review.",
+        "Step # of #.Review the request below. Enter the demo code on screen only.",
+        "Guide complete.Your ticket is in Service requests. No money moved."
+      ]
+    },
+    "orca_comparison": {
+      "post": {
+        "wrong_code_announcements": 2,
+        "digit1_focus": 2,
+        "guidance": true,
+        "receipt": true,
+        "flow": true
+      },
+      "both": {
+        "wrong_code_announcements": 2,
+        "digit1_focus": 2,
+        "guidance": true,
+        "receipt": true,
+        "flow": true
+      },
+      "described": {
+        "wrong_code_announcements": 1,
+        "digit1_focus": 2,
+        "guidance": true,
+        "receipt": true,
+        "flow": true
+      }
+    },
+    "source": "Backend 588 tests at 5674f82, unchanged backend since. Docker CI at release SHA. Automated Orca speech logs, no human tester. Initial pre-release CI hit Docker Hub 401 and 429. CI now uses identical pinned Node/Python digests on Google mirror."
+  },
+  "resilience": {
+    "rollback_log": "2026-12-16T20:31:59.371542+00:00 meridian-demo-voice-ff00ba98ac43 100% Ready\nReady, all traffic to meridian-demo-voice-ff00ba98ac43 with original service and secret configuration\n2026-12-16T20:32:24.528189+00:00 meridian-demo-voice-f4c0f9e5a292 100% Ready\nrollback HTTP checks passed\n2026-12-16T20:32:29.593413+00:00 meridian-demo-voice-f4c0f9e5a292 100% Ready\n2026-12-16T20:32:36.318595+00:00 meridian-demo-voice-ff00ba98ac43 100% Ready\nReady, all traffic to meridian-demo-voice-ff00ba98ac43 with original service and secret configuration\nrestored HTTP checks passed",
+    "rollback_probe": {
+      "health": 200,
+      "homepage": 200,
+      "browser_headers": true,
+      "assets": {
+        "/assets/index-CQ5ucR3I.js": "93ce073861b40d70412f952fff39d2c6e856d106f02de44a7a2b77885ce7f193",
+        "/assets/index-ZfnvcQNj.css": "9c5eb0d156403055ca0a56475b76a43d32716f629a00140830d7bef900f526d6",
+        "/assets/welcome-B3juFpEI.pcm": "bee37be5ff008cbd523df290736a9d12ceef419f540d5d00c0a0541b0737dafa"
+      },
+      "personal_loans": {
+        "live": {
+          "text": "Live",
+          "voice": "Live"
+        },
+        "scoped": true,
+        "snapshot": true,
+        "operator_denied": true
+      },
+      "independent_visits_same_voice_budget": true,
+      "credit_cards": {
+        "live": {
+          "text": "Live",
+          "voice": "Live"
+        },
+        "scoped": true,
+        "snapshot": true,
+        "operator_denied": true
+      }
+    },
+    "restored_probe": {
+      "health": 200,
+      "homepage": 200,
+      "browser_headers": true,
+      "assets": {
+        "/assets/index-BpDZ6mpL.js": "221ae212b141c264f3cc42e373a8df1ce0a69349336ab2299f4096a9e885de21",
+        "/assets/index-ZfnvcQNj.css": "9c5eb0d156403055ca0a56475b76a43d32716f629a00140830d7bef900f526d6",
+        "/assets/welcome-B3juFpEI.pcm": "bee37be5ff008cbd523df290736a9d12ceef419f540d5d00c0a0541b0737dafa"
+      },
+      "personal_loans": {
+        "live": {
+          "text": "Live",
+          "voice": "Live"
+        },
+        "scoped": true,
+        "snapshot": true,
+        "operator_denied": true
+      },
+      "independent_visits_same_voice_budget": true,
+      "credit_cards": {
+        "live": {
+          "text": "Live",
+          "voice": "Live"
+        },
+        "scoped": true,
+        "snapshot": true,
+        "operator_denied": true
+      }
+    },
+    "restored_walkthrough": [
+      "PASS USD clarification, stale draft, duplicate amounts, merchant reply, selected ticket, duplicate prevention and isolated reload",
+      "PASS Guided comparison, revised estimate, OTP, one synthetic ticket, unchanged principal, product round trip and reopened receipt"
+    ],
+    "network_drop": {
+      "passed": true,
+      "connections": 2,
+      "first_audio_ms": 871,
+      "cut_to_flush_ms": 12,
+      "cut_to_ready_ms": 350,
+      "recovery": [
+        "interrupt_flush",
+        "reconnecting",
+        "ready"
+      ],
+      "followup": {
+        "trial": "compare",
+        "checks": 2,
+        "cards": [
+          "scenario_comparison"
+        ],
+        "card_generations": [
+          3
+        ],
+        "pcm_bytes": 382080,
+        "interrupted": false,
+        "evidence_ms": 334,
+        "correct_amount": true,
+        "correct_strategy": true,
+        "correct_savings": true,
+        "first_pcm_ms": 853,
+        "grounding_warning": false,
+        "voice_route": "verified_read",
+        "voice_ms": {
+          "endpoint_to_tool": 0.12,
+          "transcript_wait": 0.01,
+          "dispatch": 31.07,
+          "endpoint_to_pcm": 549.97,
+          "result_to_pcm": 518.24,
+          "upstream_gap": 0
+        },
+        "signal": true,
+        "refreshed": false,
+        "generation": 3,
+        "audio_generation": 3,
+        "pass": true
+      }
+    },
+    "before_playback": {
+      "passed": true,
+      "disconnect_observed": true,
+      "sends": 2,
+      "fresh_stream": true,
+      "generation_preserved": true,
+      "trial": {
+        "trial": "explain",
+        "checks": 2,
+        "cards": [
+          "payment_change"
+        ],
+        "card_generations": [
+          1
+        ],
+        "pcm_bytes": 260640,
+        "interrupted": false,
+        "evidence_ms": 345,
+        "recovered": true,
+        "first_pcm_ms": 2249,
+        "grounding_warning": false,
+        "voice_route": "verified_read",
+        "voice_ms": {
+          "endpoint_to_tool": 0.14,
+          "transcript_wait": 0.1,
+          "dispatch": 39.83,
+          "result_to_pcm": 1903.48,
+          "upstream_gap": 0
+        },
+        "signal": true,
+        "refreshed": false,
+        "generation": 1,
+        "audio_generation": 1,
+        "pass": true
+      }
+    },
+    "natural_idle": {
+      "observer": "Local via real Gemini, no messages after setup for 120 seconds. APIError logged as disconnect. No GoAway notice observed. No forced fault.",
+      "events": [
+        "ready",
+        "status 120.14",
+        "ready 120.62"
+      ],
+      "result": {
+        "passed": true,
+        "trial": {
+          "trial": "explain",
+          "checks": 2,
+          "cards": [
+            "payment_change"
+          ],
+          "card_generations": [
+            1
+          ],
+          "pcm_bytes": 410400,
+          "interrupted": false,
+          "evidence_ms": 1039,
+          "first_pcm_ms": 1567,
+          "grounding_warning": false,
+          "voice_route": "native",
+          "voice_ms": {
+            "endpoint_to_tool": 466.48,
+            "transcript_wait": 0.02,
+            "dispatch": 169.13,
+            "endpoint_to_pcm": 1164.38,
+            "result_to_pcm": 526.66,
+            "upstream_gap": 0
+          },
+          "signal": true,
+          "refreshed": false,
+          "generation": 1,
+          "audio_generation": 1,
+          "pass": true
+        }
+      }
+    },
+    "baseline_simultaneous": {
+      "distinct_sessions": 3,
+      "scheduled_end_spread_ms": 1.03,
+      "rows": [
+        {
+          "trial": "explain",
+          "checks": 2,
+          "cards": [
+            "payment_change"
+          ],
+          "card_generations": [
+            1
+          ],
+          "pcm_bytes": 329760,
+          "interrupted": false,
+          "evidence_ms": 1558,
+          "recovered": true,
+          "first_pcm_ms": 4154,
+          "grounding_warning": false,
+          "voice_route": "native",
+          "voice_ms": {
+            "endpoint_to_tool": 884.82,
+            "transcript_wait": 0.03,
+            "dispatch": 64.43,
+            "result_to_recovery": 1249.85,
+            "result_to_pcm": 2574.81,
+            "upstream_gap": 0
+          },
+          "signal": true,
+          "refreshed": false,
+          "generation": 1,
+          "audio_generation": 1,
+          "pass": true,
+          "auth_setup_ms": 752,
+          "verified": true
+        },
+        {
+          "trial": "compare",
+          "checks": 2,
+          "cards": [
+            "scenario_comparison"
+          ],
+          "card_generations": [
+            1
+          ],
+          "pcm_bytes": 422880,
+          "interrupted": false,
+          "evidence_ms": 726,
+          "correct_amount": true,
+          "correct_strategy": true,
+          "correct_savings": true,
+          "first_pcm_ms": 1187,
+          "grounding_warning": false,
+          "voice_route": "verified_read",
+          "voice_ms": {
+            "endpoint_to_tool": 0.5,
+            "transcript_wait": 0.04,
+            "dispatch": 31.73,
+            "endpoint_to_pcm": 486.49,
+            "result_to_pcm": 453.18,
+            "upstream_gap": 0
+          },
+          "signal": true,
+          "refreshed": false,
+          "generation": 1,
+          "audio_generation": 1,
+          "pass": true,
+          "auth_setup_ms": 745,
+          "verified": true
+        },
+        {
+          "trial": "latest",
+          "checks": 2,
+          "cards": [
+            "result"
+          ],
+          "card_generations": [
+            1
+          ],
+          "pcm_bytes": 309120,
+          "interrupted": false,
+          "evidence_ms": 1329,
+          "first_pcm_ms": 1811,
+          "grounding_warning": false,
+          "voice_route": "native",
+          "voice_ms": {
+            "endpoint_to_tool": 812.35,
+            "transcript_wait": 0.02,
+            "dispatch": 1.27,
+            "endpoint_to_pcm": 1276.42,
+            "result_to_pcm": 461.92,
+            "upstream_gap": 0
+          },
+          "signal": true,
+          "refreshed": false,
+          "generation": 1,
+          "audio_generation": 1,
+          "pass": true,
+          "auth_setup_ms": 749,
+          "verified": true
+        }
+      ]
+    },
+    "decoder": "Independent one-CPU Docker A/B, 10 bursts of three synthetic callers. Matches to serial reference 23/30 to 30/30 in paired run. Including 700 ms budget, 22 to 29. Host load varies. No throughput guarantee.",
+    "speaker": "Three synthetic echo checks in Chrome with 180 ms delay and 0.5 gain. No non-silent echo packets. Positive speech control. No device or human listening."
+  },
+  "grades": {
+    "hosted-50": {
+      "turns": 50,
+      "verified": 50,
+      "verified_read_turns": 45,
+      "recovered_turns": 0,
+      "audio_median_ms": 866.0,
+      "audio_p95_ms": 1463,
+      "audio_within_target": 43,
+      "stages_ms": {
+        "dispatch": {
+          "n": 50,
+          "median": 41.52,
+          "p95": 64.82
+        },
+        "endpoint_to_pcm": {
+          "n": 50,
+          "median": 545.84,
+          "p95": 1094.75
+        },
+        "endpoint_to_tool": {
+          "n": 50,
+          "median": 0.21,
+          "p95": 431.45
+        },
+        "result_to_pcm": {
+          "n": 50,
+          "median": 494.43,
+          "p95": 824.6
+        },
+        "transcript_wait": {
+          "n": 50,
+          "median": 0.02,
+          "p95": 0.36
+        },
+        "upstream_gap": {
+          "n": 45,
+          "median": 0,
+          "p95": 0
+        }
+      },
+      "cards_within_target": 45,
+      "card_max_ms": 1351,
+      "flush_max_ms": 71,
+      "gates": {
+        "functional": true,
+        "audio_median": true,
+        "audio_p95": true,
+        "evidence": true,
+        "interrupt": true
+      }
+    },
+    "cards": {
+      "suite": "cards",
+      "observed": 10,
+      "verified": 10,
+      "complete": true,
+      "functional": true,
+      "first_pcm_ms": {
+        "median": 845.0,
+        "p95": 999
+      },
+      "evidence_ms": {
+        "median": 374.5,
+        "p95": 533
+      },
+      "within_loan_targets": {
+        "audio_median": true,
+        "audio_p95": true,
+        "evidence": true
+      }
+    },
+    "planner": {
+      "suite": "planner",
+      "observed": 5,
+      "verified": 5,
+      "complete": true,
+      "functional": true
+    }
+  },
+  "post_review_four_sessions": {
+    "distinct_sessions": 4,
+    "scheduled_end_spread_ms": 1.56,
+    "rows": [
+      {
+        "trial": "explain",
+        "checks": 2,
+        "cards": [
+          "payment_change"
+        ],
+        "card_generations": [
+          1
+        ],
+        "pcm_bytes": 516000,
+        "interrupted": false,
+        "evidence_ms": 524,
+        "first_pcm_ms": 982,
+        "grounding_warning": false,
+        "voice_route": "verified_read",
+        "voice_ms": {
+          "endpoint_to_tool": 0.61,
+          "transcript_wait": 0.02,
+          "dispatch": 38.44,
+          "endpoint_to_pcm": 485.78,
+          "result_to_pcm": 445.91,
+          "upstream_gap": 0
+        },
+        "signal": true,
+        "refreshed": false,
+        "generation": 1,
+        "audio_generation": 1,
+        "pass": true,
+        "auth_setup_ms": 955,
+        "verified": true
+      },
+      {
+        "trial": "compare",
+        "checks": 2,
+        "cards": [
+          "scenario_comparison"
+        ],
+        "card_generations": [
+          1
+        ],
+        "pcm_bytes": 418560,
+        "interrupted": false,
+        "evidence_ms": 786,
+        "correct_amount": true,
+        "correct_strategy": true,
+        "correct_savings": true,
+        "first_pcm_ms": 1247,
+        "grounding_warning": false,
+        "voice_route": "verified_read",
+        "voice_ms": {
+          "endpoint_to_tool": 3.22,
+          "transcript_wait": 0.03,
+          "dispatch": 54.98,
+          "endpoint_to_pcm": 507.97,
+          "result_to_pcm": 448.63,
+          "upstream_gap": 0
+        },
+        "signal": true,
+        "refreshed": false,
+        "generation": 1,
+        "audio_generation": 1,
+        "pass": true,
+        "auth_setup_ms": 883,
+        "verified": true
+      },
+      {
+        "trial": "latest",
+        "checks": 2,
+        "cards": [
+          "result"
+        ],
+        "card_generations": [
+          1
+        ],
+        "pcm_bytes": 359520,
+        "interrupted": false,
+        "evidence_ms": 910,
+        "first_pcm_ms": 1379,
+        "grounding_warning": false,
+        "voice_route": "verified_read",
+        "voice_ms": {
+          "endpoint_to_tool": 0.36,
+          "transcript_wait": 0.02,
+          "dispatch": 0.67,
+          "endpoint_to_pcm": 464.69,
+          "result_to_pcm": 463.02,
+          "upstream_gap": 0
+        },
+        "signal": true,
+        "refreshed": false,
+        "generation": 1,
+        "audio_generation": 1,
+        "pass": true,
+        "auth_setup_ms": 885,
+        "verified": true
+      },
+      {
+        "trial": "history",
+        "checks": 2,
+        "cards": [
+          "failed_payments"
+        ],
+        "card_generations": [
+          1
+        ],
+        "pcm_bytes": 318240,
+        "interrupted": false,
+        "evidence_ms": 487,
+        "first_pcm_ms": 942,
+        "grounding_warning": false,
+        "voice_route": "verified_read",
+        "voice_ms": {
+          "endpoint_to_tool": 1.03,
+          "transcript_wait": 0.03,
+          "dispatch": 90.22,
+          "endpoint_to_pcm": 532.44,
+          "result_to_pcm": 438.1,
+          "upstream_gap": 0
+        },
+        "signal": true,
+        "refreshed": false,
+        "generation": 1,
+        "audio_generation": 1,
+        "pass": true,
+        "auth_setup_ms": 908,
+        "verified": true
+      }
+    ]
+  }
+}

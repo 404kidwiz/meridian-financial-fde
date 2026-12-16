@@ -1,5 +1,23 @@
 # Meridian Financial · Antigravity release audit
 
+## December 16 · Restored release c3cf324
+
+**82/100 · Share the synthetic preview with caveats.** Antigravity ran Gemini 4 Neon High at high effort in a separate read-only workspace. It completed 49 file reads, reviewed the runtime and tests, and recomputed the [regional results](FINAL-QA.md). The audit prompt supplied no target score. It evaluated supplied evidence and did not directly control the live service. This is an independent assessment of readiness for a demonstration. Blue Machines has not graded this project.
+
+### What changed since 79
+
+The reviewer verified a one-thread recognizer on the one-vCPU preview, cancellation of queued work, strict transaction checks, a successful rollback and restore, and the real-provider recovery results. Three synchronized calls took 1,058–1,267 ms. All used verified reads. Orca read the wrong-code warning once and separated guide labels from instructions. Chrome rejected delayed synthetic echo and still captured caller input.
+
+### Why the assessment remains below 95
+
+The reviewer applied the rubric’s 84-point ceiling for missing physical audio and human accessibility acceptance. Hosted CI uses keyless fixtures. Separate billable live-provider checks ran outside CI. The reviewer recommended a human speaker, headphone and screen-reader walkthrough before sharing.
+
+One browser card response took 3,737 ms, up from 1,666 ms in the prior sample. A regional interruption took 2,136 ms to first audio and the first response after a natural idle shutdown advisory took 2,165 ms. No live shutdown advisory arrived during playback. The controller tests that case with simulated events. The recognizer can discard stale results but cannot preempt an inference that already started.
+
+The single-instance preview still relies on local session state, simulated verification, SQLite and in-memory budgets. Bank deployment would require durable identity, out-of-band verification, distributed state and reconciliation, sustained capacity testing, stricter proxy and browser security and compliance review.
+
+---
+
 ## December 16, 2026 · Voice follow-up bd8cbbb
 
 **79/100 · Share as a synthetic demo with caveats. Hold any real-bank pilot.** Google Antigravity ran Gemini 4 Neon High at high effort in two read-only passes. The first returned 78. The follow-up included the [workflow](../.github/workflows/preview.yml), [GitHub run](https://github.com/404kidwiz/meridian-financial-fde/actions/runs/49886503617), packaged hashes and filtered deployment records. It returned 79 after 39 file reads. This external model review estimates release readiness. Blue Machines has not graded the submission.
