@@ -384,7 +384,7 @@ test("a refusal retires the proposal and only a new approved callback creates a 
   await input.fill("Don't make a $2,000 extra payment to reduce term");
   await input.press("Enter");
   await expect(
-    page.getByText("I won't submit a request.", { exact: false }),
+    page.getByRole("log").getByText("I won't submit a request."),
   ).toBeVisible();
   await expect(review).toHaveCount(0);
   await expect(page.getByText("No open requests")).toBeVisible();
