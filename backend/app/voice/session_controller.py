@@ -1414,11 +1414,24 @@ class Call:
                 # transport never reaches ready.
                 self.text_fallback(restoring)
                 break
-            if reason in ("stalled", "silent") and self.reply:
+            # A provider can disconnect after receiving the tool result and
+            # before sending any speech. Never resume an unfinished tool or
+            # carry a local stop, approval, partial answer or new input across.
+            lost_read = (
+                setup
+                and reason == "disconnect"
+                and not self.rotate.is_set()
+                and not self.recovered_silence
+                and self.reply is not None
+                and self.can_restore(self.reply)
+            )
+            if (reason in ("stalled", "silent") or lost_read) and self.reply:
                 if self.reply.audio:
                     # Never mark an incomplete spoken answer as a successful turn.
                     await self.flush(source="audio_stall")
-                elif reason == "stalled" and not self.recovered_silence and self.can_restore(self.reply):
+                elif lost_read or (
+                    reason == "stalled" and not self.recovered_silence and self.can_restore(self.reply)
+                ):
                     # The provider accepted the result but sent neither PCM nor
                     # a turn boundary. Carry only that verified read forward.
                     restoring = self.reply

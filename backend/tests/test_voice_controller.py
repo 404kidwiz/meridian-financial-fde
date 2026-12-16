@@ -207,7 +207,10 @@ class FakeLive:
 
     async def messages(self):
         while True:
-            yield await self.frames.get()
+            frame = await self.frames.get()
+            if isinstance(frame, Exception):
+                raise frame
+            yield frame
 
 
 async def next_event(call):
@@ -431,15 +434,38 @@ async def test_stalled_payment_setup_rejection_keeps_verified_text_once(call, mo
         assert error["type"] == "error" and "private" not in str(error)
 
 
-async def test_stalled_payment_after_pcm_never_replays(call, monkeypatch):
+async def test_provider_disconnect_after_verified_read_keeps_only_the_answer(call, monkeypatch):
+    async with stalled_payment(call, monkeypatch) as (first, fresh, generation):
+        call.timer_for(None)  # Only the disconnect can trigger recovery.
+        await first.frames.put(ConnectionError("upstream disconnected"))
+        async with asyncio.timeout(2):
+            status, ready = await next_event(call), await next_event(call)
+            assert status["type"] == "status" and status["phase"] == "reconnecting"
+            assert status["preserve_generation"] == ready["preserve_generation"] == generation
+            assert (await fresh.sent.get()).kind == "context"
+            readback = await fresh.sent.get()
+            assert readback.kind == "readback" and readback.generation == generation
+            assert "Verified answer" in str(readback.data)
+            await fresh.frames.put(answer("Verified answer"))
+            received = [await next_event(call) for _ in range(6)]
+        assert [e for e in received if isinstance(e, bytes)] == [PCM_A, PCM_B]
+        assert received[-1]["type"] == "turn_complete" and received[-1]["generation"] == generation
+        assert not call.reply
+
+
+@pytest.mark.parametrize("disconnect", [False, True])
+async def test_stalled_payment_after_pcm_never_replays(call, monkeypatch, disconnect):
     async with stalled_payment(call, monkeypatch) as (first, fresh, _):
         partial = answer("Partial")
         partial.server_content.turn_complete = False
         await first.frames.put(partial)
+        if disconnect:
+            await first.frames.put(ConnectionError("upstream disconnected"))
         transcript, start, a, b, flush, status, ready = [await next_event(call) for _ in range(7)]
         assert transcript["type"] == "transcript_partial" and start["type"] == "audio_start"
         assert (a, b) == (PCM_A, PCM_B)
-        assert flush["type"] == "interrupt_flush" and flush["source"] == "audio_stall"
+        assert flush["type"] == "interrupt_flush"
+        assert flush["source"] == ("controller" if disconnect else "audio_stall")
         assert status["phase"] == "reconnecting" and ready["type"] == "ready"
         assert "preserve_generation" not in status and "preserve_generation" not in ready
         assert (await asyncio.wait_for(fresh.sent.get(), 1)).kind == "context"
